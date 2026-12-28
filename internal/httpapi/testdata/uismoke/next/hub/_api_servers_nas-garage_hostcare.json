@@ -1,0 +1,12 @@
+{
+  "server": "nas-garage",
+  "state": "off",
+  "status": null,
+  "read_at": "2026-12-22T11:05:00Z",
+  "pending_settings": null,
+  "pending_request": null,
+  "last_off": null,
+  "zone": null,
+  "windows": [],
+  "fresh_auth": null
+}

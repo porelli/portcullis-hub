@@ -1,0 +1,147 @@
+'use client';
+
+/**
+ * <RebootDialog server name when model onClose>: what a requested reboot
+ * does (contract §21.4, §21.16; user rulings U1 and U4), then the fresh
+ * sign-in.
+ *
+ * - "now": the server reboots now, after a core backup, if no Portcullis
+ *   operation runs; on the primary sign-in is down until it is back, on
+ *   another server its apps are. A reboot now never says it waits for the
+ *   window.
+ * - "window": the same, in the next maintenance window (its start when the
+ *   host reported it).
+ * - The 24 h limit (U1), always (data-hc-limit), and when host care's own
+ *   last reboot is less than 24 h old, the time the request can run
+ *   (data-hc-earliest).
+ * - A stale status: a warning (data-hc-dialog-stale).
+ * - "Sign in and reboot" starts the fresh sign-in inside the click
+ *   (useRequestReboot), then one POST with the proof. Accepted: the toast
+ *   "Reboot requested.", the dialog closes. Cancel while the sign-in window
+ *   is open cancels it (cancelFreshAuth): nothing is sent and nothing
+ *   shows (shownRefusal). Any other failure stays in the dialog.
+ */
+import * as React from 'react';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  agoWords,
+  cancelFreshAuth,
+  toast,
+} from '@portcullis/ui';
+import type { HostCareModel, HostCareStatus, HostCareWhen } from '../../../lib/host-care/model';
+import { useRequestReboot } from '../../../lib/host-care/queries';
+import { shownRefusal } from '../../../lib/hub-settings/refusal';
+
+export const LIMIT_TEXT =
+  'Host care reboots a server at most once in 24 hours. If it rebooted in the last 24 hours, this request waits until then (a reboot now stays valid for 6 hours, one for the window until that window ends).';
+export const REQUESTED = 'Reboot requested.';
+
+export function whatHappens(when: HostCareWhen, core: boolean, windowStart: string | null): string {
+  const down = core ? 'Sign-in is down until it is back.' : 'Its apps are down until it is back.';
+  if (when === 'now') return `The server reboots now, after a core backup, if no Portcullis operation is running. ${down}`;
+  const at = windowStart ? ` (${windowStart})` : '';
+  return `The server reboots in its next maintenance window${at}, after a core backup, if no Portcullis operation is running then. ${down}`;
+}
+
+export interface RebootDialogProps {
+  server: string;
+  name: string;
+  when: HostCareWhen;
+  model: HostCareModel;
+  status: HostCareStatus | null;
+  /** The next window's start in the server's zone, when known. */
+  windowStart: string | null;
+  onClose: () => void;
+}
+
+export function RebootDialog({ server, name, when, model, status, windowStart, onClose }: RebootDialogProps) {
+  const request = useRequestReboot(server);
+  const [busy, setBusy] = React.useState(false);
+  const [waiting, setWaiting] = React.useState('');
+  const [error, setError] = React.useState('');
+  const live = React.useRef(true);
+  React.useEffect(
+    () => () => {
+      live.current = false;
+    },
+    []
+  );
+
+  const cancel = () => {
+    if (busy) cancelFreshAuth();
+    onClose();
+  };
+
+  // No await before request(): the sign-in window opens inside the click.
+  const approve = () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    request(when, { onStatus: (t) => live.current && setWaiting(t) }).then(
+      () => {
+        toast.success(REQUESTED);
+        if (live.current) onClose();
+      },
+      (err: unknown) => {
+        if (!live.current) return;
+        setBusy(false);
+        setWaiting('');
+        const r = shownRefusal(err);
+        if (r) setError(r.text);
+      }
+    );
+  };
+
+  const last = status?.reboot.last;
+  const title = when === 'now' ? `Reboot ${name} now?` : `Reboot ${name} in the next window?`;
+  return (
+    <Dialog open onOpenChange={(o) => !o && cancel()}>
+      <DialogContent data-hc-reboot-dialog={when} className="max-h-dvh overflow-y-auto">
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
+          <DialogDescription>{whatHappens(when, server === 'primary', windowStart)}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <p data-hc-limit="">{LIMIT_TEXT}</p>
+          {model.earliestRun && last ? (
+            <p data-hc-earliest="" className="font-medium">
+              Host care rebooted this server {agoWords(last.at, Date.parse(model.readAt))}: this request can run from{' '}
+              {model.earliestRun}.
+            </p>
+          ) : null}
+          {model.staleText ? (
+            <p data-hc-dialog-stale="" className="rounded border border-warn/40 bg-warn/10 px-3 py-2">
+              Host care&apos;s {model.staleText}: what it shows may be out of date, and the host may not take the request
+              soon.
+            </p>
+          ) : null}
+          <p>A fresh sign-in follows.</p>
+          {waiting ? (
+            <p role="status" className="text-text-muted">
+              {waiting}
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-danger-text [overflow-wrap:anywhere]">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={cancel}>
+            Cancel
+          </Button>
+          <Button type="button" write variant="danger" aria-disabled={busy || undefined} onClick={approve}>
+            Sign in and reboot
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

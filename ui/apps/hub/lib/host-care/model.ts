@@ -116,11 +116,23 @@ function clockIn(tz: string): Clock {
   } catch {
     zone = 'UTC';
   }
+  // Assembled from the parts: engines join en-GB's date and time differently
+  // (WebKit says "27 Dec 2026 at 03:00"), and the page reads the same everywhere.
   const format = (o: Intl.DateTimeFormatOptions) => {
     const f = new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone });
-    return (iso: string) => f.format(new Date(iso));
+    return (iso: string) => {
+      const p: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+      for (const x of f.formatToParts(new Date(iso))) p[x.type] = x.value;
+      const date = `${p.day} ${p.month} ${p.year}`;
+      return p.hour === undefined ? date : `${date}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
+    };
   };
   return { date: format(day), time: format(full) };
+}
+
+/** A time in the server's zone, as the model says them ("27 Dec 2026, 03:00 CET"). */
+export function zonedTime(tz: string, iso: string): string {
+  return clockIn(tz).time(iso);
 }
 
 /** agoWords without its "ago": the status is older than 2 h when this is used. */

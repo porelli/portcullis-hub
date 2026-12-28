@@ -1,0 +1,306 @@
+/**
+ * The Doctor page's Host care section (host care plan 03 Task 6;
+ * host-care.spec.ts): one server's GET /api/servers/{id}/hostcare per
+ * scenario (contract §21.6, §21.16), its settings PUT and its reboot POST.
+ * Built on routeServers (hub-settings-servers-fixtures.ts: the Docker list,
+ * the session's fresh sign-in parameters and the fake authorize popup).
+ *
+ * The recorded file _api_servers_primary_hostcare.json (served by the
+ * fixture Hub to the suites that don't route host care, e.g. doctor.spec;
+ * TestUIFixtureHostCare checks its keys and its status with hostcare's own
+ * reader) is ON_OK; the spec checks they are equal.
+ *
+ * Only the primary answers (plans 04/05 add the workers): every other id
+ * is a 404, which the section hides. In `off`, nas-garage answers off too,
+ * so the page shows one line per server.
+ *
+ * Every time is fixed: read_at is the Hub's clock (READ_AT), the server's
+ * zone Europe/Rome.
+ *
+ * Scenarios:
+ * - off: host care is off on the primary and on nas-garage;
+ * - on_ok: on, nothing to do (the recorded answer);
+ * - on_pending: a newer kernel, a reboot pending; host care rebooted 3 h
+ *   ago (the 24 h limit holds a request until LAST_AT + 24 h);
+ * - scheduled: a reboot scheduled for the next window, announced;
+ * - postponed: the scheduled reboot postponed (the core backup failed);
+ * - hold: a boot-loop hold;
+ * - stale: the status is 5 h old by the Hub's clock;
+ * - unreadable: the status can't be read;
+ * - many_groups: 12 kernel groups with long subjects and samples, 3 dropped,
+ *   and warnings in the checks;
+ * - pending_settings: the Hub wrote seq 8, the host still runs seq 7.
+ *
+ * The PUT answers 409 (the Hub's off text) in `off`, 400 bad_grace for a
+ * grace of 77 days (REFUSED_GRACE), else 200 {seq: 8}; the POST answers
+ * 202 {request_id}. routes.puts / routes.posts record the bodies.
+ */
+import type { Page, Route } from '@playwright/test';
+import type { components } from '@portcullis/api';
+import { NO_STORE, answer, on, requestBody } from './hub-settings-fixtures';
+import { routeServers, type ServersRoutes } from './hub-settings-servers-fixtures';
+
+export type HostCareView = components['schemas']['HostCareView'];
+export type HostCareStatus = components['schemas']['HostCareStatus'];
+
+export type HostCareScenario =
+  | 'off'
+  | 'on_ok'
+  | 'on_pending'
+  | 'scheduled'
+  | 'postponed'
+  | 'hold'
+  | 'stale'
+  | 'unreadable'
+  | 'many_groups'
+  | 'pending_settings';
+
+/** The Hub's clock at its answer. */
+export const READ_AT = '2026-12-22T11:05:00Z';
+export const WRITTEN_AT = '2026-12-22T11:04:00Z';
+/** on_pending: host care's own reboot, 3 h before READ_AT. */
+export const LAST_AT = '2026-12-22T08:05:00Z';
+/** The next window: Sunday 27 Dec, 03:00–05:00 in Rome. */
+export const WINDOW_START = '2026-12-27T02:00:00Z';
+export const WINDOW_END = '2026-12-27T04:00:00Z';
+export const REQUEST_ID = '3f9a0c1d2e4b5a69';
+/** A grace the form allows that the fixture refuses (400 bad_grace). */
+export const REFUSED_GRACE = 77;
+export const OFF_409 = 'host care is off on primary: enable it on the host with ./portcullis host enable';
+export const HOLD_WHY = 'unhealthy after the host-care reboot: ./portcullis status --json exited 1';
+export const POSTPONED_TEXT = 'the core backup failed: no space left on /srv/backups';
+
+type Check = HostCareStatus['checks'][number];
+const ok = (id: Check['id'], text: string, value: number | null = 0): Check => ({ id, severity: 'ok', text, value });
+
+const CHECKS: Check[] = [
+  ok('run', 'the run finished'),
+  ok('disk_root', '42 % free', 0.42),
+  ok('disk_data', '61 % free on /var/lib/docker', 0.61),
+  ok('boot_space', '61 % free (590 MiB)', 0.61),
+  ok('time_sync', 'synchronised (NTP)', 0.003),
+  ok('failed_units', 'no failed units'),
+  ok('os_eol', 'Debian 13 is supported until 2030-06-30', 1286),
+  ok('reboot_pending', 'no reboot needed'),
+  ok('updates_tool', 'unattended-upgrades ran 2026-12-22 07:25 without failing'),
+];
+
+const withCheck = (checks: Check[], c: Check) => checks.map((x) => (x.id === c.id ? c : x));
+
+function onStatus(): HostCareStatus {
+  return {
+    v: 1,
+    server: 'primary',
+    carrier: 'primary',
+    written_at: WRITTEN_AT,
+    version: '0.1.0',
+    tz: 'Europe/Rome',
+    boot_id: '6c1f0e9a2b3d4c5e8f7a6b5c4d3e2f10',
+    uptime_seconds: 1929192,
+    os: {
+      id: 'debian',
+      version_id: '13',
+      pretty_name: 'Debian GNU/Linux 13 (trixie)',
+      family: 'debian',
+      eol_date: '2030-06-30',
+      eol_state: 'supported',
+      next_step: null,
+    },
+    settings: {
+      source: 'hub',
+      seq: 7,
+      effective: { mode: 'C', window: { days: ['sun'], start: '03:00', minutes: 120 }, grace_days: 14, updates: 'security' },
+      refused: null,
+    },
+    updates: {
+      tool: 'unattended-upgrades',
+      security_pending: 0,
+      other_pending: 3,
+      held: [],
+      checked_at: '2026-12-22T11:03:00Z',
+      auto_last_run_at: '2026-12-22T06:25:41Z',
+      auto_last_result: 'ok',
+    },
+    reboot: {
+      required: false,
+      since: null,
+      reasons: [],
+      running_kernel: '6.12.74-amd64',
+      newest_kernel: '6.12.74-amd64',
+      services: [],
+      window_next: { start: WINDOW_START, end: WINDOW_END },
+      scheduled: null,
+      postponed: null,
+      hold: null,
+      last: null,
+      request: null,
+    },
+    checks: CHECKS,
+    kernel: { groups: [], dropped: 0, since: '2026-11-22T11:04:00Z' },
+    fixes: [],
+    maintenance: null,
+  };
+}
+
+function viewOf(status: HostCareStatus | null, over: Partial<HostCareView> = {}): HostCareView {
+  return {
+    server: 'primary',
+    state: 'on',
+    status,
+    read_at: READ_AT,
+    pending_settings: null,
+    pending_request: null,
+    last_off: null,
+    zone: null,
+    windows: [],
+    fresh_auth: null,
+    ...over,
+  };
+}
+
+/** The recorded answer: on, nothing to do. */
+export const ON_OK: HostCareView = viewOf(onStatus());
+
+const pendingReboot = (s: HostCareStatus): HostCareStatus => ({
+  ...s,
+  reboot: {
+    ...s.reboot,
+    required: true,
+    since: '2026-12-20T05:00:00Z',
+    reasons: ['kernel', 'reboot_required_file'],
+    newest_kernel: '6.12.80-amd64',
+  },
+  checks: withCheck(s.checks, {
+    id: 'reboot_pending',
+    severity: 'note',
+    text: 'a reboot is pending since 2026-12-20',
+    value: 1,
+  }),
+});
+
+const GROUP_CATS = ['io_error', 'fs_readonly', 'oom_kill', 'machine_check', 'segfault'] as const;
+const SEV = { io_error: 'warning', fs_readonly: 'critical', oom_kill: 'warning', machine_check: 'critical', segfault: 'note' } as const;
+
+function manyGroups(): HostCareStatus['kernel']['groups'] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const category = GROUP_CATS[i % GROUP_CATS.length]!;
+    const hex = (n: number) => n.toString(16).padStart(16, '0');
+    return {
+      id: hex(0x9e1f0000 + i),
+      category,
+      subject: i === 0 ? 'nvme0n1-'.repeat(8) : `disk${i}`,
+      container_id: i % 3 === 0 ? 'ab'.repeat(32) : null,
+      severity: SEV[category],
+      count: 12 - i,
+      first_at: '2026-12-18T22:41:07Z',
+      last_at: `2026-12-22T${String(10 - (i % 10)).padStart(2, '0')}:12:55Z`,
+      sample:
+        i === 0
+          ? 'blk_update_request: I/O error, dev nvme0n1, sector … op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0 ' + 'x'.repeat(60)
+          : `kernel: ${category} on disk${i}, sector …`,
+    };
+  });
+}
+
+export const VIEWS: Record<HostCareScenario, HostCareView> = {
+  off: viewOf(null, { state: 'off' }),
+  on_ok: ON_OK,
+  on_pending: (() => {
+    const s = pendingReboot(onStatus());
+    s.reboot.last = { at: LAST_AT, by: 'hostcare', result: 'healthy', detail: '' };
+    return viewOf(s);
+  })(),
+  scheduled: (() => {
+    const s = pendingReboot(onStatus());
+    s.reboot.scheduled = { at: WINDOW_START, kind: 'auto', announced_at: '2026-12-21T11:05:00Z', sign_in_down: true };
+    return viewOf(s);
+  })(),
+  postponed: (() => {
+    const s = pendingReboot(onStatus());
+    s.reboot.postponed = { at: '2026-12-20T02:00:04Z', until: WINDOW_START, reason: 'backup_failed', text: POSTPONED_TEXT };
+    return viewOf(s);
+  })(),
+  hold: (() => {
+    const s = pendingReboot(onStatus());
+    s.reboot.hold = { since: '2026-12-20T02:21:40Z', why: HOLD_WHY };
+    s.reboot.last = { at: '2026-12-20T02:06:12Z', by: 'hostcare', result: 'unhealthy', detail: 'status exited 1' };
+    return viewOf(s);
+  })(),
+  stale: viewOf({ ...pendingReboot(onStatus()), written_at: '2026-12-22T06:05:00Z' }, { state: 'stale' }),
+  unreadable: viewOf(null, { state: 'unreadable' }),
+  many_groups: (() => {
+    const s = onStatus();
+    s.kernel = { groups: manyGroups(), dropped: 3, since: '2026-11-22T11:04:00Z' };
+    s.checks = withCheck(
+      withCheck(s.checks, { id: 'disk_data', severity: 'critical', text: '2 % free on /var/lib/docker', value: 0.02 }),
+      { id: 'failed_units', severity: 'warning', text: '1 failed unit: smartd.service', value: 1 }
+    );
+    return viewOf(s);
+  })(),
+  pending_settings: viewOf(onStatus(), {
+    pending_settings: {
+      v: 1,
+      seq: 8,
+      mode: 'A',
+      window: { days: ['mon', 'thu'], start: '22:30', minutes: 180 },
+      grace_days: 7,
+      updates: 'all',
+      written_at: '2026-12-22T11:00:00Z',
+      actor: 'root',
+    },
+  }),
+};
+
+export type HostCareRoutes = ServersRoutes & {
+  /** The settings PUT bodies, in order. */
+  puts: unknown[];
+  /** The reboot POST bodies, in order. */
+  posts: unknown[];
+};
+
+const idOf = (route: Route) => decodeURIComponent(new URL(route.request().url()).pathname.split('/')[3] || '');
+
+/** routeServers (docker, or impersonating) and one host care scenario. */
+export async function routeHostCare(
+  page: Page,
+  scenario: HostCareScenario,
+  opts: { impersonating?: boolean } = {}
+): Promise<HostCareRoutes> {
+  const base = await routeServers(page, opts.impersonating ? 'impersonating' : 'docker');
+  const puts: unknown[] = [];
+  const posts: unknown[] = [];
+  const offIds = scenario === 'off' ? ['primary', 'nas-garage'] : ['primary'];
+
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare$/), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const id = idOf(route);
+    if (!offIds.includes(id)) return answer(route, { error: `server ${id} has no host care yet` }, 404);
+    return answer(route, { ...VIEWS[scenario], server: id });
+  });
+
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/settings$/), (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const b = requestBody(route.request()) as { grace_days?: number } | null;
+    puts.push(b);
+    if (scenario === 'off') return text(route, 409, OFF_409);
+    if (b?.grace_days === REFUSED_GRACE)
+      return text(route, 400, 'invalid host care settings: hostcare: invalid document: bad_grace');
+    return answer(route, { seq: 8 });
+  });
+
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/reboot$/), (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posts.push(requestBody(route.request()));
+    return answer(route, { request_id: REQUEST_ID }, 202);
+  });
+
+  return { ...base, puts, posts };
+}
+
+const text = (route: Route, status: number, body: string) =>
+  route.fulfill({
+    status,
+    contentType: 'text/plain; charset=utf-8',
+    body: body + '\n',
+    headers: { ...NO_STORE, 'X-Content-Type-Options': 'nosniff' },
+  });

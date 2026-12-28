@@ -1,0 +1,255 @@
+/**
+ * The Doctor page's Host care section (host care plan 03 Task 6) in every
+ * project ({chromium, webkit, firefox} × {phone 390×844, desktop
+ * 1440×900}) against the fixture Hub with host-care-fixtures.ts'
+ * scenarios. The browser runs in Pacific/Auckland while the server's zone
+ * is Europe/Rome: every time on the cards is Rome's.
+ *
+ * - off: one line per server, nothing else (no button, no badge); a server
+ *   whose GET answers 404 (no host care yet) shows nothing;
+ * - the reboot line: scheduled (time, zone, announcement), postponed (the
+ *   reason), a hold (the clear-hold command);
+ * - the settings sheet: the strict PUT body, a 400's reason in words; the
+ *   Hub's pending settings shown as pending;
+ * - the reboot dialog: what happens, the 24 h limit with the earliest run,
+ *   the stale warning, then the fresh sign-in (one POST with the proof);
+ *   a cancelled sign-in shows nothing and sends nothing;
+ * - read only while impersonating; the kernel groups (5, then Show all);
+ *   no sideways scroll; no axe violations in either theme.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { allowFailedLoad, readRecorded } from './apps-fixtures';
+import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
+import { AUTHORIZE_URL, FRESH_CODE } from './updates-fixtures';
+import { NAS, PRIMARY } from './hub-settings-servers-fixtures';
+import {
+  HOLD_WHY,
+  ON_OK,
+  VIEWS,
+  POSTPONED_TEXT,
+  REFUSED_GRACE,
+  routeHostCare,
+  type HostCareRoutes,
+  type HostCareScenario,
+} from './host-care-fixtures';
+import { expectReadOnly, openPage } from './plan5-fixtures';
+
+test.use({ timezoneId: 'Pacific/Auckland' });
+
+// The workers answer 404 (no host care before plans 04/05) on purpose: their cards are hidden.
+test.afterEach(({ pageErrors }) => allowFailedLoad(pageErrors, 404));
+
+const NOW_TEXT =
+  'The server reboots now, after a core backup, if no Portcullis operation is running. Sign-in is down until it is back.';
+const LIMIT_TEXT =
+  'Host care reboots a server at most once in 24 hours. If it rebooted in the last 24 hours, this request waits until then (a reboot now stays valid for 6 hours, one for the window until that window ends).';
+const OFF_LINE = (name: string) =>
+  `Host care is off on ${name}. To turn it on, run ./portcullis host enable on that server.`;
+
+const section = (page: Page) => page.locator('#doctor-root [data-hc-section]');
+const card = (page: Page, id = 'primary') => page.locator(`[data-hc-card="${id}"]`);
+
+async function open(page: Page, scenario: HostCareScenario, opts: { impersonating?: boolean } = {}): Promise<HostCareRoutes> {
+  const routes = await routeHostCare(page, scenario, opts);
+  await openPage(page, 'doctor/', '#doctor-root', 'Doctor');
+  await expect(section(page).getByRole('heading', { name: 'Host care' })).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  return routes;
+}
+
+/** A click that opens the fresh sign-in popup from the click itself; the popup posts the code back and closes. */
+async function clickFresh(page: Page, control: Locator) {
+  const [popup] = await Promise.all([page.waitForEvent('popup'), control.click()]);
+  await expect.poll(() => popup.isClosed()).toBe(true);
+}
+
+async function rebootDialog(page: Page, name: 'Reboot now' | 'Reboot in the next window'): Promise<Locator> {
+  await card(page).getByRole('button', { name }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+
+test('the host care recorded fixtures match their data', () => {
+  expect(readRecorded('_api_servers_primary_hostcare.json')).toEqual(ON_OK);
+  expect(readRecorded('_api_servers_nas-garage_hostcare.json')).toEqual({ ...VIEWS.off, server: 'nas-garage' });
+});
+
+test('host care off shows one line per server and no buttons', async ({ page }) => {
+  await open(page, 'off');
+  await expect(card(page, 'primary')).toHaveText(OFF_LINE(PRIMARY.name));
+  await expect(card(page, 'nas-garage')).toHaveText(OFF_LINE(NAS.name));
+  // The servers without host care (404) show nothing.
+  await expect(section(page).locator('[data-hc-card]')).toHaveCount(2);
+  await expect(section(page).getByRole('button')).toHaveCount(0);
+  await expect(section(page).locator('[data-hc-badge]')).toHaveCount(0);
+  // The command shows as code.
+  await expect(card(page, 'primary').locator('code')).toHaveText('./portcullis host enable');
+});
+
+test('scheduled reboot shows time, zone and announcement', async ({ page }) => {
+  await open(page, 'scheduled');
+  const line = card(page).locator('[data-hc-reboot]');
+  await expect(line).toContainText('Scheduled for 27 Dec 2026, 03:00 CET');
+  await expect(line).toContainText('announced 24 hours ago');
+  await expect(card(page).locator('[data-hc-zone]')).toHaveText('Times in Europe/Rome (the server’s zone).');
+});
+
+test('postponed shows reason', async ({ page }) => {
+  await open(page, 'postponed');
+  await expect(card(page).locator('[data-hc-reboot]')).toHaveText(
+    `Postponed: ${POSTPONED_TEXT}; next try 27 Dec 2026, 03:00 CET`
+  );
+});
+
+test('hold shows clear-hold command', async ({ page }) => {
+  await open(page, 'hold');
+  await expect(card(page).locator('[data-hc-reboot]')).toHaveText(
+    `Hold: ${HOLD_WHY}. Run sudo ./portcullis host clear-hold on ${PRIMARY.name}`
+  );
+});
+
+test('save settings sends the strict body', async ({ page, pageErrors }) => {
+  const routes = await open(page, 'on_ok');
+  await expect(card(page).locator('[data-hc-settings]')).toHaveText(
+    'Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
+  );
+  await card(page).getByRole('button', { name: 'Change settings' }).click();
+  const sheet = page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` });
+  await expect(sheet).toBeVisible();
+  // It starts from the effective settings.
+  await expect(sheet.getByRole('radio', { name: /^C\b/ })).toBeChecked();
+  await expect(sheet.getByRole('checkbox', { name: 'Sun' })).toBeChecked();
+  await expect(sheet.getByLabel('Length')).toHaveValue('120');
+
+  await sheet.getByRole('radio', { name: /^A\b/ }).check();
+  await sheet.getByRole('checkbox', { name: 'Mon' }).check();
+  await sheet.getByLabel('Start').fill('04:15');
+  await sheet.getByLabel('Length').selectOption('150');
+  await sheet.getByRole('radio', { name: 'All updates' }).check();
+
+  // A 400: the reason id in words, the sheet stays.
+  await sheet.getByLabel('Grace period (days)').fill(String(REFUSED_GRACE));
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('The Hub refused the settings: the grace period must be 1 to 90 days.');
+  allowFailedLoad(pageErrors, 400);
+
+  await sheet.getByLabel('Grace period (days)').fill('7');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  expect(routes.puts).toHaveLength(2);
+  const body = routes.puts[1] as Record<string, unknown>;
+  expect(body).toEqual({ mode: 'A', window: { days: ['mon', 'sun'], start: '04:15', minutes: 150 }, grace_days: 7, updates: 'all' });
+  expect(Object.keys(body).sort()).toEqual(['grace_days', 'mode', 'updates', 'window']);
+  expect(Object.keys(body.window as object).sort()).toEqual(['days', 'minutes', 'start']);
+});
+
+test('shows pending settings', async ({ page }) => {
+  await open(page, 'pending_settings');
+  const pending = card(page).locator('[data-hc-pending-settings]');
+  await expect(pending).toContainText('Waiting for the host to apply (seq 8)');
+  await expect(pending).toContainText('Mode A · window Mon, Thu 22:30 for 3 h · grace 7 days · all updates');
+  // The host's own (seq 7) is said to be what runs now, not the new ones as saved.
+  await expect(card(page).locator('[data-hc-settings]')).toHaveText(
+    'Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
+  );
+  await card(page).getByRole('button', { name: 'Change settings' }).click();
+  const sheet = page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` });
+  await expect(sheet.getByRole('radio', { name: /^A\b/ })).toBeChecked();
+  await expect(sheet.getByLabel('Start')).toHaveValue('22:30');
+});
+
+test('reboot now goes through fresh sign-in', async ({ page }) => {
+  const routes = await open(page, 'on_pending');
+  const dlg = await rebootDialog(page, 'Reboot now');
+  await expect(dlg).toContainText(NOW_TEXT);
+  await expect(dlg).toContainText('A fresh sign-in follows.');
+  expect(routes.posts).toHaveLength(0);
+  await clickFresh(page, dlg.getByRole('button', { name: 'Sign in and reboot' }));
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Reboot requested.' })).toBeVisible();
+  expect(routes.authorizes).toHaveLength(1);
+  expect(routes.posts).toHaveLength(1);
+  const body = routes.posts[0] as Record<string, string>;
+  expect(Object.keys(body).sort()).toEqual(['code', 'code_verifier', 'nonce', 'when']);
+  expect(body.when).toBe('now');
+  expect(body.code).toBe(FRESH_CODE);
+  expect(body.code_verifier).not.toBe('');
+  expect(body.nonce).not.toBe('');
+});
+
+test('a cancelled sign-in shows nothing and sends nothing', async ({ page }) => {
+  const routes = await open(page, 'on_pending');
+  // The sign-in window stays open (no answer) until the dialog is cancelled.
+  await page.context().route(
+    (url) => url.href.startsWith(AUTHORIZE_URL),
+    (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sign in</title><p>Waiting' })
+  );
+  const dlg = await rebootDialog(page, 'Reboot in the next window');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), dlg.getByRole('button', { name: 'Sign in and reboot' }).click()]);
+  await dlg.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dlg).toBeHidden();
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  // Nothing shows (the route announcer's empty alert aside): no refusal, no toast.
+  await expect(section(page).getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  expect(routes.posts).toHaveLength(0);
+});
+
+test('reboot warns when stale', async ({ page }) => {
+  await open(page, 'stale');
+  await expect(card(page).locator('[data-hc-stale]')).toHaveText("status is 5 hours old (by the Hub's clock)");
+  const dlg = await rebootDialog(page, 'Reboot now');
+  await expect(dlg.locator('[data-hc-dialog-stale]')).toContainText("status is 5 hours old (by the Hub's clock)");
+});
+
+test('reboot dialog names the 24 h limit', async ({ page }) => {
+  await open(page, 'on_pending');
+  for (const name of ['Reboot now', 'Reboot in the next window'] as const) {
+    const dlg = await rebootDialog(page, name);
+    await expect(dlg.locator('[data-hc-limit]')).toHaveText(LIMIT_TEXT);
+    await expect(dlg.locator('[data-hc-earliest]')).toHaveText(
+      'Host care rebooted this server 3 hours ago: this request can run from 23 Dec 2026, 09:05 CET.'
+    );
+    // A reboot now never waits for the window.
+    if (name === 'Reboot now') await expect(dlg).not.toContainText(/next window|waits for the window/);
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dlg).toBeHidden();
+  }
+});
+
+test('read-only while impersonating', async ({ page }) => {
+  const routes = await open(page, 'on_pending', { impersonating: true });
+  for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window'])
+    await expectReadOnly(card(page).getByRole('button', { name }));
+  expect(routes.puts).toHaveLength(0);
+  expect(routes.posts).toHaveLength(0);
+});
+
+test('host_care_phone_no_horizontal_scroll', async ({ page }) => {
+  await open(page, 'many_groups');
+  const rows = card(page).locator('[data-hc-kernel] [data-hc-group]');
+  await expect(rows).toHaveCount(5);
+  await expect(card(page).locator('[data-hc-checks] li')).toHaveCount(2);
+  await card(page).getByRole('button', { name: 'Show all (12)' }).click();
+  await expect(rows).toHaveCount(12);
+  await expect(card(page).locator('[data-hc-kernel]')).toContainText('3 older groups were dropped');
+  await expectNoHorizontalScroll(page);
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`no a11y violations (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => window.localStorage.setItem('pc-theme', t), theme);
+    await open(page, 'many_groups');
+    await expectNoA11yViolations(page);
+    await card(page).getByRole('button', { name: 'Change settings' }).click();
+    await expect(page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` })).toBeVisible();
+    await expectNoA11yViolations(page);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    const dlg = await rebootDialog(page, 'Reboot now');
+    await expect(dlg).toContainText(NOW_TEXT);
+    await expectNoA11yViolations(page);
+  });
+}

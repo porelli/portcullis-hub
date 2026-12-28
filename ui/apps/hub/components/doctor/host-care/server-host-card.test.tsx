@@ -1,0 +1,103 @@
+/**
+ * <ServerHostCard> and <HostSettingsSheet> (host care plan 03 Task 6): a
+ * 404 shows no card; off is one line; unreadable says so without a guess;
+ * a failed read keeps the last answer marked as old; a 409 in the sheet
+ * shows the Hub's off text; read only while impersonating.
+ */
+import * as React from 'react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
+import { READ_ONLY_REASON, Toaster } from '@portcullis/ui';
+import { stubWide } from '../../../test/test-render';
+import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../../packages/ui/test/session-fixture';
+import { view } from '../../../test/fixtures/host-care';
+import { ServerHostCard } from './server-host-card';
+
+const PATH = '/api/servers/primary/hostcare';
+const OFF_409 = 'host care is off on primary: enable it on the host with ./portcullis host enable';
+
+beforeEach(() => stubWide(true));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function render(routes: Parameters<typeof mockApi>[0], session = makeSession()) {
+  mockApi({ 'GET /api/session': () => json(session), ...routes });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderWithSession(
+    <>
+      <ServerHostCard id="primary" name="This server" />
+      <Toaster />
+    </>,
+    client
+  );
+}
+
+const text = (body: string, status: number) =>
+  new Response(body + '\n', { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+describe('<ServerHostCard>', () => {
+  it('a 404 shows no card', async () => {
+    const r = render({ [`GET ${PATH}`]: () => json({ error: 'server primary not found' }, 404) });
+    await waitFor(() => expect(r.client.getQueryState(['hostcare', 'primary'])?.status).toBe('error'));
+    expect(r.container.querySelector('[data-hc-card]')).toBeNull();
+  });
+
+  it('off is the one line, no button, no badge', async () => {
+    const r = render({ [`GET ${PATH}`]: () => json(view({ state: 'off', status: null })) });
+    const card = await waitFor(() => {
+      const el = r.container.querySelector('[data-hc-card="primary"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(card.textContent).toBe('Host care is off on This server. To turn it on, run ./portcullis host enable on that server.');
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(card.querySelector('[data-hc-badge]')).toBeNull();
+  });
+
+  it('unreadable says so, with no class and no button', async () => {
+    render({ [`GET ${PATH}`]: () => json(view({ state: 'unreadable', status: null })) });
+    expect(await screen.findByText("Can't read host care's status.")).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('a failed read keeps the last answer, marked as old', async () => {
+    let fail = false;
+    const r = render({ [`GET ${PATH}`]: () => (fail ? text('upstream timeout', 502) : json(view())) });
+    await screen.findByRole('button', { name: 'Change settings' });
+    fail = true;
+    await r.client.refetchQueries({ queryKey: ['hostcare', 'primary'] });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/^Host care's status can't be read right now: upstream timeout\. What follows was read at .+ and may be out of date\.$/);
+    expect(r.container.querySelector('[data-hc-old]')).not.toBeNull();
+    expect(r.container.querySelector('[data-hc-settings]')?.textContent).toBe(
+      'Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
+    );
+  });
+
+  it('a 409 in the sheet shows the Hub off text', async () => {
+    const user = userEvent.setup();
+    render({
+      [`GET ${PATH}`]: () => json(view()),
+      [`PUT ${PATH}/settings`]: () => text(OFF_409, 409),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Change settings' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Host care on This server' });
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect((await within(sheet).findByRole('alert')).textContent).toBe(OFF_409);
+  });
+
+  it('read only while impersonating: every write off with the reason', async () => {
+    render({ [`GET ${PATH}`]: () => json(view()) }, makeSession({ impersonation: IMPERSONATING }));
+    for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window']) {
+      const b = (await screen.findByRole('button', { name })) as HTMLButtonElement;
+      expect(b.disabled).toBe(true);
+      const ids = (b.getAttribute('aria-describedby') || '').split(' ');
+      expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(READ_ONLY_REASON);
+    }
+  });
+});
