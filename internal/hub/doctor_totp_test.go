@@ -357,6 +357,40 @@ func TestDoctorTOTPLookupFailureKeepsFinding(t *testing.T) {
 	}
 }
 
+// Over the per-run cap: the first totpLookupMax ids are looked up, the
+// rest are kept by id, marked not looked up (never dropped).
+func TestDoctorTOTPLookupCapKeepsTheRest(t *testing.T) {
+	f := newFixture(t)
+	byID := map[string]string{}
+	var evs []keycloak.Event
+	for i := 0; i <= totpLookupMax; i++ {
+		id := fmt.Sprintf("u%02d", i)
+		byID[id] = fmt.Sprintf("p%02d", i)
+		evs = append(evs, guessing(id, "", doctor.TOTPGuessingThreshold)...)
+	}
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{}, byID: byID}
+	f.h.SetTOTPKeycloak(kc)
+	f.h.doctorTOTPIn(context.Background())
+	kc.mu.Lock()
+	kc.events = evs
+	kc.mu.Unlock()
+	in := f.h.doctorTOTPIn(context.Background())
+	last := fmt.Sprintf("u%02d", totpLookupMax)
+	if in == nil || len(in.Wrong) != totpLookupMax || in.WrongUnresolved[last] != doctor.TOTPGuessingThreshold || !in.NotLookedUp[last] || len(in.NotLookedUp) != 1 {
+		t.Fatalf("input: wrong %d, unresolved %v, not looked up %v", len(in.Wrong), in.WrongUnresolved, in.NotLookedUp)
+	}
+	var capped *doctor.Finding
+	fs := guessingFindings(in)
+	for i := range fs {
+		if strings.Contains(fs[i].Title, last) {
+			capped = &fs[i]
+		}
+	}
+	if len(fs) != totpLookupMax+1 || capped == nil || !strings.Contains(capped.Why, "not looked up (over 20 in one run)") {
+		t.Fatalf("findings %d, capped %+v", len(fs), capped)
+	}
+}
+
 // Only instance lifecycle ops pause the listing: the usage measurer, the
 // doctor's scan, a folder apply or the mail restart don't.
 func TestDoctorTOTPListingPausedByInstanceOpsOnly(t *testing.T) {

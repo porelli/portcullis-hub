@@ -3,6 +3,7 @@ package directory
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -73,6 +74,24 @@ func (d *blockingDir) ListGroups(ctx context.Context) ([]lldap.Group, error) {
 		}{ID: a})
 	}
 	return []lldap.Group{g}, nil
+}
+
+// lockedLog is a log destination safe across goroutines.
+type lockedLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
 
 func waitStarted(t *testing.T, d *blockingDir, n int) {
@@ -191,10 +210,18 @@ func TestLoadSharedPanicIsAnError(t *testing.T) {
 	d := newBlockingDir()
 	d.panics = true
 	s := &Service{LLDAP: d}
+	var logs lockedLog
+	prev, flags := log.Writer(), log.Flags()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(prev); log.SetFlags(flags) })
 	_, err := s.load(context.Background())
 	var de *Error
-	if !errors.As(err, &de) || de.Status != 502 || !strings.Contains(de.Msg, "lldap client bug") {
-		t.Fatalf("err = %v, want a 502 naming the panic", err)
+	// The panic value is logged with its stack, never answered.
+	if !errors.As(err, &de) || de.Status != 502 || strings.Contains(de.Msg, "lldap client bug") || de.Msg != "the directory couldn't be read" {
+		t.Fatalf("err = %v, want the generic 502", err)
+	}
+	if !strings.Contains(logs.String(), "lldap client bug") || !strings.Contains(logs.String(), "goroutine") {
+		t.Errorf("log = %q, want the panic and its stack", logs.String())
 	}
 	d.mu.Lock()
 	d.panics = false

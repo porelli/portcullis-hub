@@ -240,13 +240,13 @@ func (h *Hub) doctorTOTPIn(ctx context.Context) *doctor.SignInTOTPIn {
 		}
 		unmapped[e.UserID]++
 	}
-	in.WrongUnresolved = h.resolveTOTPGuessed(ctx, kc, unmapped, in.Wrong)
+	in.WrongUnresolved, in.NotLookedUp = h.resolveTOTPGuessed(ctx, kc, unmapped, in.Wrong)
 	return in
 }
 
 // totpLookupMax bounds the one-by-one lookups of a guessing check (ids
 // past it stay unresolved, still judged).
-const totpLookupMax = 20
+const totpLookupMax = doctor.TOTPLookupMax
 
 // resolveTOTPGuessed looks up, one by one (GET …/users/<id>), each
 // unmapped id whose count would make a finding (at most totpLookupMax)
@@ -254,8 +254,9 @@ const totpLookupMax = 20
 // threshold are never looked up (they make no finding either way). A
 // user Keycloak no longer has (404) is left out, as a listing would. A
 // failed lookup, or an id past the cap, is returned by id: its finding
-// is never dropped. nil when every id resolved.
-func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped map[string]int, wrong map[string]int) map[string]int {
+// is never dropped; notLookedUp marks those past the cap. nil when every
+// id resolved.
+func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped map[string]int, wrong map[string]int) (unresolved map[string]int, notLookedUp map[string]bool) {
 	ids := make([]string, 0, len(unmapped))
 	for id, n := range unmapped {
 		if n >= doctor.TOTPGuessingThreshold {
@@ -263,7 +264,6 @@ func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped 
 		}
 	}
 	sort.Strings(ids)
-	var unresolved map[string]int
 	keep := func(id string) {
 		if unresolved == nil {
 			unresolved = map[string]int{}
@@ -273,6 +273,10 @@ func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped 
 	for i, id := range ids {
 		if i >= totpLookupMax {
 			keep(id)
+			if notLookedUp == nil {
+				notLookedUp = map[string]bool{}
+			}
+			notLookedUp[id] = true
 			continue
 		}
 		name, found, err := kc.UsernameByID(ctx, id)
@@ -287,5 +291,5 @@ func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped 
 	if len(ids) > totpLookupMax {
 		log.Printf("doctor: %d unmapped accounts over the guessing threshold: %d looked up, the rest named by id", len(ids), totpLookupMax)
 	}
-	return unresolved
+	return unresolved, notLookedUp
 }

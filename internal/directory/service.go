@@ -13,6 +13,7 @@ import (
 	"log"
 	"maps"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strconv"
@@ -978,8 +979,9 @@ type snapshot struct {
 // The shared read runs without the callers' cancellation (one caller
 // giving up never fails the others; LLDAP's client bounds it), and each
 // caller stops waiting when its own context ends. A panic inside it is
-// every joined caller's 502 (singleflight would re-panic it in a goroutine
-// of its own, which no handler's recovery sees).
+// every joined caller's generic 502 (singleflight would re-panic it in a
+// goroutine of its own, which no handler's recovery sees); the panic and
+// its stack are logged, never answered.
 func (s *Service) load(ctx context.Context) (*snapshot, error) {
 	if s.mutating.Load() > 0 {
 		return s.readSnapshot(ctx)
@@ -988,7 +990,9 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 	ch := s.loads.DoChan(key, func() (v any, err error) {
 		defer func() {
 			if p := recover(); p != nil {
-				v, err = nil, &Error{Status: http.StatusBadGateway, Msg: fmt.Sprintf("reading the directory failed: %v", p)}
+				// The panic and its stack are logged, never answered.
+				log.Printf("directory: reading LLDAP panicked: %v\n%s", p, debug.Stack())
+				v, err = nil, &Error{Status: http.StatusBadGateway, Msg: "the directory couldn't be read"}
 			}
 		}()
 		return s.readSnapshot(context.WithoutCancel(ctx))
