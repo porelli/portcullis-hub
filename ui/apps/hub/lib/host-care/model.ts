@@ -140,7 +140,10 @@ function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string
   if (r.postponed) {
     if (r.postponed.reason === 'rate_limited') {
       const when = r.last?.by === 'hostcare' ? agoWords(r.last.at, now) : 'recently';
-      return `Waiting: at most one reboot per 24 hours, and this server rebooted ${when}; the request runs after that, inside its validity`;
+      const lead = `Waiting: at most one reboot per 24 hours, and this server rebooted ${when}`;
+      // An automatic reboot is limited too: only a waiting request is promised.
+      if (r.request?.state === 'accepted') return `${lead}; the request runs after that, inside its validity`;
+      return r.postponed.until ? `${lead}; next try ${clock.time(r.postponed.until)}` : lead;
     }
     const next = r.postponed.until ? `; next try ${clock.time(r.postponed.until)}` : '';
     return `Postponed: ${r.postponed.text}${next}`;
@@ -163,10 +166,20 @@ function requestText(r: Reboot): string | null {
   return `Requested reboot (${when}): ${state}${text ? `: ${text}` : ''}`;
 }
 
-function updatesText(u: HostCareStatus['updates']): string {
+/** When held packages are installed: by a waiting reboot now, else as the mode has it. */
+function heldUntil(s: HostCareStatus): string {
+  const { request } = s.reboot;
+  if (request?.state === 'accepted' && request.kind === 'reboot_now') return 'held until the requested reboot';
+  const mode = s.settings.effective?.mode;
+  if (!mode) return 'held, not installed automatically';
+  return mode === 'B' ? 'held until a reboot is requested' : 'held until the window';
+}
+
+function updatesText(s: HostCareStatus): string {
+  const u = s.updates;
   const counts = `${u.security_pending} security, ${u.other_pending} other pending`;
   if (!u.held.length) return counts;
-  return `${counts}; held until the window: ${u.held.map((h) => h.name).join(', ')}`;
+  return `${counts}; ${heldUntil(s)}: ${u.held.map((h) => h.name).join(', ')}`;
 }
 
 /** serverName is the name the lines call the server by (the server list's). */
@@ -221,7 +234,7 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
   const pending = pendingText(status.reboot, clock);
   m.pendingLine = pending === m.rebootLine ? null : pending;
   m.requestLine = requestText(status.reboot);
-  m.updatesLine = updatesText(status.updates);
+  m.updatesLine = updatesText(status);
 
   const checks = status.checks.map((c) => ({ id: c.id, severity: c.severity, tone: TONES[c.severity], text: c.text }));
   m.checks = checks.filter((c) => c.severity !== 'ok');

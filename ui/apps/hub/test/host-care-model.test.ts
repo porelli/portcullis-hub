@@ -76,14 +76,32 @@ describe('host care model', () => {
     expect(n.rebootLine).toBe('Postponed: the backup failed');
   });
 
+  const request = (state: 'accepted' | 'done' | 'refused' | 'expired', kind: 'reboot_now' | 'reboot_window' = 'reboot_now') =>
+    ({ id: '3f9a0c1d2e4b5a69', kind, state, text: '' });
+
   it('rate limited request says it waits for the 24 h limit', () => {
     const tail = '; the request runs after that, inside its validity';
     const lead = 'Waiting: at most one reboot per 24 hours, and this server rebooted ';
     const waiting = (l: Reboot['last']) =>
-      withStatus({ reboot: { ...required, postponed: postponed('rate_limited'), last: l } }).rebootLine;
+      withStatus({ reboot: { ...required, postponed: postponed('rate_limited'), last: l, request: request('accepted') } }).rebootLine;
     expect(waiting(last('2026-04-20T06:01:00Z'))).toBe(`${lead}3 hours ago${tail}`);
     expect(waiting(null)).toBe(`${lead}recently${tail}`);
     expect(waiting(last('2026-04-20T06:01:00Z', 'other'))).toBe(`${lead}recently${tail}`);
+  });
+
+  it('rate limited with no waiting request names the next try, not a request', () => {
+    const lead = 'Waiting: at most one reboot per 24 hours, and this server rebooted ';
+    const waiting = (over: Partial<Reboot>, until: string | null = '2026-04-26T01:00:00Z') =>
+      withStatus({
+        reboot: { ...required, postponed: postponed('rate_limited', until), last: last('2026-04-20T06:01:00Z'), ...over },
+      }).rebootLine;
+    const next = '; next try 26 Apr 2026, 03:00 CEST';
+    expect(waiting({})).toBe(`${lead}3 hours ago${next}`);
+    for (const state of ['done', 'refused', 'expired'] as const) {
+      expect(waiting({ request: request(state) })).toBe(`${lead}3 hours ago${next}`);
+    }
+    expect(waiting({}, null)).toBe(`${lead}3 hours ago`);
+    expect(waiting({ last: null })).toBe(`${lead}recently${next}`);
   });
 
   it('hold names clear-hold command', () => {
@@ -136,6 +154,27 @@ describe('host care model', () => {
     });
     expect(m.updatesLine).toBe('2 security, 11 other pending; held until the window: docker-ce, containerd.io');
     expect(model().updatesLine).toBe('0 security, 0 other pending');
+  });
+
+  it('held packages say when they are installed', () => {
+    const updates = {
+      security_pending: 2, other_pending: 11,
+      held: [{ name: 'docker-ce', candidate: '1' }, { name: 'containerd.io', candidate: '2' }],
+    };
+    const line = (s: StatusOver) => withStatus({ updates, ...s }).updatesLine;
+    const full = (how: string) => `2 security, 11 other pending; ${how}: docker-ce, containerd.io`;
+    const modeA = { effective: { ...modeB.effective, mode: 'A' as const } };
+    const none = { source: 'none' as const, effective: null };
+    expect(line({ settings: modeA })).toBe(full('held until the window'));
+    expect(line({ settings: modeB })).toBe(full('held until a reboot is requested'));
+    expect(line({ settings: none })).toBe(full('held, not installed automatically'));
+    for (const settings of [modeA, modeB, none]) {
+      expect(line({ settings, reboot: { request: request('accepted') } })).toBe(full('held until the requested reboot'));
+    }
+    expect(line({ settings: modeB, reboot: { request: request('done') } })).toBe(full('held until a reboot is requested'));
+    expect(line({ settings: modeA, reboot: { request: request('accepted', 'reboot_window') } })).toBe(
+      full('held until the window')
+    );
   });
 
   it('ok checks are apart, the others carry their tone', () => {

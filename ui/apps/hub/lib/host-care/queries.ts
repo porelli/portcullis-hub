@@ -8,11 +8,12 @@
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '@portcullis/api';
-import { usePoll } from '@portcullis/ui';
+import { FreshAuthError, usePoll } from '@portcullis/ui';
 import { useFreshThen, type FreshOptions } from '../access/fresh';
 import type { HostCareSettingsInput, HostCareView, HostCareWhen } from './model';
 
 export const HOSTCARE_POLL_MS = 60_000;
+export const SIGN_IN_CANCELLED = 'Sign-in cancelled';
 export const hostCareKey = (serverId: string) => ['hostcare', serverId] as const;
 
 /** GET /api/servers/{id}/hostcare. */
@@ -41,6 +42,8 @@ export function useSaveHostSettings(serverId: string) {
  * POST /api/servers/{id}/hostcare/reboot, always with a fresh sign-in. Call
  * the returned function from the click itself: the sign-in popup opens before
  * any await (so this is no useMutation, which starts its function later).
+ * A cancelled sign-in rejects with a FreshAuthError of reason 'cancelled'
+ * and SIGN_IN_CANCELLED as its text.
  */
 export function useRequestReboot(serverId: string) {
   const qc = useQueryClient();
@@ -56,7 +59,13 @@ export function useRequestReboot(serverId: string) {
         );
         await qc.invalidateQueries({ queryKey: hostCareKey(serverId) });
         return accepted;
-      }, opts),
+      }, opts).catch((err: unknown) => {
+        // The shared flow's cancel has no text: give the caller some to show.
+        if (err instanceof FreshAuthError && err.reason === 'cancelled') {
+          throw new FreshAuthError('cancelled', SIGN_IN_CANCELLED);
+        }
+        throw err;
+      }),
     [freshThen, qc, serverId]
   );
 }

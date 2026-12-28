@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as React from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FreshAuthError } from '@portcullis/ui';
 import { json, mockApi } from '../../../packages/ui/test/session-fixture';
 import { view } from './fixtures/host-care';
 import {
@@ -90,6 +91,25 @@ describe('host care queries', () => {
     });
     expect(body).toEqual({ when: 'window', ...proof });
     expect(spy).toHaveBeenCalledWith({ queryKey: hostCareKey('primary') });
+  });
+
+  it('a cancelled sign-in rejects with words, and sends nothing', async () => {
+    const fetch = mockApi({});
+    start.mockRejectedValue(new FreshAuthError('cancelled', ''));
+    const { result } = renderHook(() => useRequestReboot('primary'), { wrapper });
+    await act(async () => {
+      await expect(result.current('now')).rejects.toMatchObject({ reason: 'cancelled', message: 'Sign-in cancelled' });
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('another sign-in failure keeps its own text', async () => {
+    mockApi({});
+    start.mockRejectedValue(new FreshAuthError('closed', 'The sign-in window was closed: nothing changed.'));
+    const { result } = renderHook(() => useRequestReboot('primary'), { wrapper });
+    await act(async () => {
+      await expect(result.current('now')).rejects.toThrow('The sign-in window was closed: nothing changed.');
+    });
   });
 
   it('a refused reboot rejects and invalidates nothing', async () => {
