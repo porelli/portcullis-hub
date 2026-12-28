@@ -84,4 +84,17 @@ describe('<Sparkline>', () => {
     expect(at(['2026-12-28T10:00:00Z', '2026-12-28T10:00:00Z', '2026-12-28T10:00:00Z'])).toEqual(even); // no span
     expect(at(['2026-12-28T10:02:00Z', '2026-12-28T10:01:00Z', '2026-12-28T10:03:00Z'])).toEqual(even); // out of order
   });
+
+  it('breaks the line at a gap over 3 min (an outage), not at 60 s', () => {
+    const t0 = Date.parse('2026-12-28T10:00:00Z');
+    const at = (min: number) => new Date(t0 + min * 60_000).toISOString();
+    // 0..3 at 60 s, a 10 min outage, then 13..14 at 60 s.
+    const t = [at(0), at(1), at(2), at(3), at(13), at(14)];
+    const { container } = render(<Sparkline values={[1, 2, 3, 4, 5, 6]} t={t} w={140} h={20} />);
+    const lines = Array.from(container.querySelectorAll('polyline')).map((p) => p.getAttribute('points')!.split(' ').length);
+    expect(lines).toEqual([4, 2]);
+    // Exactly 3 min apart: one line.
+    const { container: c2 } = render(<Sparkline values={[1, 2, 3]} t={[at(0), at(3), at(6)]} w={60} h={20} />);
+    expect(c2.querySelectorAll('polyline')).toHaveLength(1);
+  });
 });

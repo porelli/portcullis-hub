@@ -132,11 +132,16 @@ type usageState struct {
 	sweeping sync.Mutex
 
 	// The cadence (usage.NextInterval): watchedAt is the last watching
-	// read (Unix ns; 0 = never), kick wakes an idle sampler when a watch
-	// begins (capacity 1, never blocks a read), idleEvery the interval
-	// while nobody watches (usage.IdleInterval; tests), gap the interval
-	// the last sweep was scheduled with (stale; 0 = usage.Interval).
-	watchedAt atomic.Int64
+	// read (zero = never) on mono's clock (time.Now: monotonic, so a
+	// wall-clock step never pins or drops the watched cadence; tests the
+	// fake clock), guarded by watchMu; kick wakes an idle sampler when a
+	// watch begins (capacity 1, never blocks a read); idleEvery the
+	// interval while nobody watches (usage.IdleInterval; tests); gap the
+	// longest wait the next sweep may take (stale; 0 = usage.Interval;
+	// guarded by mu).
+	watchMu   sync.Mutex
+	watchedAt time.Time
+	mono      func() time.Time
 	kick      chan struct{}
 	idleEvery time.Duration
 	gap       time.Duration
@@ -184,7 +189,7 @@ type usageState struct {
 
 func newUsageState() *usageState {
 	return &usageState{now: func() time.Time { return time.Now().UTC() }, budget: usage.SweepBudget, statsTimeout: usage.StatsTimeout,
-		kick: make(chan struct{}, 1), idleEvery: usage.IdleInterval,
+		mono: time.Now, kick: make(chan struct{}, 1), idleEvery: usage.IdleInterval,
 		conts: map[string]*usageCont{}, rings: map[string]*usage.Ring{}, times: map[string]*usage.Ring{}, insts: map[string]usageInst{},
 		readHost: readProcHost, hostRing: usage.NewHostRing(usage.RingSize), workers: map[string]*usageWorker{}, notReady: map[string]string{}, busy: map[string]bool{}}
 }
@@ -240,9 +245,12 @@ func (s *usageState) sweepHost(now time.Time, kind string, cpus int) {
 // first one after WatchWindow without any wakes the sampler, so the
 // watcher gets a fresh sample instead of waiting out the idle interval.
 func (s *usageState) noteWatch() {
-	now := s.now().UnixNano()
-	prev := s.watchedAt.Swap(now)
-	if prev == 0 || time.Duration(now-prev) >= usage.WatchWindow {
+	now := s.mono()
+	s.watchMu.Lock()
+	prev := s.watchedAt
+	s.watchedAt = now
+	s.watchMu.Unlock()
+	if usage.NextInterval(prev, now) != usage.Interval {
 		select {
 		case s.kick <- struct{}{}:
 		default:
@@ -253,25 +261,29 @@ func (s *usageState) noteWatch() {
 // cadence is the sampler's interval now: usage.Interval while watched,
 // else the idle interval.
 func (s *usageState) cadence() time.Duration {
-	var at time.Time
-	if ns := s.watchedAt.Load(); ns != 0 {
-		at = time.Unix(0, ns)
-	}
-	if usage.NextInterval(at, s.now()) == usage.Interval {
+	s.watchMu.Lock()
+	at := s.watchedAt
+	s.watchMu.Unlock()
+	if usage.NextInterval(at, s.mono()) == usage.Interval {
 		return usage.Interval
 	}
 	return s.idleEvery
 }
 
-// setGap records the interval the next sweep is scheduled with.
-func (s *usageState) setGap(d time.Duration) {
+// setGap records the longest wait the next sweep may take: d after a
+// sweep (raise false), else the longer of the two (raise: the cadence
+// went idle mid-wait, so the sweep comes later; a shorter cadence brings
+// it sooner and never lowers the stale bar while that sweep runs).
+func (s *usageState) setGap(d time.Duration, raise bool) {
 	s.mu.Lock()
-	s.gap = d
+	if !raise || d > s.gap {
+		s.gap = d
+	}
 	s.mu.Unlock()
 }
 
 // staleAfterLocked is how old the last success may be before the view
-// is stale: its scheduled gap plus one watched interval (2 × 15 s while
+// is stale: the next sweep's longest wait (gap) plus one watched interval (2 × 15 s while
 // watched, as before; 75 s idle). Caller holds s.mu.
 func (s *usageState) staleAfterLocked() time.Duration {
 	gap := s.gap
@@ -304,9 +316,11 @@ func (h *Hub) RunUsageSampler(ctx context.Context, every time.Duration) {
 		if !h.noEngine() {
 			h.usageSweep(ctx)
 		}
-		s.setGap(interval())
+		s.setGap(interval(), false)
 		for {
-			wait := time.Until(start.Add(interval()))
+			d := interval()
+			s.setGap(d, true)
+			wait := time.Until(start.Add(d))
 			if wait <= 0 {
 				break
 			}

@@ -16,7 +16,11 @@ import (
 // point's reason. The limits (MemLimitBytes, CPULimitCores, PidsLimit)
 // are the newest point's, never averaged. No point: an empty sample, not
 // partial.
-func Mean(ps []Point) (Sample, bool) {
+func Mean(ps []Point) (Sample, bool) { return MeanFrom(time.Time{}, ps) }
+
+// MeanFrom is Mean with prev, the time of the point just before ps (zero:
+// none), weighting ps's first point by its real gap (Ring.SinceFrom).
+func MeanFrom(prev time.Time, ps []Point) (Sample, bool) {
 	if len(ps) == 0 {
 		return Sample{}, false
 	}
@@ -26,7 +30,7 @@ func Mean(ps []Point) (Sample, bool) {
 	for i, p := range ps {
 		ts[i] = p.T
 	}
-	w := weights(ts)
+	w := weights(prev, ts)
 	var m Sample
 	// gap notes field fd's nil points without a reason, and the newest
 	// point's reason when every point is nil.
@@ -75,7 +79,10 @@ func Mean(ps []Point) (Sample, bool) {
 // MeanHost is the time-weighted mean of the host's points (as Mean),
 // each figure over the points where it isn't nil; partial when a nil
 // point was skipped.
-func MeanHost(ps []HostPoint) (HostSample, bool) {
+func MeanHost(ps []HostPoint) (HostSample, bool) { return MeanHostFrom(time.Time{}, ps) }
+
+// MeanHostFrom is MeanHost with prev (as MeanFrom; HostRing.SinceFrom).
+func MeanHostFrom(prev time.Time, ps []HostPoint) (HostSample, bool) {
 	if len(ps) == 0 {
 		return HostSample{}, false
 	}
@@ -84,7 +91,7 @@ func MeanHost(ps []HostPoint) (HostSample, bool) {
 	for i, p := range ps {
 		ts[i] = p.T
 	}
-	w := weights(ts)
+	w := weights(prev, ts)
 	f := func(get func(HostSample) *float64) *float64 {
 		vs := make([]*float64, len(ps))
 		for i, p := range ps {

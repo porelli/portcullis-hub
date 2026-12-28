@@ -25,17 +25,20 @@ func NextInterval(watchedAt, now time.Time) time.Duration {
 }
 
 // weights is the time each point stands for, in seconds: the gap since
-// the point before it (the first point: the gap to the next one), at
-// least MinInterval and at most IdleInterval (a gap longer than that,
-// the sampler down or the container stopped, never lets one point take
-// over a mean). Evenly spaced points weigh the same.
-func weights(ts []time.Time) []float64 {
+// the point before it (the first point: since prev, the ring's point
+// just before the window, when there is one; else the gap to the next
+// one), at least MinInterval and at most IdleInterval (a gap longer than
+// that, the sampler down or the container stopped, never lets one point
+// take over a mean). Evenly spaced points weigh the same.
+func weights(prev time.Time, ts []time.Time) []float64 {
 	w := make([]float64, len(ts))
 	for i := range ts {
 		var d time.Duration
 		switch {
 		case i > 0:
 			d = ts[i].Sub(ts[i-1])
+		case !prev.IsZero() && prev.Before(ts[0]):
+			d = ts[0].Sub(prev)
 		case len(ts) > 1:
 			d = ts[1].Sub(ts[0])
 		default:

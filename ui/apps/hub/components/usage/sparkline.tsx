@@ -7,9 +7,14 @@
  * and every 60 s otherwise, so with `t` (the history's times, one per value)
  * each point sits at its time, not its index. Without usable times (another
  * length, unparsable, out of order, no span) the points are evenly spaced.
+ * With times, a gap over GAP_BREAK_MS (3 × the idle 60 s: the sampler or the
+ * container was down) breaks the line, as a null does.
  */
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
+
+/** A gap between two points' times over this breaks the line (3 × 60 s). */
+export const GAP_BREAK_MS = 180_000;
 
 export interface SparklineProps {
   values: (number | null | undefined)[];
@@ -33,6 +38,10 @@ export function Sparkline({ values, t, w, h }: SparklineProps) {
   let pts: string[] = [];
 
   values.forEach((v, i) => {
+    if (ms && i > 0 && (ms.at[i] ?? 0) - (ms.at[i - 1] ?? 0) > GAP_BREAK_MS && pts.length) {
+      lines.push(pts);
+      pts = [];
+    }
     if (!isNum(v)) {
       if (pts.length) lines.push(pts);
       pts = [];

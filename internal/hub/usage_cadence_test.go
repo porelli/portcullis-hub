@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,7 +90,7 @@ func TestUsageStaleFollowsTheCadence(t *testing.T) {
 	e.setUnits(uunit("a1", "portcullis-a", "web", 1, "running"))
 	e.stats("a1", 1e9, 1<<20)
 	e.sweep()
-	s.setGap(usage.IdleInterval)
+	s.setGap(usage.IdleInterval, false)
 	e.clock.Add(usage.IdleInterval + usage.Interval - time.Second)
 	if v := e.h.UsageOverview("last"); v.Stale {
 		t.Error("stale inside an idle interval")
@@ -99,7 +100,7 @@ func TestUsageStaleFollowsTheCadence(t *testing.T) {
 		t.Error("not stale after an idle interval and 15 s")
 	}
 	e.sweep()
-	s.setGap(usage.Interval)
+	s.setGap(usage.Interval, false)
 	e.clock.Add(2*usage.Interval - time.Second)
 	if v := e.h.UsageOverview("last"); v.Stale {
 		t.Error("stale inside two watched intervals")
@@ -211,5 +212,47 @@ func TestRunUsageSamplerAdapts(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	if m := lists(); m != n {
 		t.Errorf("idle again: %d more sweeps in 150 ms", m-n)
+	}
+}
+
+// Review fix 1: the watchers leave mid-wait. The loop then waits out the
+// idle interval, so a read in that wait isn't stale just because the
+// last sweep was scheduled with the watched one.
+func TestRunUsageSamplerIdleMidWaitIsNotStale(t *testing.T) {
+	e := newUsageEnv(t, "a")
+	s := e.h.usage
+	e.setUnits(uunit("a1", "portcullis-a", "web", 1, "running"))
+	e.stats("a1", 1e9, 1<<20)
+	s.idleEvery = time.Hour
+	e.h.UsageOverview("last") // watched: the loop starts at 20 ms
+	lists := func() int { return usageCalls(e.rt.Calls(), "list") }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { e.h.RunUsageSampler(ctx, 20*time.Millisecond); close(done) }()
+	defer func() { cancel(); <-done }()
+	for deadline := time.Now().Add(5 * time.Second); lists() < 2; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no watched sweeps")
+		}
+	}
+	// The watchers leave: 2 min 40 s pass on the sampler's clock with no
+	// read and no sweep (the loop's next wake, 20 ms on, finds it idle).
+	e.clock.Add(usage.WatchWindow + 40*time.Second)
+	time.Sleep(150 * time.Millisecond)
+	if v := e.h.UsageOverview("last"); v.Stale {
+		t.Error("stale 2 min 40 s into an idle wait of an hour")
+	}
+}
+
+// Review fix 2: the watch is timed on a clock with a monotonic reading
+// (time.Now, not the sampler's UTC clock, which strips it), so a
+// wall-clock step never pins or drops the watched cadence.
+func TestUsageWatchClockIsMonotonic(t *testing.T) {
+	s := newUsageState()
+	if !strings.Contains(s.mono().String(), " m=") {
+		t.Errorf("the watch clock has no monotonic reading: %s", s.mono())
+	}
+	if strings.Contains(s.now().String(), " m=") {
+		t.Log("the sampler's clock keeps a monotonic reading too")
 	}
 }

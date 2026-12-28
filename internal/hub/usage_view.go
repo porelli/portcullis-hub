@@ -256,7 +256,7 @@ func (w *usageWorker) hostLocked(since time.Time, diskFree int64) UsageHost {
 		p, _ := w.hostRing.Last()
 		hs = p.S
 	} else {
-		hs, _ = usage.MeanHost(w.hostRing.Since(since))
+		hs, _ = usage.MeanHostFrom(w.hostRing.SinceFrom(since))
 	}
 	h.CPUUsedCores, h.MemUsedBytes, h.BlkReadBps, h.BlkWriteBps = hs.CPUUsedCores, hs.MemUsedBytes, hs.BlkReadBps, hs.BlkWriteBps
 	h.Why = hostNullWhy(h, w.hostRing, workerHostUnread(w.name))
@@ -304,7 +304,7 @@ func (s *usageState) primaryHostLocked(runtimeKind string, since time.Time, disk
 			p, _ := s.hostRing.Last()
 			hs = p.S
 		} else {
-			hs, _ = usage.MeanHost(s.hostRing.Since(since))
+			hs, _ = usage.MeanHostFrom(s.hostRing.SinceFrom(since))
 		}
 		h.CPUUsedCores, h.MemUsedBytes, h.BlkReadBps, h.BlkWriteBps = hs.CPUUsedCores, hs.MemUsedBytes, hs.BlkReadBps, hs.BlkWriteBps
 	}
@@ -341,9 +341,9 @@ func (s *usageState) groupLocked(server, instance, template, name string, cs, he
 		sample := c.Sample
 		if !since.IsZero() && c.Running && (c.Kind == usageApp || c.Kind == usageCore) {
 			if rg := s.rings[ringKey(server, c.Group, c.Service, c.Number)]; rg != nil {
-				if ps := rg.Since(since); len(ps) > 0 {
+				if prev, ps := rg.SinceFrom(since); len(ps) > 0 {
 					var p bool
-					sample, p = usage.Mean(ps)
+					sample, p = usage.MeanFrom(prev, ps)
 					meanPartial = meanPartial || p
 				}
 			}

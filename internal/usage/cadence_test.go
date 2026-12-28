@@ -138,3 +138,38 @@ func TestMeanHostWeightsPointsByTheirInterval(t *testing.T) {
 		t.Errorf("host mean = %v %v", m.CPUUsedCores, m.MemUsedBytes)
 	}
 }
+
+// Review fix 3: the window's first point weighs its real gap, the time
+// since the ring's point just before the window, when there is one.
+func TestMeanFromWeighsTheFirstPointByItsRealGap(t *testing.T) {
+	r := NewRing(8)
+	for i, d := range []time.Duration{-2 * IdleInterval, -IdleInterval, 0, Interval, 2 * Interval} {
+		c := []float64{9, 9, 5, 1, 1}[i]
+		r.Add(Point{T: meanT0.Add(d), S: Sample{CPUCores: &c}})
+	}
+	prev, ps := r.SinceFrom(meanT0)
+	if !prev.Equal(meanT0.Add(-IdleInterval)) || len(ps) != 3 {
+		t.Fatalf("SinceFrom = %s, %d points", prev, len(ps))
+	}
+	// 5 for 60 s, then 1 for 15 s twice.
+	m, _ := MeanFrom(prev, ps)
+	if want := (5*60.0 + 1*15 + 1*15) / 90; math.Abs(*m.CPUCores-want) > 1e-9 {
+		t.Errorf("MeanFrom = %v, want %v", *m.CPUCores, want)
+	}
+	// Without prev (the ring's oldest point): the gap to the next one.
+	if m, _ := Mean(ps); math.Abs(*m.CPUCores-7.0/3) > 1e-9 {
+		t.Errorf("Mean = %v", *m.CPUCores)
+	}
+	if prev, ps := r.SinceFrom(meanT0.Add(-time.Hour)); !prev.IsZero() || len(ps) != 5 {
+		t.Errorf("from before the oldest: %s, %d", prev, len(ps))
+	}
+	if prev, ps := r.SinceFrom(meanT0.Add(time.Hour)); !prev.IsZero() || ps != nil {
+		t.Errorf("after the newest: %s, %v", prev, ps)
+	}
+	h := NewHostRing(4)
+	h.Add(HostPoint{T: meanT0.Add(-IdleInterval)})
+	h.Add(HostPoint{T: meanT0})
+	if prev, ps := h.SinceFrom(meanT0); !prev.Equal(meanT0.Add(-IdleInterval)) || len(ps) != 1 {
+		t.Errorf("host SinceFrom = %s, %d", prev, len(ps))
+	}
+}
