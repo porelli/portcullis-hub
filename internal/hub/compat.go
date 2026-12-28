@@ -2,10 +2,13 @@ package hub
 
 import (
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/portcullis/hub/internal/runtime"
 
+	str2duration "github.com/xhit/go-str2duration/v2"
 	"gopkg.in/yaml.v3"
 
 	"github.com/portcullis/hub/internal/state"
@@ -135,4 +138,71 @@ func (h *Hub) podmanRestartAlways(t *templates.Template) map[string]bool {
 		}
 	}
 	return out
+}
+
+// podmanCheckInterval is the healthcheck interval a start_interval
+// service gets under podman: the old fast cadence.
+const podmanCheckInterval = 5 * time.Second
+
+// podmanHealthchecks are the override's healthcheck lines per service
+// under podman (contract §11.10), for every service whose template
+// healthcheck sets start_interval. Docker Compose refuses start_interval
+// below engine API 1.44 (Podman's compat API reports 1.41), and Podman
+// ignores it anyway and runs the first check one interval after start, so
+// the key is dropped (`!reset null`) and, when the template's interval is
+// above 5s, the check runs every 5s with retries
+// max(retries, ceil(interval × retries / 5s)): readiness never slower
+// than the old 5–15 s cadence, the time to unhealthy kept. Compose's
+// defaults: interval 30s, retries 3. An interval or retries that isn't a
+// literal (a variable) or a disabled check: the reset only. nil under
+// Docker and Kubernetes.
+func (h *Hub) podmanHealthchecks(t *templates.Template) map[string][]string {
+	if h.factsFor(t.ID).Kind != runtime.KindPodman {
+		return nil
+	}
+	services, err := orderedServiceNodes(t.ReadCompose())
+	if err != nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for name, s := range services {
+		if lines := podmanHealthcheckLines(mapField(s, "healthcheck")); len(lines) > 0 {
+			out[name] = lines
+		}
+	}
+	return out
+}
+
+// podmanHealthcheckLines is podmanHealthchecks for one healthcheck node.
+func podmanHealthcheckLines(hc *yaml.Node) []string {
+	si := mapField(hc, "start_interval")
+	if si == nil || si.Tag == "!!null" {
+		return nil
+	}
+	lines := []string{"start_interval: !reset null"}
+	if d := mapField(hc, "disable"); d != nil && d.Kind == yaml.ScalarNode && d.Value == "true" {
+		return lines
+	}
+	interval, retries := 30*time.Second, int64(3)
+	if n := mapField(hc, "interval"); n != nil {
+		d, err := str2duration.ParseDuration(strings.TrimSpace(n.Value))
+		if n.Kind != yaml.ScalarNode || err != nil || d <= 0 {
+			return lines
+		}
+		interval = d
+	}
+	if n := mapField(hc, "retries"); n != nil {
+		r, err := strconv.ParseInt(strings.TrimSpace(n.Value), 10, 64)
+		if n.Kind != yaml.ScalarNode || err != nil || r < 0 {
+			return lines
+		}
+		if r > 0 { // 0: the engine's default, 3
+			retries = r
+		}
+	}
+	if interval <= podmanCheckInterval {
+		return lines
+	}
+	n := (int64(interval)*retries + int64(podmanCheckInterval) - 1) / int64(podmanCheckInterval)
+	return append(lines, "interval: 5s", "retries: "+strconv.FormatInt(max(retries, n), 10))
 }

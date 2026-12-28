@@ -233,6 +233,50 @@ func TestTranslateStartPeriodIsStartupProbe(t *testing.T) {
 	}
 }
 
+// start_interval is the startup probe's period: failureThreshold
+// ceil(start_period / period) + ceil(retries × interval / period);
+// readiness and liveness stay at interval. Without start_period: no
+// startup probe.
+func TestTranslateStartIntervalIsStartupPeriod(t *testing.T) {
+	for _, tc := range []struct {
+		name, hc            string
+		period, fail, ready int64
+	}{
+		{"30s/2s", "      interval: 30s\n      retries: 3\n      start_period: 60s\n      start_interval: 2s\n", 2, 30 + 45, 30},
+		{"defaults", "      start_period: 61s\n      start_interval: 2s\n", 2, 31 + 45, 30},
+		{"uneven", "      interval: 10s\n      retries: 2\n      start_period: 20s\n      start_interval: 3s\n", 3, 7 + 7, 10},
+		{"sub-second", "      interval: 10s\n      retries: 3\n      start_period: 5s\n      start_interval: 500ms\n", 1, 5 + 30, 10},
+		{"zero", "      interval: 10s\n      retries: 3\n      start_period: 300s\n      start_interval: 0s\n", 10, 33, 10},
+		{"no start_period", "      interval: 30s\n      start_interval: 2s\n", 0, 0, 30},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := inputOf(t, "services:\n  web:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      timeout: 5s\n"+tc.hc, "app")
+			for _, o := range objectsOf(t, in) {
+				if o.GetKind() != "Deployment" {
+					continue
+				}
+				cs, _, _ := unstructured.NestedSlice(o.Object, "spec", "template", "spec", "containers")
+				c := cs[0].(map[string]any)
+				for _, p := range []string{"readinessProbe", "livenessProbe"} {
+					if got := c[p].(map[string]any)["periodSeconds"]; got != tc.ready {
+						t.Errorf("%s periodSeconds %v, want %d", p, got, tc.ready)
+					}
+				}
+				sp, ok := c["startupProbe"].(map[string]any)
+				if tc.period == 0 {
+					if ok {
+						t.Errorf("startupProbe %v without start_period", sp)
+					}
+					continue
+				}
+				if !ok || sp["periodSeconds"] != tc.period || sp["failureThreshold"] != tc.fail {
+					t.Errorf("startupProbe %v, want period %d failureThreshold %d", sp, tc.period, tc.fail)
+				}
+			}
+		})
+	}
+}
+
 // runtimeVector is one entry of templates' testdata/runtime_vectors.json.
 type runtimeVector struct {
 	Name     string            `json:"name"`

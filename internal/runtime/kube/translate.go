@@ -1042,7 +1042,12 @@ func seconds(d *types.Duration, def time.Duration) int32 {
 	return s
 }
 
-// probes maps a compose healthcheck (K17).
+// probes maps a compose healthcheck (K17): readiness (retries) and
+// liveness (retries × 2) every interval; with a start_period, a startup
+// probe every period (start_interval when set, else interval) with
+// failureThreshold ceil(start_period / period) + ceil(retries × interval
+// / period) — core's chart helper uses the same formula. Kubelet runs the
+// readiness probe as soon as the startup probe passes.
 func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
 	if h == nil || h.Disable || len(h.Test) == 0 || h.Test[0] == "NONE" {
 		return nil, nil, nil
@@ -1068,8 +1073,17 @@ func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
 	}
 	ready, live = mk(retries), mk(retries*2)
 	if h.StartPeriod != nil && time.Duration(*h.StartPeriod) > 0 {
+		// The startup probe runs every start_interval when set, else
+		// every interval: ceil(start_period / period) tries, then the
+		// time to unhealthy (retries × interval) at that period. Without
+		// start_interval: ceil(start_period / interval) + retries.
+		period := interval
+		if h.StartInterval != nil && time.Duration(*h.StartInterval) > 0 {
+			period = seconds(h.StartInterval, 0)
+		}
 		sp := time.Duration(*h.StartPeriod).Seconds()
-		startup = mk(int32(math.Ceil(sp/float64(interval))) + retries)
+		startup = mk(int32(math.Ceil(sp/float64(period))) + int32(math.Ceil(float64(retries)*float64(interval)/float64(period))))
+		startup.PeriodSeconds = period
 	}
 	return ready, live, startup
 }
