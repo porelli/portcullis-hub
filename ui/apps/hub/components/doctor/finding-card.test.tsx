@@ -217,7 +217,10 @@ describe('<FindingCard> op note', () => {
     expect(c.querySelector('[data-dr-sev-badge]')).toHaveTextContent('problem');
     expect(c.className).toContain('border-l-danger');
     expect(c.querySelector('[data-dr-mute]')).toBeTruthy();
-    await userEvent.setup().click(within(note).getByRole('button', { name: 'Show progress' }));
+    // Item 5: the control is described by the note's text.
+    const btn = within(note).getByRole('button', { name: 'Show progress' });
+    expect(btn).toHaveAccessibleDescription('An update is in progress for Immich; this may clear when it finishes.');
+    await userEvent.setup().click(btn);
     expect(onShowOp).toHaveBeenCalledWith('immich', 'op-up');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
@@ -236,7 +239,9 @@ describe('<FindingCard> op note', () => {
     const note = card(folderDrift.fp).querySelector<HTMLElement>('[data-dr-op]')!;
     expect(note).toHaveTextContent('A shared folder change is in progress for shared folder Family media');
     expect(within(note).queryByRole('button')).toBeNull();
-    expect(linkHref(within(note).getByRole('link', { name: 'Show the operation' }))).toBe('/settings/?section=storage');
+    const link = within(note).getByRole('link', { name: 'Show the operation' });
+    expect(linkHref(link)).toBe('/settings/?section=storage');
+    expect(link).toHaveAccessibleDescription(/^A shared folder change is in progress for shared folder Family media;/);
   });
 
   it('no op: no note', async () => {

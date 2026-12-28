@@ -161,42 +161,56 @@ export function linkOf(f: DoctorFinding): { href: string; label: string } | null
 }
 
 /**
- * An op kind's noun with its article, for the op note ("An update is in
- * progress for …"); a kind not listed: "A <kind> operation".
+ * An op kind's words for the op note: a noun with its article ("An
+ * update" → "An update is in progress for <target>") or a verb phrase
+ * ("Turning on" → "Turning on <target> is in progress"). A kind not
+ * listed: "A <kind> operation".
  */
-const OP_NOUN: Record<string, string> = {
-  update: 'An update',
-  update_batch: 'An update batch',
-  db_upgrade: 'A database upgrade',
-  db_upgrade_batch: 'A database upgrade batch',
-  backup: 'A backup',
-  restore: 'A restore',
-  create: 'An install',
-  enable: 'An install',
-  disable: 'A disable',
-  delete: 'A delete',
-  restart: 'A restart',
-  start: 'A start',
-  stop: 'A stop',
-  apply: 'A settings change',
-  hosts: 'A hostname change',
-  move: 'A move',
-  move_undo: 'An undo of a move',
-  ai: 'An AI support change',
-  folder_assign: 'A shared folder change',
-  folder_undo: 'An undo of a shared folder change',
-  dns_apply: 'A DNS change',
-  dnssec_sign: 'A DNSSEC change',
-  rebind: 'A port change',
-  mail_wire: 'A mail server change',
-  mail_unwire: 'A mail server change',
-  mail_switch: 'A mail server switch',
+type OpPhrase = { a: string } | { ing: string };
+
+const OP_PHRASE: Record<string, OpPhrase> = {
+  update: { a: 'An update' },
+  update_batch: { a: 'An update batch' },
+  db_upgrade: { a: 'A database upgrade' },
+  db_upgrade_batch: { a: 'A database upgrade batch' },
+  backup: { a: 'A backup' },
+  restore: { a: 'A restore' },
+  create: { a: 'An install' },
+  enable: { ing: 'Turning on' },
+  disable: { ing: 'Turning off' },
+  delete: { a: 'A delete' },
+  restart: { a: 'A restart' },
+  start: { a: 'A start' },
+  stop: { a: 'A stop' },
+  apply: { a: 'A settings change' },
+  hosts: { a: 'A hostname change' },
+  move: { a: 'A move' },
+  move_undo: { a: 'An undo of a move' },
+  ai: { a: 'An AI support change' },
+  hook: { a: 'A settings hook' },
+  reload: { a: 'A settings reload' },
+  credentials: { ing: 'Revoking AI credentials of' },
+  revoke_leaver: { ing: "Removing a leaver's file-sharing access to" },
+  person_tree_owner: { ing: 'Fixing the owner of a personal folder of' },
+  folder_assign: { a: 'A shared folder change' },
+  folder_undo: { a: 'An undo of a shared folder change' },
+  dns_apply: { a: 'A DNS change' },
+  dnssec_sign: { a: 'A DNSSEC change' },
+  rebind: { a: 'A port change' },
+  mail_restart: { a: 'A mail server restart' },
+  mail_wire: { a: 'A mail server change' },
+  mail_unwire: { a: 'A mail server change' },
+  mail_rewire: { a: 'A mail server change' },
+  mail_switch: { a: 'A mail server switch' },
 };
 
-function opNoun(kind: string): string {
-  if (Object.prototype.hasOwnProperty.call(OP_NOUN, kind)) return OP_NOUN[kind]!;
+/** "<op> is in progress for <target>" in kind's words. */
+function inProgress(kind: string, target: string): string {
+  const p: OpPhrase | undefined = Object.prototype.hasOwnProperty.call(OP_PHRASE, kind) ? OP_PHRASE[kind] : undefined;
+  if (p && 'ing' in p) return `${p.ing} ${target} is in progress`;
+  if (p) return `${p.a} is in progress for ${target}`;
   const words = kind.replace(/_/g, ' ').trim() || 'an';
-  return `${/^[aeiou]/i.test(words) ? 'An' : 'A'} ${words} operation`;
+  return `${/^[aeiou]/i.test(words) ? 'An' : 'A'} ${words} operation is in progress for ${target}`;
 }
 
 /** Where an op note points: an instance op's progress sheet, else the op's page (null: none known). */
@@ -204,12 +218,19 @@ export type OpNoteAction = { kind: 'progress'; key: string; opId: string } | { k
 
 /**
  * A finding's op note (op_in_progress): "An update is in progress for
- * Nextcloud; this may clear when it finishes." and where it points. The
- * finding itself is unchanged.
+ * Nextcloud; this may clear when it finishes.", with "(and N more
+ * operations)" when it matches more ("when they finish"), and "Run the
+ * disk checks again after it finishes." for a finding from the disk scans
+ * (rescan); and where it points. The finding itself is unchanged.
  */
 export function opNote(op: DoctorOpInProgress | undefined | null): { text: string; action: OpNoteAction } | null {
   if (!op) return null;
-  const text = `${opNoun(op.kind)} is in progress for ${op.target || op.key}; this may clear when it finishes.`;
+  const more = op.others && op.others > 0 ? op.others : 0;
+  const it = more ? 'they finish' : 'it finishes';
+  let text = inProgress(op.kind, op.target || op.key);
+  if (more) text += ` (and ${plural(more, 'more operation', 'more operations')})`;
+  text += `; this may clear when ${it}.`;
+  if (op.rescan) text += ` Run the disk checks again after ${it}.`;
   let action: OpNoteAction = null;
   if (op.instance) action = { kind: 'progress', key: op.instance, opId: op.id };
   else {

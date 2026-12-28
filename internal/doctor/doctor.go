@@ -111,6 +111,10 @@ type Finding struct {
 	// when it ends. The Hub sets it after Run (hub.noteRunningOps); it is
 	// never in the digest: severity, mutes and the token are unchanged.
 	OpInProgress *OpInProgress `json:"op_in_progress,omitempty"`
+	// FromScan: judged from the cached disk scans (a scan-based check, or
+	// a same-fp finding one of them fed), so it only changes after the
+	// next scan. Set by Run; never in JSON.
+	FromScan bool `json:"-"`
 }
 
 // OpInProgress is a running operation a finding names (Finding.OpInProgress).
@@ -127,6 +131,12 @@ type OpInProgress struct {
 	// lives in the Hub (nil for an instance's).
 	Target string        `json:"target"`
 	Open   *uiroute.Link `json:"open,omitempty"`
+	// Others: how many more running operations the finding matches (only
+	// the first is named).
+	Others int `json:"others,omitempty"`
+	// Rescan: the finding comes from the cached disk scans: it changes
+	// only after the next scan, not when the operation ends.
+	Rescan bool `json:"rescan,omitempty"`
 }
 
 // Dismiss is one dismissable person of a finding.
@@ -352,6 +362,32 @@ type Check interface {
 	Run(in *Inputs) []Finding
 }
 
+// scanCheck is a check that judges the cached disk scans (Inputs.Scans):
+// its findings are FromScan.
+type scanCheck interface {
+	FromScan() bool
+}
+
+// scanBased: c's findings come from the cached disk scans.
+func scanBased(c Check) bool {
+	s, ok := c.(scanCheck)
+	return ok && s.FromScan()
+}
+
+// keep is the finding Run keeps of a same-fp pair: old (seen: there was
+// one) or f, the more severe, old on a tie; FromScan when either is.
+func keep(old Finding, seen bool, f Finding) Finding {
+	if !seen {
+		return f
+	}
+	k := old
+	if f.Severity.rank() < old.Severity.rank() {
+		k = f
+	}
+	k.FromScan = old.FromScan || f.FromScan
+	return k
+}
+
 var (
 	regMu    sync.RWMutex
 	registry []Check
@@ -449,11 +485,10 @@ func Run(in *Inputs, mutes map[string]Mute) Report {
 			}
 			f.Inputs = Digest([]string{string(f.Severity), f.Inputs})
 			f.Muted = nil
+			f.FromScan = scanBased(c)
 			digests[f.FP] = append(digests[f.FP], f.Inputs)
-			if old, ok := byFP[f.FP]; ok && old.Severity.rank() <= f.Severity.rank() {
-				continue
-			}
-			byFP[f.FP] = f
+			old, seen := byFP[f.FP]
+			byFP[f.FP] = keep(old, seen, f)
 		}
 	}
 	// Same-fp findings fold every digest into the kept one (H11 M3): new

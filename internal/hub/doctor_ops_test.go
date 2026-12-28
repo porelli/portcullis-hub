@@ -27,23 +27,43 @@ func TestDoctorOpNotesMapping(t *testing.T) {
 	findings := []doctor.Finding{
 		{FP: "a", Severity: doctor.Problem, Instances: []string{"nextcloud"}, Token: "tok-a"},
 		{FP: "b", Severity: doctor.Warning, Instances: []string{"gitea"}},
-		// The first listed instance with an op wins.
+		// The first listed instance with an op is named, the rest counted.
 		{FP: "c", Severity: doctor.Problem, Instances: []string{"gitea", "immich", "nextcloud"}},
 		{FP: "d", Severity: doctor.Warning, Folders: []string{"media"}},
 		{FP: "e", Severity: doctor.Info, Domains: []string{"Example.ORG."}},
 		{FP: "f", Severity: doctor.Info},
-		// An instance's op comes before a folder's.
+		// A finding naming a folder matches only folder ops: immich (one of
+		// the folder's users) is backing up, but the note is the folder's.
 		{FP: "g", Severity: doctor.Warning, Instances: []string{"immich"}, Folders: []string{"media"}},
+		// A folder finding whose folder has no op gets none, whatever its apps do.
+		{FP: "h", Severity: doctor.Warning, Instances: []string{"immich", "nextcloud"}, Folders: []string{"photos"}},
+		// A disk-scan finding never matches its apps; its folder's op adds Rescan.
+		{FP: "i", Severity: doctor.Problem, Instances: []string{"immich"}, Paths: []string{"/srv/x"}, FromScan: true},
+		{FP: "j", Severity: doctor.Problem, Instances: []string{"immich"}, Folders: []string{"media"}, FromScan: true},
+		// Instances before domains, both counted.
+		{FP: "k", Severity: doctor.Warning, Instances: []string{"nextcloud"}, Domains: []string{"example.org"}},
 	}
 	got := opNotes(findings, running)
+	nc := doctor.OpInProgress{ID: "op-nc", Kind: OpUpdate, Key: "nextcloud", Instance: "nextcloud", Target: "Nextcloud"}
+	im := doctor.OpInProgress{ID: "op-im", Kind: OpBackup, Key: "immich", Instance: "immich", Target: "Immich"}
+	media := doctor.OpInProgress{ID: "op-media", Kind: OpFolderAssign, Key: "_folder.media", Target: "shared folder Family media", Open: storage}
+	dns := doctor.OpInProgress{ID: "op-dns", Kind: OpDNSApply, Key: "_domain.example.org", Target: "domain example.org", Open: network}
+	with := func(o doctor.OpInProgress, others int, rescan bool) *doctor.OpInProgress {
+		o.Others, o.Rescan = others, rescan
+		return &o
+	}
 	want := []*doctor.OpInProgress{
-		{ID: "op-nc", Kind: OpUpdate, Key: "nextcloud", Instance: "nextcloud", Target: "Nextcloud"},
+		with(nc, 0, false),
 		nil,
-		{ID: "op-im", Kind: OpBackup, Key: "immich", Instance: "immich", Target: "Immich"},
-		{ID: "op-media", Kind: OpFolderAssign, Key: "_folder.media", Target: "shared folder Family media", Open: storage},
-		{ID: "op-dns", Kind: OpDNSApply, Key: "_domain.example.org", Target: "domain example.org", Open: network},
+		with(im, 1, false),
+		with(media, 0, false),
+		with(dns, 0, false),
 		nil,
-		{ID: "op-im", Kind: OpBackup, Key: "immich", Instance: "immich", Target: "Immich"},
+		with(media, 0, false),
+		nil,
+		nil,
+		with(media, 0, true),
+		with(nc, 1, false),
 	}
 	if len(got) != len(want) {
 		t.Fatalf("opNotes gave %d notes for %d findings", len(got), len(findings))
@@ -93,6 +113,23 @@ func TestDoctorOpNotesKeepFinding(t *testing.T) {
 	r.Findings[0].OpInProgress, r.OpsRunning = nil, 0
 	if !reflect.DeepEqual(r, before) {
 		t.Errorf("the notes changed the report beyond op_in_progress / ops_running:\n got %+v\nwant %+v", r, before)
+	}
+}
+
+// Review #151 item 1: shared folder Media is used by immich and jellyfin;
+// immich's backup says nothing about Media's ownership finding, and a
+// real assign on Media is what its note names.
+func TestDoctorOpNotesFolderFinding(t *testing.T) {
+	media := doctor.Finding{FP: "m", Kind: doctor.KindFolderOwner, Severity: doctor.Warning, Title: "Media drifted.",
+		Instances: []string{"immich", "jellyfin"}, Folders: []string{"media"}, FromScan: true}
+	backup := LiveOp{Key: "immich", Instance: "immich", Name: "Immich", Op: OpBackup, OpID: "op-im", TargetLabel: "Immich"}
+	if n := opNotes([]doctor.Finding{media}, []LiveOp{backup})[0]; n != nil {
+		t.Errorf("immich's backup noted Media's finding: %+v", n)
+	}
+	assign := LiveOp{Key: opKeyFolder("media"), Op: OpFolderAssign, OpID: "op-as", TargetLabel: "shared folder Media"}
+	n := opNotes([]doctor.Finding{media}, []LiveOp{backup, assign})[0]
+	if n == nil || n.ID != "op-as" || n.Kind != OpFolderAssign || !n.Rescan || n.Others != 0 {
+		t.Errorf("Media's note = %+v, want the assign (op-as) with rescan and no others", n)
 	}
 }
 

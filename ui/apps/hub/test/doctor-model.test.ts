@@ -214,9 +214,36 @@ describe('doctor model', () => {
     );
     expect(opNote(op({ kind: 'restore' }))?.text).toMatch(/^A restore is in progress for Nextcloud;/);
     expect(opNote(op({ kind: 'create' }))?.text).toMatch(/^An install is in progress for Nextcloud;/);
+    // Review #151 item 3: turning on and off, and the other instance ops, in words.
+    expect(opNote(op({ kind: 'enable' }))?.text).toBe(
+      'Turning on Nextcloud is in progress; this may clear when it finishes.'
+    );
+    expect(opNote(op({ kind: 'disable' }))?.text).toMatch(/^Turning off Nextcloud is in progress;/);
+    expect(opNote(op({ kind: 'hook' }))?.text).toMatch(/^A settings hook is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'reload' }))?.text).toMatch(/^A settings reload is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'credentials' }))?.text).toMatch(/^Revoking AI credentials of Nextcloud is in progress;/);
+    expect(opNote(op({ kind: 'mail_restart' }))?.text).toMatch(/^A mail server restart is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'revoke_leaver' }))?.text).toMatch(
+      /^Removing a leaver's file-sharing access to Nextcloud is in progress;/
+    );
+    expect(opNote(op({ kind: 'person_tree_owner' }))?.text).toMatch(
+      /^Fixing the owner of a personal folder of Nextcloud is in progress;/
+    );
+    // Item 6: further matched operations are counted.
+    expect(opNote(op({ others: 1 }))?.text).toBe(
+      'An update is in progress for Nextcloud (and 1 more operation); this may clear when they finish.'
+    );
+    expect(opNote(op({ others: 2 }))?.text).toMatch(/\(and 2 more operations\); this may clear when they finish\.$/);
+    // Item 4: a finding from the disk scans asks for a new scan.
+    expect(opNote(op({ rescan: true }))?.text).toBe(
+      'An update is in progress for Nextcloud; this may clear when it finishes. Run the disk checks again after it finishes.'
+    );
+    expect(opNote(op({ rescan: true, others: 1 }))?.text).toMatch(
+      /when they finish\. Run the disk checks again after they finish\.$/
+    );
     expect(opNote(op({ kind: 'db_upgrade' }))?.text).toMatch(/^A database upgrade is in progress for Nextcloud;/);
     // An unknown kind still names itself.
-    expect(opNote(op({ kind: 'mail_rewire' }))?.text).toMatch(/^A mail rewire operation is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'mail_void_retry' }))?.text).toMatch(/^A mail void retry operation is in progress for Nextcloud;/);
     // No target words: the key.
     expect(opNote(op({ target: '' }))?.text).toMatch(/in progress for nextcloud;/);
     // A non-instance op: its route when the Hub UI has it, else no link.

@@ -240,6 +240,7 @@ export function FindingCard({
 
 /** The op note: an operation runs on what f concerns (op_in_progress), and where to follow it. */
 function OpNote({ f, onShowOp }: { f: DoctorFinding; onShowOp?: (instance: string, opId: string) => void }) {
+  const textId = React.useId();
   const note = opNote(f.op_in_progress);
   if (!note) return null;
   const a = note.action;
@@ -248,15 +249,26 @@ function OpNote({ f, onShowOp }: { f: DoctorFinding; onShowOp?: (instance: strin
       data-dr-op={f.op_in_progress!.id}
       className="flex flex-wrap items-center gap-2 rounded-md border border-info/50 bg-info/10 px-3 py-2 text-sm text-text"
     >
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</span>
+      <span id={textId} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        {note.text}
+      </span>
       {a?.kind === 'progress' && onShowOp && (
-        <Button type="button" size="sm" variant="outline" className={ACT} onClick={() => onShowOp(a.key, a.opId)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-describedby={textId}
+          className={ACT}
+          onClick={() => onShowOp(a.key, a.opId)}
+        >
           Show progress
         </Button>
       )}
       {a?.kind === 'open' && (
         <Button asChild size="sm" variant="outline" className={ACT}>
-          <Link href={a.href}>Show the operation</Link>
+          <Link href={a.href} aria-describedby={textId}>
+            Show the operation
+          </Link>
         </Button>
       )}
     </div>

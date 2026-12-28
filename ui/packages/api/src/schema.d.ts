@@ -8975,7 +8975,7 @@ export interface components {
             muted?: components["schemas"]["DoctorMute"];
             op_in_progress?: components["schemas"]["DoctorOpInProgress"];
         };
-        /** @description An operation running on what the finding concerns (an instance, a shared folder, a domain): the finding may clear when it ends. Its severity, token and mute are unchanged (doctor.OpInProgress). */
+        /** @description An operation running on the finding's subject (doctor.OpInProgress): a finding naming shared folders matches only their ops; else a finding from the cached disk scans matches none; else its instances' ops, then its domains'. The finding's severity, token and mute are unchanged. */
         DoctorOpInProgress: {
             /** @description The op id. */
             id: string;
@@ -8983,11 +8983,15 @@ export interface components {
             kind: string;
             /** @description The op record's key: an instance id, _folder.<id>, _domain.<name>. */
             key: string;
-            /** @description An instance's op only; its progress panel opens on it. */
+            /** @description An instance's op only: its progress panel opens on it. */
             instance?: string;
-            /** @description What it acts on */
+            /** @description What it acts on, in words. */
             target: string;
             open?: components["schemas"]["RouteLink"];
+            /** @description How many more running operations the finding matches (only the first is named). */
+            others?: number;
+            /** @description The finding comes from the cached disk scans: it changes only after the next scan. */
+            rescan?: boolean;
         };
         DoctorLink: {
             instance: string;
