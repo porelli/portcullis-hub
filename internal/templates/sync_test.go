@@ -75,7 +75,7 @@ func TestSyncFiles(t *testing.T) {
 		t.Fatalf("nested file not synced: %q %v", b, err)
 	}
 	if fi, _ := os.Stat(filepath.Join(dest, "conf", "nested", "setup.sh")); fi.Mode().Perm() != 0755 {
-		t.Errorf("mode not preserved: %v", fi.Mode())
+		t.Errorf("an executable is not published 0755: %v", fi.Mode())
 	}
 	if _, err := os.Lstat(filepath.Join(dest, "leak")); !os.IsNotExist(err) {
 		t.Error("symlink must not be copied/followed")
@@ -186,5 +186,59 @@ func TestSyncFilesIfChanged(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dest, "conf", "a.ini")); string(b) != "b\n" {
 		t.Errorf("content = %q", b)
+	}
+}
+
+// The copy has a git checkout's modes whatever the source's: a kept
+// version's 0600 files (the data dir check) are published 0644, an
+// executable 0755, so the apps' containers (no CAP_DAC_OVERRIDE) can read
+// them; and the tree hash counts the published mode, so an unchanged
+// 0600 source doesn't re-copy every time.
+func TestSyncFilesPublishesCheckoutModes(t *testing.T) {
+	src := t.TempDir()
+	root := filepath.Join(t.TempDir(), "templates")
+	os.MkdirAll(filepath.Join(src, "portcullis"), 0700)
+	for rel, m := range map[string]os.FileMode{"compose.yml": 0o600, "portcullis/render.mjs": 0o600, "gate.sh": 0o700, "logo.svg": 0o644} {
+		p := filepath.Join(src, rel)
+		if err := os.WriteFile(p, []byte(rel), m); err != nil {
+			t.Fatal(err)
+		}
+		os.Chmod(p, m)
+	}
+	tpl := &Template{ID: "app", Path: src}
+	h, err := SyncFilesIfChanged(tpl, root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]os.FileMode{"compose.yml": 0o644, "portcullis/render.mjs": 0o644, "gate.sh": 0o755, "logo.svg": 0o644, "portcullis": 0o755} {
+		st, err := os.Stat(filepath.Join(root, "app", rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Mode().Perm() != want {
+			t.Errorf("%s: mode %o, want %o", rel, st.Mode().Perm(), want)
+		}
+	}
+	marker := filepath.Join(root, "app", "compose.yml")
+	before, _ := os.Stat(marker)
+	if h2, err := SyncFilesIfChanged(tpl, root, h); err != nil || h2 != h {
+		t.Fatalf("second sync: %v, hash %s vs %s", err, h2, h)
+	}
+	if after, _ := os.Stat(marker); !os.SameFile(before, after) {
+		t.Error("an unchanged 0600 source was copied again")
+	}
+	// A published file or directory whose bits drifted is copied again.
+	for _, rel := range []string{"compose.yml", "portcullis"} {
+		os.Chmod(filepath.Join(root, "app", rel), 0o700)
+		if _, err := SyncFilesIfChanged(tpl, root, h); err != nil {
+			t.Fatal(err)
+		}
+		want := os.FileMode(0o644)
+		if rel == "portcullis" {
+			want = 0o755
+		}
+		if st, _ := os.Stat(filepath.Join(root, "app", rel)); st.Mode().Perm() != want {
+			t.Errorf("drifted %s left at %o, want %o", rel, st.Mode().Perm(), want)
+		}
 	}
 }
