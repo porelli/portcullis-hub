@@ -11,6 +11,8 @@ import {
   lastScan,
   linkOf,
   muted,
+  opNote,
+  opsRunningLine,
   scanLine,
   scanProgress,
 } from '../lib/doctor/model';
@@ -192,5 +194,51 @@ describe('doctor model', () => {
     // The Hub always sends open (it drops a link without one); a malformed answer still gives no link.
     expect(linkOf(finding({ link: { instance: 'immich', option: '' } as DoctorFinding['link'] }))).toBeNull();
     expect(linkOf(finding({}))).toBeNull();
+  });
+
+  it('op notes name the op and its target, and link to it', () => {
+    const op = (o: Partial<NonNullable<DoctorFinding['op_in_progress']>>) => ({
+      id: 'op-1',
+      kind: 'update',
+      key: 'nextcloud',
+      instance: 'nextcloud',
+      target: 'Nextcloud',
+      ...o,
+    });
+    expect(opNote(op({}))).toEqual({
+      text: 'An update is in progress for Nextcloud; this may clear when it finishes.',
+      action: { kind: 'progress', key: 'nextcloud', opId: 'op-1' },
+    });
+    expect(opNote(op({ kind: 'backup' }))?.text).toBe(
+      'A backup is in progress for Nextcloud; this may clear when it finishes.'
+    );
+    expect(opNote(op({ kind: 'restore' }))?.text).toMatch(/^A restore is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'create' }))?.text).toMatch(/^An install is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'db_upgrade' }))?.text).toMatch(/^A database upgrade is in progress for Nextcloud;/);
+    // An unknown kind still names itself.
+    expect(opNote(op({ kind: 'mail_rewire' }))?.text).toMatch(/^A mail rewire operation is in progress for Nextcloud;/);
+    // No target words: the key.
+    expect(opNote(op({ target: '' }))?.text).toMatch(/in progress for nextcloud;/);
+    // A non-instance op: its route when the Hub UI has it, else no link.
+    const folder = op({
+      kind: 'folder_assign',
+      key: '_folder.media',
+      instance: undefined,
+      target: 'shared folder Family media',
+      open: { route: '/settings/', params: { section: 'storage' }, label: 'Open' },
+    });
+    expect(opNote(folder)).toEqual({
+      text: 'A shared folder change is in progress for shared folder Family media; this may clear when it finishes.',
+      action: { kind: 'open', href: '/settings/?section=storage' },
+    });
+    expect(opNote({ ...folder, open: { route: '/nope/', label: 'Open' } })?.action).toBeNull();
+    expect(opNote(undefined)).toBeNull();
+  });
+
+  it('the running operations line', () => {
+    expect(opsRunningLine(undefined)).toBeNull();
+    expect(opsRunningLine(0)).toBeNull();
+    expect(opsRunningLine(1)).toBe('1 operation running');
+    expect(opsRunningLine(3)).toBe('3 operations running');
   });
 });

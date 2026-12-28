@@ -8945,6 +8945,8 @@ export interface components {
             scans: components["schemas"]["DoctorScan"][];
             dns_unavailable?: boolean;
             mail_unavailable?: boolean;
+            /** @description Operations running Hub-wide (the Live page's list); left out when none, or when they couldn't be read. */
+            ops_running?: number;
         };
         DoctorFinding: {
             fp: string;
@@ -8971,6 +8973,21 @@ export interface components {
             dismiss?: components["schemas"]["DoctorDismiss"][];
             token: string;
             muted?: components["schemas"]["DoctorMute"];
+            op_in_progress?: components["schemas"]["DoctorOpInProgress"];
+        };
+        /** @description An operation running on what the finding concerns (an instance, a shared folder, a domain): the finding may clear when it ends. Its severity, token and mute are unchanged (doctor.OpInProgress). */
+        DoctorOpInProgress: {
+            /** @description The op id. */
+            id: string;
+            /** @description The op: update, backup, restore, create, db_upgrade, … */
+            kind: string;
+            /** @description The op record's key: an instance id, _folder.<id>, _domain.<name>. */
+            key: string;
+            /** @description An instance's op only; its progress panel opens on it. */
+            instance?: string;
+            /** @description What it acts on */
+            target: string;
+            open?: components["schemas"]["RouteLink"];
         };
         DoctorLink: {
             instance: string;

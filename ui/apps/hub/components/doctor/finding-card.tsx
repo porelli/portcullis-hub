@@ -5,6 +5,8 @@
  * the Plan 5 mockup's doctor.html): the severity badge and the title
  * (data-dr-title), the why and the fix text, the facts line (Apps as links
  * to their pages, Folders by name, Paths in mono), the partial-scan note,
+ * the op note (data-dr-op: an operation runs on what it concerns — Show
+ * progress for an instance's, else a link to its page; the severity stays),
  * who muted it, when (Hub time) and why, then the action row as drawn:
  * - one button per fixes entry (data-dr-fix, its label), unless muted: the
  *   first teal, the others outlined (ruling R12);
@@ -27,7 +29,7 @@ import Link from 'next/link';
 import type { DoctorFinding } from '@portcullis/api';
 import { Badge, Button, Mono, cn } from '@portcullis/ui';
 import { mdNodes } from '../../lib/doctor/md';
-import { COUNT_WORDS, factsParts, linkOf, type Severity } from '../../lib/doctor/model';
+import { COUNT_WORDS, factsParts, linkOf, opNote, type Severity } from '../../lib/doctor/model';
 import { useHubTime } from '../../lib/time/hub-time';
 
 /** The one open panel on the page: a fix of a finding, or its mute form. */
@@ -66,6 +68,8 @@ export interface FindingCardProps {
   unmuting?: boolean;
   /** A kept card (its finding left the report): no action row, only its panel. */
   gone?: boolean;
+  /** Opens an instance operation's progress (the op note's Show progress). */
+  onShowOp?: (instance: string, opId: string) => void;
   /** The open panel's content, in data-dr-panel. */
   children?: React.ReactNode;
 }
@@ -81,6 +85,7 @@ export function FindingCard({
   error,
   unmuting,
   gone,
+  onShowOp,
   children,
 }: FindingCardProps) {
   const time = useHubTime();
@@ -119,6 +124,7 @@ export function FindingCard({
       {f.fix_text && <p className="text-sm text-text-muted [overflow-wrap:anywhere]">{mdNodes(f.fix_text)}</p>}
       <Facts f={f} folderNames={folderNames} appNames={appNames} />
       {f.partial && <div className={WARN_NOTE}>Based on a partial disk scan: the real counts can be higher.</div>}
+      <OpNote f={f} onShowOp={onShowOp} />
       {f.muted && (
         <p data-dr-muted-by="" className="text-sm text-text-muted [overflow-wrap:anywhere]">
           Muted by {f.muted.actor} on {time.dateTime(f.muted.at)}: “{f.muted.reason}”
@@ -229,6 +235,31 @@ export function FindingCard({
         {open ? children : null}
       </div>
     </article>
+  );
+}
+
+/** The op note: an operation runs on what f concerns (op_in_progress), and where to follow it. */
+function OpNote({ f, onShowOp }: { f: DoctorFinding; onShowOp?: (instance: string, opId: string) => void }) {
+  const note = opNote(f.op_in_progress);
+  if (!note) return null;
+  const a = note.action;
+  return (
+    <div
+      data-dr-op={f.op_in_progress!.id}
+      className="flex flex-wrap items-center gap-2 rounded-md border border-info/50 bg-info/10 px-3 py-2 text-sm text-text"
+    >
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</span>
+      {a?.kind === 'progress' && onShowOp && (
+        <Button type="button" size="sm" variant="outline" className={ACT} onClick={() => onShowOp(a.key, a.opId)}>
+          Show progress
+        </Button>
+      )}
+      {a?.kind === 'open' && (
+        <Button asChild size="sm" variant="outline" className={ACT}>
+          <Link href={a.href}>Show the operation</Link>
+        </Button>
+      )}
+    </div>
   );
 }
 

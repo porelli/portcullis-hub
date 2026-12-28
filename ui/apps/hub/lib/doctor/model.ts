@@ -3,7 +3,7 @@
  * severity groups and filter chips, the muted fold, a finding's facts and
  * link, and the scan and fix lines from their structured op records.
  */
-import type { DoctorFinding, DoctorReport, OpRecord, OpStep } from '@portcullis/api';
+import type { DoctorFinding, DoctorOpInProgress, DoctorReport, OpRecord, OpStep } from '@portcullis/api';
 import { routeHref } from '../route-href';
 
 export type Severity = DoctorFinding['severity'];
@@ -158,4 +158,68 @@ export function linkOf(f: DoctorFinding): { href: string; label: string } | null
   const open = f.link?.open;
   const href = routeHref(open);
   return href && open ? { href, label: open.label } : null;
+}
+
+/**
+ * An op kind's noun with its article, for the op note ("An update is in
+ * progress for …"); a kind not listed: "A <kind> operation".
+ */
+const OP_NOUN: Record<string, string> = {
+  update: 'An update',
+  update_batch: 'An update batch',
+  db_upgrade: 'A database upgrade',
+  db_upgrade_batch: 'A database upgrade batch',
+  backup: 'A backup',
+  restore: 'A restore',
+  create: 'An install',
+  enable: 'An install',
+  disable: 'A disable',
+  delete: 'A delete',
+  restart: 'A restart',
+  start: 'A start',
+  stop: 'A stop',
+  apply: 'A settings change',
+  hosts: 'A hostname change',
+  move: 'A move',
+  move_undo: 'An undo of a move',
+  ai: 'An AI support change',
+  folder_assign: 'A shared folder change',
+  folder_undo: 'An undo of a shared folder change',
+  dns_apply: 'A DNS change',
+  dnssec_sign: 'A DNSSEC change',
+  rebind: 'A port change',
+  mail_wire: 'A mail server change',
+  mail_unwire: 'A mail server change',
+  mail_switch: 'A mail server switch',
+};
+
+function opNoun(kind: string): string {
+  if (Object.prototype.hasOwnProperty.call(OP_NOUN, kind)) return OP_NOUN[kind]!;
+  const words = kind.replace(/_/g, ' ').trim() || 'an';
+  return `${/^[aeiou]/i.test(words) ? 'An' : 'A'} ${words} operation`;
+}
+
+/** Where an op note points: an instance op's progress sheet, else the op's page (null: none known). */
+export type OpNoteAction = { kind: 'progress'; key: string; opId: string } | { kind: 'open'; href: string } | null;
+
+/**
+ * A finding's op note (op_in_progress): "An update is in progress for
+ * Nextcloud; this may clear when it finishes." and where it points. The
+ * finding itself is unchanged.
+ */
+export function opNote(op: DoctorOpInProgress | undefined | null): { text: string; action: OpNoteAction } | null {
+  if (!op) return null;
+  const text = `${opNoun(op.kind)} is in progress for ${op.target || op.key}; this may clear when it finishes.`;
+  let action: OpNoteAction = null;
+  if (op.instance) action = { kind: 'progress', key: op.instance, opId: op.id };
+  else {
+    const href = routeHref(op.open);
+    if (href) action = { kind: 'open', href };
+  }
+  return { text, action };
+}
+
+/** The page's "N operations running" (null: none run). */
+export function opsRunningLine(n: number | undefined): string | null {
+  return n && n > 0 ? plural(n, 'operation running', 'operations running') : null;
 }

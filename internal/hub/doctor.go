@@ -48,6 +48,7 @@ func (h *Hub) Doctor(ctx context.Context) (*doctor.Report, error) {
 	h.mu.RUnlock()
 	r := doctor.Run(in, mutes)
 	h.fixHints(&r)
+	h.noteRunningOps(&r)
 	return &r, nil
 }
 

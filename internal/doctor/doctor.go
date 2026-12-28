@@ -106,6 +106,27 @@ type Finding struct {
 	// changed since (H8).
 	Token string `json:"token"`
 	Muted *Mute  `json:"muted,omitempty"`
+	// OpInProgress: an operation running on what the finding concerns
+	// (an instance, a shared folder, a domain), so the finding may clear
+	// when it ends. The Hub sets it after Run (hub.noteRunningOps); it is
+	// never in the digest: severity, mutes and the token are unchanged.
+	OpInProgress *OpInProgress `json:"op_in_progress,omitempty"`
+}
+
+// OpInProgress is a running operation a finding names (Finding.OpInProgress).
+type OpInProgress struct {
+	ID   string `json:"id"`   // the op id
+	Kind string `json:"kind"` // the op: update, backup, restore, create, db_upgrade, …
+	// Key: the op record's key (an instance id, _folder.<id>,
+	// _domain.<name>); Instance: the instance id of an instance's op (its
+	// progress panel opens on it).
+	Key      string `json:"key"`
+	Instance string `json:"instance,omitempty"`
+	// Target: what it acts on, in words (the instance's name, "shared
+	// folder <name>", "domain <name>"); Open: where a non-instance op
+	// lives in the Hub (nil for an instance's).
+	Target string        `json:"target"`
+	Open   *uiroute.Link `json:"open,omitempty"`
 }
 
 // Dismiss is one dismissable person of a finding.
@@ -400,6 +421,9 @@ type Report struct {
 	// MailUnavailable: mail is on but mailctl couldn't be read, so the
 	// mail checks didn't run (contract §14.5, like dns_unavailable).
 	MailUnavailable bool `json:"mail_unavailable,omitempty"`
+	// OpsRunning: how many operations are running Hub-wide (the Live
+	// page's list; the Hub sets it after Run, 0 when the lookup failed).
+	OpsRunning int `json:"ops_running,omitempty"`
 }
 
 // ScanSummary is one cached disk scan.

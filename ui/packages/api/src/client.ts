@@ -144,6 +144,7 @@ export type DomainView = components['schemas']['DomainView'];
 export type DomainsUnavailable = components['schemas']['DomainsUnavailable'];
 export type DoctorReport = components['schemas']['DoctorReport'];
 export type DoctorFinding = components['schemas']['DoctorFinding'];
+export type DoctorOpInProgress = components['schemas']['DoctorOpInProgress'];
 export type FreshProof = components['schemas']['FreshProof'];
 export type ConfirmFreshBody = components['schemas']['ConfirmFreshBody'];
 
