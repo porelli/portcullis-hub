@@ -3,7 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -30,26 +30,21 @@ func nextUIDist() fstest.MapFS {
 	}
 }
 
-// nextUIExtraPatterns are the patterns NextUI adds per listener: the
-// export at "/", and on people the VPN export's subtree and its JSON 404.
-var nextUIExtraPatterns = map[string][]string{"hub": {"/"}, "people": {"/", "GET /vpn", "/vpn/", "/vpn/api/"}}
+// uiPagePatterns are the patterns of the exports per listener: the
+// export at "/", and on people the VPN export's subtree and its 308 from
+// /vpn ("/vpn/api/" is the API fallback).
+var uiPagePatterns = map[string][]string{"hub": {"/"}, "people": {"/", "GET /vpn", "/vpn/"}}
 
-// nextUIPagePatterns are the old UI's page routes HUB_UI=next replaces
-// with the Next export at "/" (every other route stays; GET /confirm/{id}
+// oldPagePatterns are the old UI's page routes, deleted at the cutover
+// (Plan 11 Task 6): the export at "/" took their place (GET /confirm/{id}
 // stays as the redirect, TestNextUIConfirmRedirect).
-var nextUIPagePatterns = map[string]bool{
-	"/": true, "/static/": true, "GET /signin": true,
-	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
-}
+var oldPagePatterns = []string{"/static/", "GET /signin", "GET /impersonation/stop", "GET /vpn/{$}", "GET /vpn/assets/{file}"}
 
-// TestNextUIListenersServeOnlyTheirApp: with NextUI each listener serves
-// only its own export at "/", and every non-page route (the /api/ ones
-// included: TestPeopleListenerHasNoAppRoutes' list) is unchanged.
+// TestNextUIListenersServeOnlyTheirApp: each listener serves only its own
+// export at "/", none of the old page routes is registered, and every API
+// route of TestPeopleListenerHasNoAppRoutes' lists is.
 func TestNextUIListenersServeOnlyTheirApp(t *testing.T) {
 	s, _, _ := newDirFixture(t, nil)
-	oldHub, oldPeople := s.hubMux().patterns, s.peopleMux().patterns
-	s.NextUI = true
-	s.uiFS = nextUIDist()
 	h, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -87,41 +82,27 @@ func TestNextUIListenersServeOnlyTheirApp(t *testing.T) {
 			t.Errorf("%s: headers %v", c.name, r.Header)
 		}
 	}
-	// The old page handlers never parsed a template: NextUI doesn't use web/.
-	if s.index != nil || s.people != nil || s.mySignIn != nil || s.impStop != nil {
-		t.Error("NextUI parsed an old template")
-	}
-
-	// Routes: the old set minus the page routes, plus "/" (and on people
-	// the VPN export's /vpn/ and /vpn/api/).
-	for _, c := range []struct {
-		name     string
-		old, now []string
-	}{
-		{"hub", oldHub, s.hubMux().patterns},
-		{"people", oldPeople, s.peopleMux().patterns},
-	} {
-		want := append([]string{}, nextUIExtraPatterns[c.name]...)
-		for _, p := range c.old {
-			if !nextUIPagePatterns[p] {
-				want = append(want, p)
+	// Routes: the export's page patterns, never an old page's.
+	for name, pats := range map[string][]string{"hub": s.hubMux().patterns, "people": s.peopleMux().patterns} {
+		for _, p := range uiPagePatterns[name] {
+			if !slices.Contains(pats, p) {
+				t.Errorf("%s lacks %q", name, p)
 			}
 		}
-		got := append([]string{}, c.now...)
-		sort.Strings(want)
-		sort.Strings(got)
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			t.Errorf("%s NextUI routes:\n%s\nwant:\n%s", c.name, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		for _, p := range oldPagePatterns {
+			if slices.Contains(pats, p) {
+				t.Errorf("%s still registers the old page %q", name, p)
+			}
 		}
 	}
-	// TestPeopleListenerHasNoAppRoutes' API routes are all still there.
+	// TestPeopleListenerHasNoAppRoutes' API routes are all there.
 	now := map[string]bool{}
 	for _, p := range s.peopleMux().patterns {
 		now[p] = true
 	}
 	for _, p := range append(append(append([]string{}, peopleAppRoutes...), peopleVPNRoutes...), peopleSSHRoutes...) {
-		if !now[p] && !nextUIPagePatterns[p] {
-			t.Errorf("people NextUI lacks %q", p)
+		if !now[p] {
+			t.Errorf("people lacks %q", p)
 		}
 	}
 	// The API answers as before on both listeners.
@@ -136,11 +117,10 @@ func TestNextUIListenersServeOnlyTheirApp(t *testing.T) {
 	}
 }
 
-// TestNextUIMissingIndexRefuses: NextUI with no exported index.html is
-// an error from Handler / PeopleHandler (the Hub refuses to start, R4).
+// TestNextUIMissingIndexRefuses: no exported index.html is an error from
+// Handler / PeopleHandler (the Hub refuses to start, R4).
 func TestNextUIMissingIndexRefuses(t *testing.T) {
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
 	s.uiFS = fstest.MapFS{"dist/README.md": &fstest.MapFile{Data: []byte("x")}}
 	if _, err := s.Handler(); err == nil || err.Error() != `ui: dist/hub/index.html missing — run "make ui"` {
 		t.Errorf("Handler err = %v", err)
@@ -150,13 +130,12 @@ func TestNextUIMissingIndexRefuses(t *testing.T) {
 	}
 }
 
-// TestNextUIMissingManifestRefuses: NextUI with an export but no (or a
-// null) csp.json is an error from Handler / PeopleHandler (R4), never
-// pages without their hashes.
+// TestNextUIMissingManifestRefuses: an export with no (or a null)
+// csp.json is an error from Handler / PeopleHandler (R4), never pages
+// without their hashes.
 func TestNextUIMissingManifestRefuses(t *testing.T) {
 	for _, manifest := range []string{"", "null"} {
 		s, _, _ := newDirFixture(t, nil)
-		s.NextUI = true
 		fsys := nextUIDist()
 		for _, app := range []string{"hub", "people"} {
 			if manifest == "" {
@@ -176,12 +155,10 @@ func TestNextUIMissingManifestRefuses(t *testing.T) {
 	}
 }
 
-// nextUIServers are the NextUI Hub and people listeners over nextUIDist.
+// nextUIServers are the Hub and people listeners over nextUIDist.
 func nextUIServers(t *testing.T) (hub, people *httptest.Server) {
 	t.Helper()
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
-	s.uiFS = nextUIDist()
 	h, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -198,15 +175,12 @@ func nextUIServers(t *testing.T) (hub, people *httptest.Server) {
 
 // TestNextUIStopSignOutCSP: the people listener's pages (every one renders
 // the banner whose Stop POSTs sign_out to https://auth.<d>; the Stop page
-// too) allow that form, and its redirect to https://<d>, in form-action,
-// exactly as the old Stop page (impStopCSPFor); the Hub listener's pages
-// don't (their Stop is a link).
+// too) allow that form, and its redirect to https://<d>, in form-action
+// (impStopOrigins), and nothing else; the Hub listener's pages too (Plan
+// 11 Task 4: the header's Sign out POSTs to https://auth.<d>).
 func TestNextUIStopSignOutCSP(t *testing.T) {
 	hub, people := nextUIServers(t)
 	const base = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-	if !strings.Contains(impStopCSPFor("example.org"), "form-action 'self' https://auth.example.org https://example.org;") {
-		t.Fatalf("impStopCSPFor changed: %q", impStopCSPFor("example.org"))
-	}
 	for _, c := range []struct {
 		srv  *httptest.Server
 		path string
@@ -215,17 +189,22 @@ func TestNextUIStopSignOutCSP(t *testing.T) {
 		{people, "/impersonation/stop/", base + " https://auth.example.org https://example.org"},
 		{people, "/", base + " https://auth.example.org https://example.org"},
 		{people, "/nope/", base + " https://auth.example.org https://example.org"},
-		{hub, "/", base},
-		{hub, "/nope/", base},
+		{hub, "/", base + " https://auth.example.org https://example.org"},
+		{hub, "/nope/", base + " https://auth.example.org https://example.org"},
 	} {
 		r, _ := doAs(t, c.srv, "bob", "GET", c.path, "")
 		if got := r.Header.Get("Content-Security-Policy"); got != c.want {
 			t.Errorf("GET %s: CSP = %q, want %q", c.path, got, c.want)
 		}
+		// Every HTML answer is also X-Frame-Options: DENY (the old Stop
+		// page's header, for browsers that ignore frame-ancestors).
+		if got := r.Header.Get("X-Frame-Options"); got != "DENY" {
+			t.Errorf("GET %s: X-Frame-Options = %q, want DENY", c.path, got)
+		}
 	}
 }
 
-// TestNextUIUnknownAPIIsJSON404: with NextUI an /api/ path no route has
+// TestNextUIUnknownAPIIsJSON404: an /api/ path no route has
 // answers the API's JSON 404 on both listeners, never the export's 404
 // page (HTML from /api/ is a lost session to the client).
 func TestNextUIUnknownAPIIsJSON404(t *testing.T) {

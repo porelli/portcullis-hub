@@ -13,7 +13,7 @@
  */
 import type { Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import {
   GITEA_ERROR,
@@ -32,7 +32,7 @@ const sheetOf = (page: Page) => page.locator('#op-panel');
 /** Add instance of Nextcloud labelled Team, then Start: the create's sheet. */
 async function startTeam(page: Page) {
   await page.goto(new URL('apps/marketplace/', HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await page.locator('#mkt-root [data-add-instance=nextcloud]').click();
   await expect(page.locator('#inst-modal')).toBeVisible();
   await page.locator('#setup-label').fill(TEAM_LABEL);
@@ -115,7 +115,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('op error dialog: the error, the hint, Output; Close gives the focus back', async ({ page, pageErrors }) => {
       const routes = await routeSetup(page, 'op-error');
       await page.goto(new URL('apps/', HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       const enable = page.locator('[data-inst-toggle=gitea]').first();
       await expect(enable).toHaveText('Enable');
       await enable.click();

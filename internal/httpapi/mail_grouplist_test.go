@@ -133,9 +133,13 @@ func TestGroupMailRoutesOnPeople(t *testing.T) {
 		t.Error("an impersonated PUT changed the list")
 	}
 
-	// No other mail admin route is on people.
+	// No other mail admin route is on people: PUT on the settings path,
+	// whose GET people has, is a 405 naming only that.
+	if r, b := doAs(t, e.people, "root", "PUT", "/api/mail/settings", `{}`); r.StatusCode != 405 || r.Header.Get("Allow") != "GET, HEAD" {
+		t.Errorf("people PUT /api/mail/settings = %d Allow %q %s", r.StatusCode, r.Header.Get("Allow"), b)
+	}
 	for _, rt := range [][3]string{
-		{"PUT", "/api/mail/settings", `{}`}, {"GET", "/api/mail/status", ""}, {"GET", "/api/mail/checks", ""},
+		{"GET", "/api/mail/status", ""}, {"GET", "/api/mail/checks", ""},
 		{"PUT", "/api/mail/domains/example.org", `{"enabled":true,"groups":[]}`},
 		{"POST", "/api/mail/actions/dkim-rotate", `{"domain":"example.org"}`},
 		{"POST", "/api/mail/confirm-removal", `{"accounts":[]}`},
@@ -229,9 +233,6 @@ func TestGroupMailPeopleBodyExactKeys(t *testing.T) {
 	e.ll.RemoveMember("mail_users", "bob")
 	e.s.Hub.SyncMailForTest(context.Background())
 
-	// The servers as the default will be after Plan 11 Task 6.
-	e.s.NextUI = true
-	e.s.uiFS = nextUIDist()
 	hh, err := e.s.Handler()
 	if err != nil {
 		t.Fatal(err)

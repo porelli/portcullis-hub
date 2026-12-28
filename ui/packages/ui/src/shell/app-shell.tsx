@@ -179,6 +179,8 @@ export interface AppShellProps {
   children: React.ReactNode;
   /** Replaces the portal name in the header. */
   title?: React.ReactNode;
+  /** Right after `title` (with it set), unshrunk: the Hub's engine pill. */
+  titleAside?: React.ReactNode;
   /** Replaces the plain user text in the header. */
   userMenu?: React.ReactNode;
   /** Under the nav, in the sidebar and the drawer. */
@@ -195,7 +197,7 @@ export function AppShell(props: AppShellProps) {
   return <Shell {...props} />;
 }
 
-function Shell({ nav, children, title, userMenu, navFooter, drawerFooter, mainId }: AppShellProps) {
+function Shell({ nav, children, title, titleAside, userMenu, navFooter, drawerFooter, mainId }: AppShellProps) {
   // The full session when there is one (the Hub's header); the people
   // chrome passes title and userMenu, so it also runs on the VPN page's
   // reduced session (ChromeContext only).
@@ -230,7 +232,15 @@ function Shell({ nav, children, title, userMenu, navFooter, drawerFooter, mainId
           </button>
         )}
         <BrandMark className="h-6 w-6 shrink-0" />
-        {title !== undefined ? (
+        {title !== undefined && titleAside !== undefined ? (
+          // Right after the title (the Hub's engine pill), then the free space: the
+          // title and the user button share the shrinking on a phone.
+          <>
+            <span className="min-w-0 truncate font-semibold">{title}</span>
+            {titleAside}
+            <span className="flex-1" aria-hidden="true" />
+          </>
+        ) : title !== undefined ? (
           <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
         ) : (
           <span className="min-w-0 flex-1 truncate font-semibold" title={session.portal_name}>

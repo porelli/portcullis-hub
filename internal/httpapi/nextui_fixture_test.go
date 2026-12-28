@@ -367,20 +367,20 @@ func TestUIFixtureAIKinds(t *testing.T) {
 var nextFixtureDir = filepath.Join("testdata", "uismoke", "next")
 
 // TestUIFixtureHub is the Playwright suite's fixture Hub (ui/e2e,
-// fixtures-hub.ts): the real Hub and people handlers (newDirFixture) with
-// NextUI over the embedded ui/dist (make ui first), each on its loopback
-// address from PORTCULLIS_UI_FIXTURE_HUB=<hub addr>,<people addr>, signed
-// in through the proxy headers, with the GETs testdata/uismoke/next has a
-// file for answered from it. It serves until SIGTERM or SIGINT. Without
-// the variable it skips (go test ./...); it needs HUB_DEV=1 HUB_UI=next,
-// the Hub's own switch for the Next UI (cmd/hub nextUIFromEnv).
+// fixtures-hub.ts): the real Hub and people handlers (newDirFixture) over
+// the embedded ui/dist (make ui first), each on its loopback address from
+// PORTCULLIS_UI_FIXTURE_HUB=<hub addr>,<people addr>, signed in through
+// the proxy headers, with the GETs testdata/uismoke/next has a file for
+// answered from it. It serves until SIGTERM or SIGINT. Without the
+// variable it skips (go test ./...); it needs HUB_DEV=1 (a development
+// Hub only).
 func TestUIFixtureHub(t *testing.T) {
 	addrs := os.Getenv("PORTCULLIS_UI_FIXTURE_HUB")
 	if addrs == "" {
 		t.Skip("the Playwright suite's fixture Hub: PORTCULLIS_UI_FIXTURE_HUB=<hub addr>,<people addr> (ui/e2e)")
 	}
-	if os.Getenv("HUB_DEV") != "1" || os.Getenv("HUB_UI") != "next" {
-		t.Fatal("the fixture Hub serves the Next UI: set HUB_DEV=1 HUB_UI=next")
+	if os.Getenv("HUB_DEV") != "1" {
+		t.Fatal("the fixture Hub is for development only: set HUB_DEV=1")
 	}
 	hubAddr, peopleAddr, ok := strings.Cut(addrs, ",")
 	if !ok {
@@ -404,7 +404,7 @@ func TestUIFixtureHub(t *testing.T) {
 	hubURL, peopleURL := "http://"+hl.Addr().String()+"/", "http://"+pl.Addr().String()+"/"
 
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
+	s.uiFS = nil // the embedded ui/dist, the real exports
 	s.HubURL, s.PeopleURL = hubURL, peopleURL
 	h, err := s.Handler()
 	if err != nil {

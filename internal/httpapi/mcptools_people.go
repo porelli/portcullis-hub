@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"strings"
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/lldap"
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // The Portcullis MCP's people tools (plan 4 Task 19; contract §5.1,
@@ -51,15 +51,21 @@ var peopleDelegateTools = []string{"invite_person", "update_person", "delete_per
 // peopleHome is the People page (https://people.<d>/).
 func (s *Server) peopleHome() string { return s.mcpScope(ScopePeople).home }
 
-// peopleInviteForm is the People page's invite form, pre-filled (the
-// deep link #invite?… of people.html): the delegate creates the person
-// there, where the one-time link is shown to them.
+// peopleLink is a page of the people app (https://people.<d>/…).
+func (s *Server) peopleLink(route string, params map[string]string) string {
+	return uiroute.Link{Route: route, Params: params}.URL(s.peopleHome())
+}
+
+// hubLink is a page of the Hub app (https://hub.<d>/…).
+func (s *Server) hubLink(route string, params map[string]string) string {
+	return uiroute.Link{Route: route, Params: params}.URL(s.mcpScope(ScopeAdmin).home)
+}
+
+// peopleInviteForm is the People page's new-person form, pre-filled
+// (/people/?action=new&…): the delegate creates the person there, where
+// the one-time link is shown to them.
 func (s *Server) peopleInviteForm(a invitePersonArgs) string {
-	q := url.Values{}
-	q.Set("username", a.Username)
-	q.Set("email", a.Email)
-	q.Set("display_name", a.DisplayName)
-	return s.peopleHome() + "#invite?" + q.Encode()
+	return s.peopleLink("/people/", map[string]string{"action": "new", "username": a.Username, "email": a.Email, "display_name": a.DisplayName})
 }
 
 // peopleTool is a people-scope tool: dirTool's Run (T decoded, the
@@ -187,7 +193,7 @@ func (s *Server) registerPeopleTools() {
 		{Name: "my_file_share_password", Description: "Where to create or regenerate your file-share password: the My apps page, after a fresh sign-in. The password is shown only there, never to the AI.",
 			Class: ClassRead, Scope: ScopePeople, Twin: "POST /api/me/apps/{instance}/credentials/{key}", In: noArgs{},
 			Run: func(context.Context, *directory.Caller, json.RawMessage) (any, error) {
-				return map[string]string{"link": s.peopleHome() + "#myapps",
+				return map[string]string{"link": s.peopleLink("/my-apps/", nil),
 					"note": "open it and use the app's file-sharing card: it asks you to sign in again, then shows the password once; it is never passed through the AI"}, nil
 			}},
 		// ── Delegates (G38: only on people.<d>/mcp) ──

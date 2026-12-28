@@ -111,30 +111,47 @@ func TestFixerImageFromEnv(t *testing.T) {
 	}
 }
 
-// HUB_UI=next (the Next.js UI) is honoured only with HUB_DEV=1; unset is
-// the old UI, anything else refuses the start.
-func TestNextUIFromEnv(t *testing.T) {
-	for _, c := range []struct {
-		ui, dev string
-		want    bool
-		ok      bool
-	}{
-		{"", "", false, true},
-		{"", "1", false, true},
-		{"next", "1", true, true},
-		{"next", "", false, false},
-		{"next", "true", false, false},
-		{"next", "0", false, false},
-		{"old", "1", false, false},
-		{"Next", "1", false, false},
-		{" next", "1", false, false},
-	} {
-		got, err := nextUIFromEnv(func(k string) string {
-			return map[string]string{"HUB_UI": c.ui, "HUB_DEV": c.dev}[k]
-		})
-		if (err == nil) != c.ok || got != c.want {
-			t.Errorf("ui %q dev %q: %v, %v", c.ui, c.dev, got, err)
+// TestHubUIEnvIgnored: the Next.js UI is the only UI (Plan 11), so HUB_UI
+// is never read: unset, "next" or anything else, with HUB_DEV unset, the
+// start goes past every check before HUB_CLIENT_CERT_TTL's (left unset
+// here, so the start stops there, before any service is dialled) and
+// never names HUB_UI. No shim or warning (no back-compat until a release).
+func TestHubUIEnvIgnored(t *testing.T) {
+	if os.Getenv("HUB_TEST_HUB_UI_START") == "1" {
+		os.Args = []string{"hub"}
+		main()
+		return
+	}
+	dir := t.TempDir()
+	for _, ui := range []string{"", "next", "bogus"} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestHubUIEnvIgnored$")
+		cmd.Env = []string{
+			"HUB_TEST_HUB_UI_START=1",
+			"PATH=" + os.Getenv("PATH"),
+			"HUB_PROXY_SECRET=" + strings.Repeat("p", 48),
+			"HUB_CLI_PROXY_SECRET=" + strings.Repeat("c", 48),
+			"HUB_MCP_GATE_SECRET_FILE=" + filepath.Join(dir, "no-mcp-secret"),
+			"HUB_LINK_DOC_DIR=" + filepath.Join(dir, "no-link-doc"),
+			"PROJECT_DIR=" + dir,
+			"HUB_UI=" + ui,
 		}
+		var errb bytes.Buffer
+		cmd.Stdout, cmd.Stderr = io.Discard, &errb
+		err := cmd.Run()
+		var ee *exec.ExitError
+		if err != nil && !errors.As(err, &ee) {
+			t.Fatal(err)
+		}
+		if out := errb.String(); strings.Contains(out, "HUB_UI") || !strings.Contains(out, "HUB_CLIENT_CERT_TTL is not set") {
+			t.Errorf("HUB_UI=%q: exit %d, stderr %q; want the start to stop at HUB_CLIENT_CERT_TTL, never at HUB_UI", ui, cmd.ProcessState.ExitCode(), out)
+		}
+	}
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(src), `"HUB_UI"`) {
+		t.Error(`main.go still reads "HUB_UI"`)
 	}
 }
 

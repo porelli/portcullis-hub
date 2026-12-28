@@ -15,7 +15,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL, headerTitle } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER, PEOPLE_URL, headerTitle } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   ENROL_CODE,
@@ -42,7 +42,7 @@ const BAD_USERNAME = 'A username is 1 to 64 characters: a-z, 0-9, ".", "_" or "-
 /** /access/<query>: the shell up, the heading drawn. */
 async function openAccess(page: Page, query = '') {
   await page.goto(`${HUB_URL}access/${query}`);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#access-root h1')).toHaveText('Access');
 }
 
@@ -121,9 +121,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('old hashes land', async ({ page }) => {
       await routeAccess(page, 'on');
       const hash = async (h: string, to: string) => {
-        await settle(page);
-        await page.goto(HUB_URL);
-        await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+        // The old link loaded at the Hub's root (/ itself opens Apps).
         await settle(page);
         await page.goto(`${HUB_URL}#${h}`);
         await page.waitForURL(`${HUB_URL}${to}`);

@@ -35,15 +35,26 @@ describe('the Hub root page', () => {
     expect(container.querySelector('h1')).toBeNull();
   });
 
-  it('a hash changed to an old link later redirects too', async () => {
+  it('with no old link, / opens Apps (entry replaced), as the old Hub did, and renders nothing', async () => {
+    serve();
+    const { container } = renderWithSession(<HomePage />);
+    await vi.waitFor(() => expect(replaced).toEqual(['/apps/']));
+    expect(container.querySelector('h1')).toBeNull();
+    expect(screen.queryByText('Overview')).toBeNull();
+  });
+
+  it('/ keeps its query string on the way to Apps', async () => {
+    history.replaceState(null, '', '/?filter=mail&x=a%20b');
     serve();
     renderWithSession(<HomePage />);
-    await screen.findByRole('heading', { name: 'Overview' });
-    await act(async () => {
-      history.replaceState(null, '', '/#groups/admins');
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
-    expect(replaced).toEqual(['https://people.example.test/groups/?name=admins']);
+    await vi.waitFor(() => expect(replaced).toEqual(['/apps/?filter=mail&x=a%20b']));
+  });
+
+  it('an empty hash (/#) opens Apps too', async () => {
+    history.replaceState(null, '', '/#');
+    serve();
+    renderWithSession(<HomePage />);
+    await vi.waitFor(() => expect(replaced).toEqual(['/apps/']));
   });
 
   it('an old Hub link goes to its new route in this app (entry replaced)', async () => {
@@ -54,19 +65,21 @@ describe('the Hub root page', () => {
     expect(container.querySelector('h1')).toBeNull();
   });
 
-  it('never redirects while a fresh-auth ?code is in the URL', async () => {
-    history.replaceState(null, '', '/?code=c&state=s#apps');
-    serve();
-    renderWithSession(<HomePage />);
-    await screen.findByRole('heading', { name: 'Overview' });
-    expect(replaced).toEqual([]);
+  it('never redirects while a fresh-auth ?code or state is in the URL (old link or not)', async () => {
+    for (const url of ['/?code=c&state=s#apps', '/?code=c', '/?state=s']) {
+      history.replaceState(null, '', url);
+      serve();
+      renderWithSession(<HomePage />);
+      await act(async () => {});
+      expect(replaced, url).toEqual([]);
+      cleanup();
+    }
   });
 
-  it('an unknown hash renders the page', async () => {
-    history.replaceState(null, '', '/#bogus');
+  it('an unknown hash opens Apps, as the old Hub did (its query kept, the hash dropped)', async () => {
+    history.replaceState(null, '', '/?a=1#bogus');
     serve();
     renderWithSession(<HomePage />);
-    await screen.findByRole('heading', { name: 'Overview' });
-    expect(replaced).toEqual([]);
+    await vi.waitFor(() => expect(replaced).toEqual(['/apps/?a=1']));
   });
 });

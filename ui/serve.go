@@ -33,7 +33,7 @@ var distFS fs.FS = dist
 
 // policy is every HTML file's Content-Security-Policy; the first %s is
 // the file's script hashes, the second the form-action origins added to
-// the people app's pages (Options.SignOutOrigins). script-src never
+// the pages with a Sign out (Options.SignOutOrigins, stopsImpersonation). script-src never
 // carries 'unsafe-inline' or 'unsafe-eval'. Fresh auth needs no Keycloak
 // origin here: its popup is a window.open of Keycloak's auth URL (no
 // fetch, no form), and the callback page, on this origin, answers its
@@ -134,12 +134,16 @@ func strictCSPFor(hashes, origins []string) string {
 // every HTML file of the people app, since its root layout renders
 // <ImpersonationBanner> (people-shell.tsx) on every page and the
 // people listener's banner Stop does the POST itself, as does
-// impersonation/stop/ (<ImpersonationStop>). The Hub app's Stop is a link
-// to the people Stop page, so no Hub file needs it. The VPN page's HTML
-// carries the plain sign-out form (its Stop is a link), so it needs it
-// too.
+// impersonation/stop/ (<ImpersonationStop>). The VPN page's HTML carries
+// the plain sign-out form (its Stop is a link), so it needs it too, and so
+// does every Hub app page but confirm/ (Plan 11 Task 4: the header's Sign
+// out POSTs to https://auth.<d>, which redirects to https://<d>/signed-out;
+// the confirm page's form-action stays 'none', strictPages).
 func stopsImpersonation(app App, file string) bool {
-	return (app == People || app == VPN) && path.Ext(file) == ".html"
+	if path.Ext(file) != ".html" {
+		return false
+	}
+	return app == People || app == VPN || (app == Hub && !strictPages[file])
 }
 
 // appFS is the app's subtree of fsys (dist/<app>).
@@ -190,7 +194,7 @@ func Files(app App) ([]string, error) {
 // Options are a handler's runtime settings.
 type Options struct {
 	// SignOutOrigins, when set, are the origins added to form-action of
-	// the pages whose Stop submits the impersonation sign-out
+	// the pages whose Stop or Sign out submits the sign-out form
 	// (stopsImpersonation): the Hub passes https://auth.<d> and
 	// https://<d>, as the old Stop page's impStopCSPFor (browsers check
 	// form-action on the form's redirects too). Asked on every answer
@@ -266,30 +270,37 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd := w.Header()
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Referrer-Policy", "no-referrer")
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		hd.Set("Allow", "GET, HEAD")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+	// A path with no file is the 404 whatever the method (never a 405
+	// that says something is there); a file's or page's other methods
+	// are the 405.
 	p, ok := cleanPath(r.URL)
 	if !ok {
 		h.notFound(w, r)
 		return
 	}
 	name := strings.TrimPrefix(p, "/")
+	redirect := false
 	switch {
 	case name == "" || strings.HasSuffix(name, "/"):
 		name += "index.html"
 	case !h.files[name] && h.files[name+"/index.html"]:
+		redirect = true
+	}
+	if !redirect && !h.files[name] {
+		h.notFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		hd.Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if redirect {
 		// no-store (Plan 9e): the query may be a fresh sign-in's callback
 		// (/signin?code=…&state=…), which no cache may keep.
 		hd.Set("Cache-Control", "no-store")
 		loc := (&url.URL{Path: p + "/", RawQuery: r.URL.RawQuery}).String()
 		http.Redirect(w, r, loc, http.StatusPermanentRedirect)
-		return
-	}
-	if !h.files[name] {
-		h.notFound(w, r)
 		return
 	}
 	h.serveFile(w, r, name, http.StatusOK)
@@ -351,6 +362,10 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string,
 	}
 	if path.Ext(name) == ".html" {
 		hd.Set("Content-Security-Policy", h.csp(name))
+		// Every page, not only the strict ones: frame-ancestors 'none'
+		// says the same, this is for browsers that ignore it (the old
+		// Stop page had it).
+		hd.Set("X-Frame-Options", "DENY")
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(code)

@@ -880,7 +880,7 @@ func TestMySignInTOTPRowGuardAlone(t *testing.T) {
 // `hub.MaxAuthenticators` (N)", "the limit of N"), which the extension's
 // TotpRegister.MAX enforces; the keycloak repo pins the same text.
 func TestMaxAuthenticatorsMatchesContract(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "web", "docs", "integration-contracts.md"))
+	b, err := os.ReadFile(filepath.Join("..", "mcpdocs", "integration-contracts.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,6 @@ import (
 	"github.com/portcullis/hub/internal/compose"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/state"
-	"github.com/portcullis/hub/web"
 )
 
 type nopRunner struct{}
@@ -50,7 +49,7 @@ func newServerWith(t *testing.T, set func(*Server)) *httptest.Server {
 	}
 	h.Init()
 	t.Cleanup(h.Wait)
-	s := &Server{Hub: h, Secret: testSecret, Web: web.FS}
+	s := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist()}
 	if set != nil {
 		set(s)
 	}
@@ -86,7 +85,7 @@ func TestServerAuth(t *testing.T) {
 	if r, b := do(t, srv, "GET", "/healthz", "", false); r.StatusCode != 200 || b != "{\"leading\":true}\n" {
 		t.Errorf("healthz = %d %q", r.StatusCode, b)
 	}
-	for _, p := range []string{"/", "/api/templates", "/api/drift", "/api/settings", "/static/index.html"} {
+	for _, p := range []string{"/", "/api/templates", "/api/drift", "/api/settings", "/apps/instance", "/nope"} {
 		if r, _ := do(t, srv, "GET", p, "", false); r.StatusCode != 401 {
 			t.Errorf("GET %s without secret = %d", p, r.StatusCode)
 		}
@@ -115,20 +114,26 @@ func TestServerAuth(t *testing.T) {
 		t.Errorf("index = %d, a template name in the page", r.StatusCode)
 	}
 
-	// The site bar shows X-Forwarded-User (the LLDAP username) as-is,
-	// escaped for the script (PortcullisNav escapes it again for HTML).
-	req, _ := http.NewRequest("GET", srv.URL+"/", nil)
-	req.Header.Set(ProxySecretHeader, testSecret)
-	req.Header.Set("X-Forwarded-User", "alice<x>")
-	req.Header.Set("X-Forwarded-Email", "alice@example.org")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if !strings.Contains(string(page), `current: 'hub', admin: true, user: "alice\u003cx\u003e" });`) || strings.Contains(string(page), "alice<x>") {
-		t.Error("the site bar's username missing or unescaped")
+	// The site bar reads X-Forwarded-User (the LLDAP username) as-is from
+	// /api/session, JSON-encoded (React renders it as text); the static
+	// page never carries it.
+	for _, p := range []string{"/api/session", "/"} {
+		req, _ := http.NewRequest("GET", srv.URL+p, nil)
+		req.Header.Set(ProxySecretHeader, testSecret)
+		req.Header.Set("X-Forwarded-User", "alice<x>")
+		req.Header.Set("X-Forwarded-Email", "alice@example.org")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		switch {
+		case p == "/api/session" && (!strings.Contains(string(page), `"user":"alice\u003cx\u003e"`) || strings.Contains(string(page), "alice<x>")):
+			t.Errorf("session user missing or unescaped: %s", page)
+		case p == "/" && strings.Contains(string(page), "alice"):
+			t.Errorf("the page carries the username: %s", page)
+		}
 	}
 }
 
@@ -150,7 +155,7 @@ func TestServerRoutes(t *testing.T) {
 		{"PUT", "/api/settings", `{"default_auth_policy":{"factors":["webauthn"]}}`, 404},
 		{"GET", "/api/directory", "", 503}, // no directory service in this test
 		{"POST", "/api/directory/users", `{}`, 503},
-		{"GET", "/api/directory/users", "", 404}, // wrong method falls through to "/"
+		{"GET", "/api/directory/users", "", 405}, // wrong method: the /api/ fallback
 		{"GET", "/api/portal/apps", "", 200},
 		{"POST", "/api/templates/disable", `{"id":"demo"}`, 202},
 		{"POST", "/api/templates/disable", `{"id":"demo"}`, 400},

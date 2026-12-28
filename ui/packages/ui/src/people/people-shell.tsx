@@ -16,7 +16,7 @@ import { isBarePath } from '../shell/app-shell';
 import { useSession } from '../shell/session';
 import { useRoles } from './roles';
 import { peopleNav } from './nav';
-import { OtherSites } from './other-sites';
+import { OtherSites } from '../shell/other-sites';
 import { SignOutForm } from './sign-out';
 import { PeopleChrome } from './people-chrome';
 
@@ -41,7 +41,7 @@ function Chrome({ children }: PeopleShellProps) {
     <PeopleChrome
       nav={nav}
       header={<span title={title}>{title}</span>}
-      navFooter={<OtherSites />}
+      navFooter={<OtherSites current="people" />}
       signOut={signOutForm}
     >
       {children}

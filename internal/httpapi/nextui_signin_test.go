@@ -15,7 +15,7 @@ import (
 var firstHeadScript = regexp.MustCompile(`(?s)<head[^>]*>.*?(<script[^>]*>)`)
 
 // TestNextUISignInCallbackFirst (Plan 9e, TestMySignInLoadsCallbackFirst's
-// successor): with NextUI over the built export, the fresh sign-in's
+// successor): over the built export, the fresh sign-in's
 // callback URL /signin?code=…&state=… on the people listener is a
 // same-origin no-store redirect to /signin/ with the query kept, whose
 // page runs /freshauth-callback.js first in <head>, never sends a
@@ -28,7 +28,7 @@ func TestNextUISignInCallbackFirst(t *testing.T) {
 		t.Fatalf("dist/people/signin/index.html missing (PORTCULLIS_UI_REQUIRE=1): %v", err)
 	}
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
+	s.uiFS = nil // the built export
 	h, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)

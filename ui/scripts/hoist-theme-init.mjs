@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Move `<script src="/freshauth-callback.js">` and then
- * `<script src="/theme-init.js">` to the top of <head> in every exported
+ * Put `<meta name="referrer" content="no-referrer">` (REFERRER_META), then
+ * move `<script src="/freshauth-callback.js">` and then
+ * `<script src="/theme-init.js">`, to the top of <head> in every exported
  * HTML file (the callback first: it must run before any other script of
  * the page, packages/ui/src/freshauth/callback.ts).
  *
@@ -24,6 +25,16 @@ import { parse } from 'parse5';
 
 // In this order: the fresh-auth callback runs before anything else of the page.
 const SRCS = ['/freshauth-callback.js', '/theme-init.js'];
+
+/**
+ * First of all (after meta charset): no fetch of the page carries a
+ * Referer. Traefik's security-headers@file replaces the Hub's
+ * Referrer-Policy header in production, so this meta is the policy that
+ * takes effect; Next's metadata `referrer` would land after the
+ * stylesheet, preloads and chunk scripts. No CSP hash: it is not a script.
+ * The sign-out code appends a strict-origin one at runtime (the last wins).
+ */
+export const REFERRER_META = '<meta name="referrer" content="no-referrer"/>';
 
 const attr = (node, name) => node.attrs?.find((a) => a.name === name)?.value;
 
@@ -58,19 +69,37 @@ export function hoistThemeInit(html, base = '') {
     found.push(scripts[0].sourceCodeLocation);
   }
 
+  // The referrer meta: only no-referrer ones may exist (the last meta wins),
+  // and the one this puts first replaces them all.
+  const refs = [];
+  const visitRefs = (node) => {
+    if (node.nodeName === 'meta' && (attr(node, 'name') ?? '').trim().toLowerCase() === 'referrer') refs.push(node);
+    for (const child of node.childNodes ?? []) visitRefs(child);
+  };
+  visitRefs(doc);
+  if (refs.some((m) => (attr(m, 'content') ?? '').trim().toLowerCase() !== 'no-referrer')) {
+    throw new Error('a <meta name="referrer"> other than no-referrer');
+  }
+
   const charset = head.childNodes.find((n) => n.nodeName === 'meta' && attr(n, 'charset') !== undefined);
   const at = charset ? charset.sourceCodeLocation.endOffset : head.sourceCodeLocation.startTag.endOffset;
-  // Already in place: right at `at`, back to back, in order.
+  // Already in place: one referrer meta right at `at`, then the scripts,
+  // back to back, in order.
+  const refLocs = refs.map((m) => m.sourceCodeLocation);
   let pos = at;
-  if (found.every((loc) => loc.startOffset === pos && ((pos = loc.endOffset), true))) return html;
-  const tags = found.map((loc) => html.slice(loc.startOffset, loc.endOffset)).join('');
+  const inPlace = (loc) => loc.startOffset === pos && ((pos = loc.endOffset), true);
+  if (refLocs.length === 1 && [refLocs[0], ...found].every(inPlace)) return html;
+  const tags = REFERRER_META + found.map((loc) => html.slice(loc.startOffset, loc.endOffset)).join('');
+  const removed = [...refLocs, ...found];
   let without = html;
-  for (const loc of [...found].sort((a, b) => b.startOffset - a.startOffset)) {
+  for (const loc of [...removed].sort((a, b) => b.startOffset - a.startOffset)) {
     without = without.slice(0, loc.startOffset) + without.slice(loc.endOffset);
   }
   // `at` is before every removed tag (they are all after meta charset, or
   // were before it: then the removal shifts it).
-  const shift = found.filter((loc) => loc.endOffset <= at).reduce((n, loc) => n + (loc.endOffset - loc.startOffset), 0);
+  const shift = removed
+    .filter((loc) => loc.endOffset <= at)
+    .reduce((n, loc) => n + (loc.endOffset - loc.startOffset), 0);
   return without.slice(0, at - shift) + tags + without.slice(at - shift);
 }
 
@@ -117,7 +146,9 @@ function main() {
         failed = true;
       }
     }
-    console.log(`${dir}: ${base}/freshauth-callback.js, ${base}/theme-init.js first in <head> of ${n} HTML files`);
+    console.log(
+      `${dir}: the no-referrer meta, ${base}/freshauth-callback.js, ${base}/theme-init.js first in <head> of ${n} HTML files`
+    );
   }
   if (failed) process.exit(1);
 }

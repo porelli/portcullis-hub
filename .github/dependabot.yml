@@ -98,9 +98,7 @@ updates:
   # The Next.js UI (ui/, one lockfile for the workspace): exact pins, so
   # every bump is a lockfile PR that CI's lockfile guard, Vitest, build and
   # Playwright suite check. npm proposes no pre-release unless one is
-  # pinned (none is). Playwright is moved by hand with
-  # .github/uismoke/package.json (the browsers CI installs; the test job
-  # fails when they differ).
+  # pinned (none is). CI installs the browsers of ui's own Playwright.
   - package-ecosystem: npm
     directory: /ui
     schedule:
@@ -109,8 +107,6 @@ updates:
       ui:
         patterns: ["*"]
     ignore:
-      - dependency-name: "@playwright/test"
-      - dependency-name: "playwright-core"
       # TypeScript 7 (the Go compiler) has no JS compiler API: typescript-eslint
       # refuses to load ("does not support TS 7.0", typescript-eslint#10940),
       # openapi-typescript (gen:api) and test/ban-scanner.ts need ts.createProgram.

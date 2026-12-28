@@ -17,7 +17,6 @@ import (
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/lldap/lldaptest"
 	"github.com/portcullis/hub/internal/state"
-	"github.com/portcullis/hub/web"
 )
 
 // vault: header-auth, an instance int (env, restart), an env secret and a
@@ -139,7 +138,7 @@ func newSetEnvWith(t *testing.T, extra map[string][2]string) *setEnv {
 	h.SetAudit(dir.Audit)
 	h.SetGroups(dir)
 	h.SetPeople(dir)
-	s := &Server{Hub: h, Secret: testSecret, Web: web.FS, Directory: dir, Audit: dir.Audit}
+	s := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist(), Directory: dir, Audit: dir.Audit}
 	hh, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +147,7 @@ func newSetEnvWith(t *testing.T, extra map[string][2]string) *setEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nd := &Server{Hub: h, Secret: testSecret, Web: web.FS}
+	nd := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist()}
 	nh, err := nd.Handler()
 	if err != nil {
 		t.Fatal(err)

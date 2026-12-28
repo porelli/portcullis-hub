@@ -33,10 +33,10 @@ const mySignInBodyMax = 8 << 10
 // passes the certificate the browser presented (D25).
 const presentedCertHeader = "X-Forwarded-Tls-Client-Cert"
 
-// registerMySignIn registers the page and the D25 routes (ten with the
-// page: the passkey rename is polish 1's, the authenticator rename T6's).
+// registerMySignIn registers the D25 routes (the passkey rename is
+// polish 1's, the authenticator rename T6's; the page is the export's
+// signin/).
 func (s *Server) registerMySignIn(mux routeMux) {
-	mux.HandleFunc("GET /signin", s.handleMySignInPage)
 	mux.HandleFunc("GET /api/me/signin", s.handleMySignIn)
 	mux.HandleFunc("GET /api/me/signin/history", s.handleMySignInHistory)
 	mux.HandleFunc("POST /api/me/signin/browser-certificates", s.handleCreateBrowserCert)
@@ -136,26 +136,6 @@ func readMySignInBody(w http.ResponseWriter, r *http.Request, v any, usage strin
 		return false
 	}
 	return true
-}
-
-// handleMySignInPage serves the Sign-in page (web/mysignin.html) with the
-// main domain injected (the shared navigation) and the harness's HubURL /
-// PeopleURL overrides.
-func (s *Server) handleMySignInPage(w http.ResponseWriter, r *http.Request) {
-	if s.mySignIn == nil {
-		http.NotFound(w, r)
-		return
-	}
-	domain := ""
-	if s.Hub != nil {
-		domain = s.Hub.Domain()
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if err := s.mySignIn.Execute(w, map[string]any{"Domain": domain, "HubURL": s.HubURL, "PeopleURL": s.PeopleURL}); err != nil {
-		log.Printf("people: sign-in page: %v", err)
-	}
 }
 
 // handleMySignIn → 200 hub.MySignIn, no-store.

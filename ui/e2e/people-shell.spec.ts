@@ -2,9 +2,9 @@
  * people.<domain>'s shell (Plan 9.0) in every project ({chromium, webkit,
  * firefox} × {phone 390×844, desktop 1440×900}) and both themes, against
  * the fixture Hub with people-fixtures.ts' scenarios:
- * - nav by role: bob, dana and alice see the mockup's items; Other sites
- *   has the Portal for everyone (from the session's domain, never the
- *   browser's host) and the Hub for alice only;
+ * - nav by role: bob, dana and alice see the mockup's items; Sites has
+ *   the Portal, People (current) and Sign-in for everyone (from the
+ *   session, never the browser's host) and the Hub for alice only;
  * - the user menu at desktop size (#who: Your page, Your sign-in methods,
  *   Sign out) and the drawer at phone size (ending with "Signed in as bob"
  *   and Sign out); choosing an item closes either;
@@ -20,7 +20,7 @@
  */
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { allowFailedLoad } from './apps-fixtures';
+import { allowFailedLoad, routeApps } from './apps-fixtures';
 import { HUB_URL, PEOPLE_HEADER, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { IMP_REASON, SESSION_500, SIGN_OUT, answer, routePeople } from './people-fixtures';
@@ -29,9 +29,9 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 const EVERYONE = ['People', 'Groups', 'Org chart', 'My apps', 'Sign-in', 'VPN devices'];
 const NAV: Record<'bob' | 'dana' | 'alice', { items: string[]; sites: string[] }> = {
-  bob: { items: EVERYONE, sites: ['Portal'] },
-  dana: { items: [...EVERYONE, 'SSH access'], sites: ['Portal'] },
-  alice: { items: [...EVERYONE, 'SSH access', 'Setup'], sites: ['Portal', 'Hub'] },
+  bob: { items: EVERYONE, sites: ['Portal', 'People', 'Sign-in'] },
+  dana: { items: [...EVERYONE, 'SSH access'], sites: ['Portal', 'People', 'Sign-in'] },
+  alice: { items: [...EVERYONE, 'SSH access', 'Setup'], sites: ['Portal', 'Hub', 'People', 'Sign-in'] },
 };
 
 const STOP_PATH = '/api/me/impersonation/stop';
@@ -86,13 +86,16 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(page.locator('#who-name')).toHaveText(who);
         const nav = await openNav(page);
         await expect(nav.locator('a:not([data-site])')).toHaveText(NAV[who].items);
-        await expect(nav.getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
-        await expect(nav.getByText('Other sites')).toBeVisible();
+        await expect(nav.locator('a:not([data-site])', { hasText: 'People' })).toHaveAttribute('aria-current', 'page');
+        await expect(nav.getByText('Sites', { exact: true })).toBeVisible();
         await expect(nav.locator('a[data-site]')).toHaveText(NAV[who].sites);
-        // From the session (its domain and hub_url), never the browser's host.
+        // From the session (its domain, hub_url and people_url), never the browser's host.
         await expect(nav.locator('a[data-site="portal"]')).toHaveAttribute('href', 'https://example.org/');
         if (who === 'alice') await expect(nav.locator('a[data-site="hub"]')).toHaveAttribute('href', HUB_URL);
-        for (const a of await nav.locator('a[data-site]').all())
+        await expect(nav.locator('a[data-site="people"]')).toHaveAttribute('href', PEOPLE_URL);
+        await expect(nav.locator('a[data-site="people"]')).toHaveAttribute('aria-current', 'page');
+        await expect(nav.locator('a[data-site="signin"]')).toHaveAttribute('href', `${PEOPLE_URL}signin/`);
+        for (const a of await nav.locator('a[data-site]:not([aria-current])').all())
           await expect(a).toHaveAttribute('rel', 'noopener noreferrer');
         await checks(page);
         expect(routes.sent).toEqual([]);
@@ -262,7 +265,10 @@ for (const theme of ['dark', 'light'] as const) {
       expect(raw.status()).toBe(308);
       expect(new URL(raw.headers()['location'] ?? '', target).href).toBe(`${target}/`);
 
+      // The Hub's / opens Apps: its API routed (apps-fixtures' idle).
+      await routeApps(page, 'idle');
       await page.goto(HUB_URL);
+      await page.waitForURL(`${HUB_URL}apps/`);
       await expect(page.locator('#pc-imp-banner')).toBeVisible();
       const stop = page.locator('#pc-imp-stop');
       await expect(stop).toHaveAttribute('href', `${target}/`);

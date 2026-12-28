@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { qrMatrix } from '../lib/qr';
 
 const VENDOR = join(__dirname, '..', 'vendor', 'qrcode-generator.js');
-const OLD = join(__dirname, '..', '..', '..', '..', 'web', 'vendor', 'qrcode.js');
 const SHA = '79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c';
 const HEADER_LINES = 5;
 
@@ -20,9 +19,6 @@ describe('the vendored QR encoder', () => {
     expect(head).toContain('sha256 ' + SHA);
     // The body below the header is npm qrcode-generator@2.0.4's dist/qrcode.js.
     expect(sha256(body(file))).toBe(SHA);
-    // And the whole file is the old UI's, byte for byte (loaded through its
-    // UMD CommonJS branch: no line is appended).
-    expect(file).toBe(readFileSync(OLD, 'utf8'));
   });
 
   it('qrMatrix: a square with the three finder patterns dark', () => {

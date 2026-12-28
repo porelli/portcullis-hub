@@ -38,10 +38,10 @@ import (
 	"github.com/portcullis/hub/internal/keycloak"
 	"github.com/portcullis/hub/internal/leader"
 	"github.com/portcullis/hub/internal/lldap"
+	"github.com/portcullis/hub/internal/mcpdocs"
 	"github.com/portcullis/hub/internal/signinreset"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/usage"
-	"github.com/portcullis/hub/web"
 )
 
 func env(key, def string) string {
@@ -76,23 +76,6 @@ func fixerImageFromEnv(getenv func(string) string) (string, error) {
 		return "", fmt.Errorf("HUB_FIXER_IMAGE is for development only: set HUB_DEV=1 or unset it")
 	}
 	return v, nil
-}
-
-// nextUIFromEnv is HUB_UI: unset = the old UI; "next" = the Next.js UI
-// (ui/dist), honoured only with HUB_DEV=1 like HUB_FIXER_IMAGE; anything
-// else refuses the start.
-func nextUIFromEnv(getenv func(string) string) (bool, error) {
-	switch v := getenv("HUB_UI"); v {
-	case "":
-		return false, nil
-	case "next":
-		if getenv("HUB_DEV") != "1" {
-			return false, fmt.Errorf("HUB_UI=next is for development only: set HUB_DEV=1 or unset it")
-		}
-		return true, nil
-	default:
-		return false, fmt.Errorf("HUB_UI must be unset or \"next\", got %q", v)
-	}
 }
 
 // runtimeFromEnv is HUB_CONTAINER_RUNTIME (contract §6; core's compose and
@@ -405,10 +388,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
-	nextUI, err := nextUIFromEnv(os.Getenv)
-	if err != nil {
-		log.Fatalf("refusing to start: %v", err)
-	}
 	// Core's e2e clock hook: an e2etest build only; set on any other
 	// binary, the Hub refuses to start.
 	if cfg.ClockOffset, err = e2etest.ClockOffset(os.Getenv); err != nil {
@@ -701,15 +680,13 @@ func main() {
 		MCPSecret:  mcp.secret,
 		CLI: httpapi.CLIOptions{Secret: cliSecret, Issuer: fa.Issuer, AuthorizeURL: fa.AuthorizeURL,
 			MinCLI: os.Getenv("HUB_CLI_MIN_VERSION")},
-		Web:  web.FS,
-		Docs: web.Docs,
+		Docs: mcpdocs.Docs,
 		// The Portcullis MCP redacts every result with these too (G40).
 		RedactFiles:    []string{invites.SecretFile, dom.SecretFile, filepath.Join(ll.CredentialsDir, "password")},
 		RedactLiterals: []string{os.Getenv("KEYCLOAK_ADMIN_PASSWORD")},
-		// HUB_UI=next (dev only): the Next exports; a missing
-		// index.html refuses the start (Handler's error).
-		NextUI: nextUI,
 	}
+	// Both listeners serve their Next export (ui/dist); a missing
+	// index.html or csp.json refuses the start (Handler's error).
 	handler, err := srv.Handler()
 	if err != nil {
 		log.Fatalf("ui: %v", err)

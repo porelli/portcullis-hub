@@ -14,7 +14,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { isPhone, openSettings } from './hub-settings-fixtures';
 import {
@@ -89,10 +89,8 @@ async function openRemove(page: Page, name: string) {
   return dlg;
 }
 
-/** The old UI's link (#settings/network?…) from the Hub's root, as the shell redirects it. */
+/** The old UI's link (#settings/network?…) loaded at the Hub's root, as the root page redirects it. */
 async function oldLink(page: Page, hash: string) {
-  await page.goto(HUB_URL);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
   await settle(page);
   await page.goto(`${HUB_URL}#${hash}`);
 }

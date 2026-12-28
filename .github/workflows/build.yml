@@ -88,9 +88,6 @@ jobs:
       - name: test (Vitest)
         run: npm test
 
-      - name: Parity checklist up to date
-        run: node scripts/parity.mjs --check
-
       - name: build (both exports, CSP manifests, check-dist)
         run: npm run build
 
@@ -153,40 +150,21 @@ jobs:
       - name: install acl
         run: command -v setfacl || { sudo apt-get update -q && sudo apt-get install -y -q acl; }
 
-      # The Next UI's legacy-link table, shared nav and emitted-hash checks
-      # first (fast; go test ./... runs them again).
+      # The UI's legacy-link table, shared nav, emitted-hash and
+      # old-pages-gone checks first (fast; go test ./... runs them again).
       - name: UI routes, nav and legacy links
         env:
           PORTCULLIS_UI_REQUIRE: "1"
-        run: go test -count=1 ./internal/httpapi/ -run 'Legacy|Nav|NewRoute|EmittedHash'
-
-      # Playwright (pinned with its integrity in .github/uismoke's lockfile,
-      # npm ci without install scripts) and its pinned Chromium, WebKit and
-      # Firefox: the Settings + SSH access computed-style check and the
-      # Backups tab in Chromium and WebKit (TestSettingsControlsStyled,
-      # internal/httpapi/webui_uismoke_test.go; PORTCULLIS_UI_SMOKE=require
-      # below makes a missing Playwright a failure, not a skip), and the
-      # Next UI shell suite in all three (ui/e2e: ui's @playwright/test is
-      # the same version, checked there, so it uses these browsers).
-      - name: install Playwright + Chromium + WebKit + Firefox
-        run: |
-          mkdir -p "$RUNNER_TEMP/uismoke"
-          cp .github/uismoke/package.json .github/uismoke/package-lock.json "$RUNNER_TEMP/uismoke/"
-          npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/uismoke"
-          "$RUNNER_TEMP/uismoke/node_modules/.bin/playwright" install --with-deps chromium webkit firefox
+        run: go test -count=1 ./internal/httpapi/ -run 'Legacy|Nav|NewRoute|NoHash|OldPagesGone'
 
       - name: go test -race
         env:
-          NODE_PATH: ${{ runner.temp }}/uismoke/node_modules
-          PORTCULLIS_UI_SMOKE: require
           PORTCULLIS_UI_REQUIRE: "1"
         run: go test -race -count=1 -timeout 25m ./...
 
-      # The Next UI shell suite (ui/e2e): {chromium, webkit, firefox} ×
-      # {phone 390×844, desktop 1440×900} against the fixture Hub
-      # (TestUIFixtureHub: HUB_DEV=1 HUB_UI=next, the ui job's exports).
-      # Console errors and CSP violations fail it; axe in both themes.
-      - name: Next UI shell suite (Playwright)
+      # ui's own @playwright/test (its lockfile, npm ci without install
+      # scripts) and its pinned Chromium, WebKit and Firefox.
+      - name: install ui + Playwright browsers
         env:
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
@@ -194,12 +172,16 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           # go ./... never walks into node_modules (as make ui).
           echo 'module ignore' > node_modules/go.mod
-          want="$(jq -r .dependencies.playwright ../.github/uismoke/package.json)"
-          for p in @playwright/test playwright-core; do
-            got="$(jq -r .version "node_modules/$p/package.json")"
-            [ "$got" = "$want" ] || { echo "::error::ui's $p is $got but .github/uismoke's playwright is $want: move them together"; exit 1; }
-          done
-          cd e2e && npx playwright test
+          npx playwright install --with-deps chromium webkit firefox
+
+      # The UI suite (ui/e2e): {chromium, webkit, firefox} ×
+      # {phone 390×844, desktop 1440×900} against the fixture Hub
+      # (TestUIFixtureHub: HUB_DEV=1, the ui job's exports).
+      # Console errors and CSP violations fail it; axe in both themes.
+      - name: UI suite (Playwright)
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: cd ui/e2e && npx playwright test
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

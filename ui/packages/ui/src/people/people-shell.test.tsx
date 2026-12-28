@@ -87,17 +87,18 @@ afterEach(() => {
 const AXE = { rules: { 'color-contrast': { enabled: false } } };
 
 describe('PeopleShell', () => {
-  it('nav by role, Other sites, header', async () => {
+  it('nav by role, Sites, header', async () => {
+    const people: [string, string][] = [
+      ['People', 'https://people.example.org/'],
+      ['Sign-in', 'https://people.example.org/signin/'],
+    ];
     const cases: [Session, [string, string][], [string, string][]][] = [
-      [BOB, EVERYONE, [['Portal', 'https://example.org/']]],
-      [DANA, [...EVERYONE, ['SSH access', '/ssh/']], [['Portal', 'https://example.org/']]],
+      [BOB, EVERYONE, [['Portal', 'https://example.org/'], ...people]],
+      [DANA, [...EVERYONE, ['SSH access', '/ssh/']], [['Portal', 'https://example.org/'], ...people]],
       [
         ALICE,
         [...EVERYONE, ['SSH access', '/ssh/'], ['Setup', '/setup/']],
-        [
-          ['Portal', 'https://example.org/'],
-          ['Hub', 'https://hub.example.org/'],
-        ],
+        [['Portal', 'https://example.org/'], ['Hub', 'https://hub.example.org/'], ...people],
       ],
     ];
     for (const [session, items, sites] of cases) {
@@ -114,9 +115,7 @@ describe('PeopleShell', () => {
       expect(siteNav.querySelector('main#people')).toHaveTextContent('page body');
 
       const sidebar = screen.getByRole('navigation', { name: 'Main' });
-      const main = within(sidebar)
-        .getAllByRole('list')
-        .find((l) => !l.hasAttribute('aria-label'))!;
+      const main = within(sidebar).getAllByRole('list')[0]!;
       expect(
         within(main)
           .getAllByRole('link')
@@ -127,16 +126,21 @@ describe('PeopleShell', () => {
         if (a.textContent !== 'Groups') expect(a).not.toHaveAttribute('aria-current');
       }
 
-      // Other sites: the Portal for everyone, the Hub for admins; external, no opener or referrer.
-      expect(within(sidebar).getByText('Other sites')).toBeInTheDocument();
-      const others = within(sidebar).getByRole('list', { name: 'Portcullis sites' });
+      // Sites: the Portal, the Hub for admins, People (current) and Sign-in; the
+      // others external, without opener or referrer.
+      expect(within(sidebar).getByText('Sites')).toBeInTheDocument();
+      const others = within(sidebar).getByRole('navigation', { name: 'Portcullis sites' });
       const links = within(others).getAllByRole('link');
       expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(sites);
       for (const a of links) {
-        expect(a).toHaveAttribute('rel', 'noopener noreferrer');
-        expect(a.querySelectorAll('svg')).toHaveLength(2); // its icon and ExternalLink
+        const current = a.textContent === 'People';
+        expect(a.getAttribute('aria-current')).toBe(current ? 'page' : null);
+        expect(a.getAttribute('rel')).toBe(current ? null : 'noopener noreferrer');
+        expect(a.querySelectorAll('svg')).toHaveLength(current ? 1 : 2); // its icon, and ExternalLink on the others
       }
-      expect(links.map((a) => a.getAttribute('data-site'))).toEqual(sites.map(([l]) => l.toLowerCase()));
+      expect(links.map((a) => a.getAttribute('data-site'))).toEqual(
+        sites.map(([l]) => l.toLowerCase().replace('-', ''))
+      );
 
       // The user menu's trigger.
       const who = document.getElementById('who')!;
@@ -173,8 +177,8 @@ describe('PeopleShell', () => {
       const { unmount, baseElement } = renderPeople(session);
       await userEvent.click(await screen.findByRole('button', { name: 'Open navigation' }));
       const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
-      expect(within(drawer).getByRole('link', { name: 'People' })).toHaveAttribute('href', '/');
-      expect(within(drawer).getByRole('list', { name: 'Portcullis sites' })).toBeInTheDocument();
+      expect(within(drawer).getAllByRole('link', { name: 'People' })[0]).toHaveAttribute('href', '/');
+      expect(within(drawer).getByRole('navigation', { name: 'Portcullis sites' })).toBeInTheDocument();
       const signedIn = within(drawer).getByText(/Signed in as/);
       expect(signedIn).toHaveTextContent('Signed in as bob');
       expect(signedIn.querySelector('strong')).toHaveTextContent('bob');
@@ -216,8 +220,15 @@ describe('PeopleShell', () => {
     renderPeople(makeSession({ ...ALICE, domain: '<i id="d">x</i>', hub_url: 'javascript:alert(1)' }));
     expect(await screen.findByRole('banner')).toHaveTextContent('People · <i id="d">x</i>');
     expect(document.getElementById('d')).toBeNull();
-    expect(screen.queryByRole('list', { name: 'Portcullis sites' })).toBeNull();
-    expect(screen.queryByText('Other sites')).toBeNull();
+    expect(document.querySelector('[data-site="portal"], [data-site="hub"]')).toBeNull();
     expect(document.querySelector('form[data-pn-signout]')).toBeNull();
+    cleanup();
+
+    // No usable domain, hub_url or people_url: no Sites group at all.
+    stubViewport(true);
+    renderPeople(makeSession({ ...ALICE, domain: '<i id="d">x</i>', hub_url: 'javascript:alert(1)', people_url: '' }));
+    await screen.findByRole('banner');
+    expect(screen.queryByRole('navigation', { name: 'Portcullis sites' })).toBeNull();
+    expect(screen.queryByText('Sites')).toBeNull();
   });
 });

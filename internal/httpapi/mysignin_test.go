@@ -277,11 +277,8 @@ func TestMySignInRoutesCallerOnly(t *testing.T) {
 	if c := renew(hdr, hdr); c != 403 {
 		t.Errorf("two headers = %d", c)
 	}
-	// The page.
-	if r, b := doAs(t, e.ppl, "alice", "GET", "/signin", ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") ||
-		!strings.Contains(b, "freshauth-callback.js") || r.Header.Get("Referrer-Policy") != "no-referrer" {
-		t.Errorf("page = %d %s", r.StatusCode, b)
-	}
+	// The page is the people export's /signin/ (TestOldPagesGone,
+	// TestNextUISignInCallbackFirst).
 }
 
 // TestMySignInAccountURLAndCertFresh (Task 8 fix round 1): the view

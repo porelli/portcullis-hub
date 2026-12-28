@@ -96,13 +96,15 @@ func (e *peopleEnv) setup(t *testing.T) {
 }
 
 // peopleAppRoutes are the only app routes of the people listener
-// (contract §5.1, G12): exactly twenty-eight, all caller-only — the five My
+// (contract §5.1, G12): exactly twenty-six, all caller-only — the five My
 // apps and credential routes, the three confirmation routes (Task 14; the
-// JSON read, Plan 8 Task 1), Task
-// 21's two AI routes, the Sign-in page's ten (sign-in part 2, D25; the
-// passkey rename, polish 1; the authenticator rename, authenticator codes) and
-// the impersonating browser's three (sign-in part 3, D43), the three mail
-// password routes and the two email-verification routes (§9.8).
+// JSON read, Plan 8 Task 1; GET /confirm/{id} is the old link's
+// redirect), Task 21's two AI routes, the Sign-in page's nine (sign-in
+// part 2, D25; the passkey rename, polish 1; the authenticator rename,
+// authenticator codes) and the impersonating browser's two (sign-in part
+// 3, D43), the three mail password routes and the two email-verification
+// routes (§9.8). The Sign-in and Stop pages are the export's (Plan 11
+// Task 6 deleted GET /signin and GET /impersonation/stop).
 var peopleAppRoutes = []string{
 	"GET /api/me/apps",
 	"PUT /api/me/apps/{instance}/values/{key}",
@@ -114,7 +116,6 @@ var peopleAppRoutes = []string{
 	"POST /api/me/confirmations/{id}",
 	"GET /api/me/ai",
 	"DELETE /api/me/ai/connections/{client}",
-	"GET /signin",
 	"GET /api/me/signin",
 	"GET /api/me/signin/history",
 	"POST /api/me/signin/browser-certificates",
@@ -126,7 +127,6 @@ var peopleAppRoutes = []string{
 	"PUT /api/me/signin/authenticators/{credentialId}/label",
 	"GET /api/me/impersonation",
 	"POST /api/me/impersonation/stop",
-	"GET /impersonation/stop",
 	"GET /api/me/mail",
 	"POST /api/me/mail/passwords",
 	"DELETE /api/me/mail/passwords/{id}",
@@ -134,11 +134,10 @@ var peopleAppRoutes = []string{
 	"POST /api/me/email/verify/confirm",
 }
 
-// peopleVPNRoutes are the VPN page's eight routes under /vpn/ and People
-// → person's two VPN device routes (contract §5.1, §9.7).
+// peopleVPNRoutes are the VPN page's six API routes under /vpn/api/ and
+// People → person's two VPN device routes (contract §5.1, §9.7); the page
+// is the VPN export under /vpn/.
 var peopleVPNRoutes = []string{
-	"GET /vpn/{$}",
-	"GET /vpn/assets/{file}",
 	"GET /vpn/api/session",
 	"GET /vpn/api/devices",
 	"POST /vpn/api/devices",
@@ -157,16 +156,18 @@ var peopleGroupMailRoutes = []string{
 }
 
 // TestPeopleListenerHasNoAppRoutes: the people mux registers exactly the
-// directory API, peopleAppRoutes, /healthz, the page and its assets —
-// compared as sets of the patterns PeopleHandler registers.
+// directory API, peopleAppRoutes, /healthz and the exports ("/" the
+// people export, "/vpn/" the VPN export and GET /vpn its 308) — compared
+// as sets of the patterns PeopleHandler registers.
 func TestPeopleListenerHasNoAppRoutes(t *testing.T) {
-	if len(peopleAppRoutes) != 28 {
-		t.Errorf("peopleAppRoutes has %d routes, the contract (§5.1) twenty-eight", len(peopleAppRoutes))
+	if len(peopleAppRoutes) != 26 {
+		t.Errorf("peopleAppRoutes has %d routes, the contract (§5.1) twenty-six", len(peopleAppRoutes))
 	}
 	e := newPeopleEnv(t)
 	dir := &recordingMux{ServeMux: http.NewServeMux()}
 	e.s.registerDirectory(dir)
-	want := map[string]bool{"/healthz": true, "/": true, "/static/": true, "GET /api/session": true}
+	// "/vpn/api/" is the VPN API's JSON 404 / 405 fallback.
+	want := map[string]bool{"/healthz": true, "/": true, "GET /api/session": true, "/vpn/": true, "GET /vpn": true, "/vpn/api/": true}
 	for _, p := range append(append(append(append(append([]string{}, dir.patterns...), peopleAppRoutes...), peopleVPNRoutes...), peopleSSHRoutes...), peopleGroupMailRoutes...) {
 		want[p] = true
 	}
@@ -218,8 +219,8 @@ func TestPeopleListenerHasNoAppRoutes(t *testing.T) {
 		t.Errorf("hub /api/templates = %d", r.StatusCode)
 	}
 	r, b := doAs(t, e.people, "bob", "GET", "/", "")
-	if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") || !strings.Contains(b, "People") {
-		t.Errorf("people page = %d %q", r.StatusCode, b)
+	if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") || b != "<html>next people</html>" {
+		t.Errorf("people page = %d %q, want the people export", r.StatusCode, b)
 	}
 	if r, _ := do(t, e.people, "GET", "/healthz", "", false); r.StatusCode != 200 {
 		t.Errorf("healthz = %d", r.StatusCode)
@@ -665,207 +666,6 @@ func TestCoreSubdomainsHasPeople(t *testing.T) {
 	}
 }
 
-// TestDirectoryAssetsServed: both listeners serve the directory UI's
-// embedded assets, and both pages load them (the Hub's for its Audit log
-// tab only: people and groups live on people.<domain>, Task 7 — its
-// Users & Groups tab is a link there and the old #users… deep links
-// redirect).
-func TestDirectoryAssetsServed(t *testing.T) {
-	e := newPeopleEnv(t)
-	for _, srv := range []*httptest.Server{e.hub, e.people} {
-		for path, ct := range map[string]string{"/static/directory.js": "text/javascript", "/static/directory.css": "text/css"} {
-			r, b := doAs(t, srv, "bob", "GET", path, "")
-			if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), ct) || r.Header.Get("X-Content-Type-Options") != "nosniff" || len(b) < 1000 {
-				t.Errorf("%s %s = %d %q (%d bytes)", srv.URL, path, r.StatusCode, r.Header.Get("Content-Type"), len(b))
-			}
-		}
-	}
-	// The Sign-in page's script (sign-in part 2): the people listener only.
-	if r, b := doAs(t, e.people, "bob", "GET", "/static/mysignin.js", ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(b, "PortcullisMySignIn") {
-		t.Errorf("people /static/mysignin.js = %d %q", r.StatusCode, r.Header.Get("Content-Type"))
-	}
-	if _, b := doAs(t, e.people, "bob", "GET", "/", ""); !strings.Contains(b, `src="/static/mysignin.js"`) {
-		t.Error("the people page doesn't load mysignin.js (the person's Sign-in tab)")
-	}
-	for _, c := range []struct {
-		srv  *httptest.Server
-		page string
-	}{{e.hub, "hub index"}, {e.people, "people page"}} {
-		_, b := doAs(t, c.srv, "root", "GET", "/", "")
-		if !strings.Contains(b, `src="/static/directory.js"`) || !strings.Contains(b, `href="/static/directory.css"`) {
-			t.Errorf("%s does not load directory.js/css", c.page)
-		}
-		// The shared navigation, from the configured domain.
-		if !strings.Contains(b, `id="site-nav"`) || !strings.Contains(b, "PortcullisNav.render(") || !strings.Contains(b, `domain: "example.org"`) {
-			t.Errorf("%s lacks the shared navigation", c.page)
-		}
-	}
-	// The people page's overrides: "" unless the server sets them (the
-	// harness's listeners).
-	_, pb := doAs(t, e.people, "root", "GET", "/", "")
-	if !strings.Contains(pb, `hubURL: "", peopleURL: ""`) {
-		t.Error("the people page injects navigation URLs nobody set")
-	}
-	e.s.HubURL, e.s.PeopleURL = "http://127.0.0.1:18888/", "http://127.0.0.1:18889/"
-	_, pb = doAs(t, e.people, "root", "GET", "/", "")
-	if !strings.Contains(pb, `hubURL: "http://127.0.0.1:18888/", peopleURL: "http://127.0.0.1:18889/"`) {
-		t.Error("the people page doesn't carry the injected navigation URLs")
-	}
-	e.s.HubURL, e.s.PeopleURL = "", ""
-	_, b := doAs(t, e.hub, "root", "GET", "/", "")
-	if strings.Contains(b, "function renderUsers") || strings.Contains(b, "dir-users") {
-		t.Error("the hub index still carries the old inline Users & Groups code")
-	}
-	if strings.Contains(b, `data-tab="users"`) || strings.Contains(b, "directory-root") || strings.Contains(b, "PortcullisDirectory.show") ||
-		strings.Contains(b, "PortcullisDirectory.openAt") || strings.Contains(b, "PortcullisDirectory.route") {
-		t.Error("the hub index still embeds the directory (people and groups live on people.<domain>)")
-	}
-	if strings.Contains(b, `id="people-tab"`) || strings.Contains(b, "Users &amp; Groups</a>") {
-		t.Error("the hub index still has the Users & Groups tab (the shared navigation's People link replaces it)")
-	}
-	for _, want := range []string{`id="site-nav"`, "PortcullisNav.render(", "function peopleRedirect(", "location.replace(PortcullisPeople.href(ppl))",
-		`data-tab="audit"`, `id="audit-root"`, "PortcullisDirectory.renderAudit(", "window.PortcullisPeople = "} {
-		if !strings.Contains(b, want) {
-			t.Errorf("the hub index lacks %q", want)
-		}
-	}
-	// The people base URL: derived in the browser unless the server
-	// injects one (the harness's people listener).
-	if !strings.Contains(b, `const injected = "";`) {
-		t.Error("the hub index injects a people URL nobody set")
-	}
-	e.s.PeopleURL = "http://127.0.0.1:18889/"
-	_, b = doAs(t, e.hub, "root", "GET", "/", "")
-	if !strings.Contains(b, `const injected = "http://127.0.0.1:18889/";`) {
-		t.Error("the hub index doesn't carry the injected people URL")
-	}
-	// The audit view is exported, and the directory UI's Setup no longer
-	// carries it (the Hub's Audit log tab only).
-	js := webAsset(t, "directory.js")
-	if !strings.Contains(js, "renderAudit };") || strings.Contains(js, "isAdmin()) loadAudit") || strings.Contains(js, "data-act=\"audit-reload\"") != strings.Contains(js, "function renderAudit(") {
-		t.Error("directory.js: renderAudit not exported, or Setup still loads the audit log")
-	}
-}
-
-// TestSettingsAssetHubOnly: the settings panel's script is served on the
-// Hub listener only; the people listener serves just its own assets
-// (directory.js, directory.css, myapps.js, myai.js — the Connect your AI
-// card —, mysignin.js for the Sign-in page and confirm.js for the
-// confirmation page).
-func TestSettingsAssetHubOnly(t *testing.T) {
-	e := newPeopleEnv(t)
-	var allow []string
-	for a, ok := range peopleStatic {
-		if ok {
-			allow = append(allow, a)
-		}
-	}
-	sort.Strings(allow)
-	if strings.Join(allow, ",") != "apple-touch-icon.png,confirm.js,directory.css,directory.js,favicon.ico,favicon.svg,freshauth-callback.js,freshauth.js,icon-192.png,icon-512.png,impersonation.js,mark.svg,maskable-512.png,myai.js,myapps.js,mysignin.js,myssh.js,site.webmanifest" {
-		t.Errorf("peopleStatic = %v, want exactly the people pages' scripts and styles plus the eight logo and favicon files", allow)
-	}
-	// The Hub's SSH access tab never on the people listener (myssh.js is).
-	if r, _ := doAs(t, e.people, "bob", "GET", "/static/ssh.js", ""); r.StatusCode != 404 {
-		t.Errorf("people ssh.js = %d", r.StatusCode)
-	}
-	if r, b := doAs(t, e.hub, "root", "GET", "/static/settings.js", ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(b, "PortcullisSettings") {
-		t.Errorf("hub settings.js = %d %q", r.StatusCode, r.Header.Get("Content-Type"))
-	}
-	if r, b := doAs(t, e.people, "bob", "GET", "/static/myapps.js", ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(b, "PortcullisMyApps") {
-		t.Errorf("people myapps.js = %d %q", r.StatusCode, r.Header.Get("Content-Type"))
-	}
-	if r, b := doAs(t, e.people, "bob", "GET", "/static/myai.js", ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(b, "PortcullisMyAI") {
-		t.Errorf("people myai.js = %d %q", r.StatusCode, r.Header.Get("Content-Type"))
-	}
-	_, pb := doAs(t, e.people, "bob", "GET", "/", "")
-	if !strings.Contains(pb, `src="/static/myapps.js"`) || !strings.Contains(pb, `src="/static/myai.js"`) || strings.Contains(pb, "settings.js") {
-		t.Error("the people page does not load myapps.js and myai.js, or loads settings.js")
-	}
-	// The shared folders and doctor UI (plan 2 Task 14): Hub only.
-	for _, a := range []struct{ file, global string }{{"folders.js", "PortcullisFolders"}, {"doctor.js", "PortcullisDoctor"}} {
-		if r, b := doAs(t, e.hub, "root", "GET", "/static/"+a.file, ""); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/javascript") || !strings.Contains(b, a.global) {
-			t.Errorf("hub %s = %d %q", a.file, r.StatusCode, r.Header.Get("Content-Type"))
-		}
-		if strings.Contains(pb, a.file) {
-			t.Errorf("the people page loads %s", a.file)
-		}
-	}
-	for _, p := range []string{"/static/settings.js", "/static/folders.js", "/static/doctor.js", "/static/index.html", "/static/people.html", "/static/web.go"} {
-		if r, _ := doAs(t, e.people, "bob", "GET", p, ""); r.StatusCode != 404 {
-			t.Errorf("people %s = %d, want 404", p, r.StatusCode)
-		}
-	}
-	_, b := doAs(t, e.hub, "root", "GET", "/", "")
-	for _, f := range []string{"settings.js", "folders.js", "doctor.js"} {
-		if !strings.Contains(b, `src="/static/`+f+`"`) {
-			t.Errorf("the hub index does not load %s", f)
-		}
-	}
-}
-
-// F20 / G11: people.html and index.html are the fresh-auth popup's
-// landing pages, with one callback source (freshauth-callback.js, fix
-// round 1 of plan 4 Task 14), loaded first in <head>. It drops code and
-// state from the URL at once, posts only to a same-origin opener (guarded
-// read of opener.location.origin) with targetOrigin = location.origin,
-// and otherwise ignores the parameters. (Checked in a browser against
-// the harness: same-origin opener gets the message and the popup closes;
-// a cross-origin opener gets nothing.) Every page carries
-// <meta name="referrer" content="no-referrer"> as the first element of
-// <head>: Traefik's security-headers@file may replace the Hub's header.
-func TestPeoplePageFreshAuthCallback(t *testing.T) {
-	e := newPeopleEnv(t)
-	_, pb := doAs(t, e.people, "bob", "GET", "/", "")
-	_, ib := doAs(t, e.hub, "root", "GET", "/", "")
-	tag := `<script src="/static/freshauth-callback.js"></script>`
-	for name, page := range map[string]string{"people.html": pb, "index.html": ib} {
-		i := strings.Index(page, tag)
-		if i < 0 || i > strings.Index(page, "<style>") || i > strings.Index(page, `src="/static/directory.js"`) {
-			t.Errorf("%s: the popup callback isn't loaded first in <head>", name)
-		}
-		if strings.Count(page, "portcullis-fresh-auth'") != 0 || strings.Contains(page, "window.opener.location.origin") {
-			t.Errorf("%s: an inline copy of the callback is left", name)
-		}
-	}
-	for _, srv := range []*httptest.Server{e.people, e.hub} {
-		if r, b := doAs(t, srv, "bob", "GET", "/static/freshauth-callback.js", ""); r.StatusCode != 200 || !strings.Contains(b, "portcullisFreshAuthCallback") {
-			t.Errorf("%s freshauth-callback.js = %d", srv.URL, r.StatusCode)
-		}
-	}
-	cb := webAsset(t, "freshauth-callback.js")
-	for _, want := range []string{
-		"history.replaceState(null, '', location.pathname + location.hash);",
-		"try {",
-		"window.opener.location.origin === location.origin",
-		"op.postMessage(msg, location.origin);",
-		"window.close();",
-	} {
-		if !strings.Contains(cb, want) {
-			t.Errorf("callback lacks %q", want)
-		}
-	}
-	if strings.Index(cb, "history.replaceState(") > strings.Index(cb, "if (window.opener &&") || strings.Contains(cb, `"*"`) || strings.Contains(cb, "'*'") {
-		t.Error("the URL must be cleaned before the opener is looked at, and nothing posted to *")
-	}
-}
-
-// TestPagesMetaNoReferrer (fix round 1): index.html, people.html and
-// confirm.html carry <meta name="referrer" content="no-referrer"> as the
-// first element of <head>.
-func TestPagesMetaNoReferrer(t *testing.T) {
-	for _, name := range []string{"index.html", "people.html", "confirm.html"} {
-		page := webAsset(t, name)
-		i := strings.Index(page, "<head>")
-		if i < 0 {
-			t.Fatalf("%s: no <head>", name)
-		}
-		rest := strings.TrimSpace(page[i+len("<head>"):])
-		if !strings.HasPrefix(rest, `<meta name="referrer" content="no-referrer">`) {
-			t.Errorf("%s: the first element of <head> isn't the no-referrer meta tag", name)
-		}
-	}
-}
-
 // ── Task 21: GET /api/me/ai, DELETE /api/me/ai/connections/{client} ──
 
 // TestMyAICallerOnly: the caller's own connections and access-log lines
@@ -1155,18 +955,18 @@ func TestEntryReasonsAdminOnly(t *testing.T) {
 	}
 }
 
-// TestHubBootstrapAdminHint: the Hub page flags the bootstrap admin from
-// the protected account it knows (directory.CoreAdmin, any case), so the
-// App Catalog hint and the enable message show for it only.
+// TestHubBootstrapAdminHint: the Hub's session flags the bootstrap admin
+// from the protected account it knows (directory.CoreAdmin, any case), so
+// the App Catalog hint and the enable message show for it only.
 func TestHubBootstrapAdminHint(t *testing.T) {
 	e := newPeopleEnv(t)
-	for user, want := range map[string]string{"admin": "true", "Admin": "true", "root": "false", "administrator": "false"} {
-		_, b := doAs(t, e.hub, user, "GET", "/", "")
-		if !strings.Contains(strings.Join(strings.Fields(b), " "), "window.BOOTSTRAP_ADMIN = "+want+" ;") && !strings.Contains(b, "window.BOOTSTRAP_ADMIN = "+want+";") {
-			t.Errorf("%s: BOOTSTRAP_ADMIN not %s", user, want)
+	for user, want := range map[string]bool{"admin": true, "Admin": true, "root": false, "administrator": false} {
+		var v struct {
+			BootstrapAdmin *bool `json:"bootstrap_admin"`
 		}
-		if !strings.Contains(b, `id="admin-hint"`) {
-			t.Errorf("%s: no admin hint box", user)
+		if r, b := doAs(t, e.hub, user, "GET", "/api/session", ""); r.StatusCode != 200 || json.Unmarshal([]byte(b), &v) != nil ||
+			v.BootstrapAdmin == nil || *v.BootstrapAdmin != want {
+			t.Errorf("%s: GET /api/session = %d %s, want bootstrap_admin %v", user, r.StatusCode, b, want)
 		}
 	}
 }

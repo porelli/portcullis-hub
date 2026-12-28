@@ -164,11 +164,14 @@ describe('<MySignInPage>', () => {
 
   it('read-only after the impersonation ended but the request still carries it', async () => {
     const session = sessionOf('imp');
-    session.impersonation = { admin: '', target: 'bob', expires_at: '2020-01-01T00:00:00Z', reason: '' };
-    serveSelf(
-      'imp',
-      selfRoutes({ 'GET /api/session': () => json(session), 'GET /api/me/signin': () => json(view()) })
-    );
+    session.impersonation = {
+      admin: '',
+      target: 'bob',
+      started_at: '',
+      expires_at: '2020-01-01T00:00:00Z',
+      reason: '',
+    };
+    serveSelf('imp', selfRoutes({ 'GET /api/session': () => json(session), 'GET /api/me/signin': () => json(view()) }));
     const r = renderSelf(<MySignInPage />);
     const ro = await findEl(r.container, '[data-msi-readonly]');
     expect(ro).toHaveTextContent('Changes are off while an administrator is signed in as you.');

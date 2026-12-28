@@ -174,8 +174,7 @@ type LiveOpened struct {
 // LiveOp is an operation record: running (Ops) or failed within the
 // hour (FailedOps). Instance: the instance id of an instance's record.
 // Step / Index / Total: its current step (1-based) of Total. At: when a
-// running one started, when a failed one ended (the record's at). Link:
-// where it lives in the Hub ("" for an instance's: its progress panel).
+// running one started, when a failed one ended (the record's at).
 type LiveOp struct {
 	Key       string    `json:"key"`
 	Instance  string    `json:"instance,omitempty"`
@@ -189,14 +188,14 @@ type LiveOp struct {
 	Actor     string    `json:"actor"`
 	Stoppable bool      `json:"stoppable"`
 	Stopping  bool      `json:"stopping"`
-	Link      string    `json:"link"`
 	Error     string    `json:"error,omitempty"`
 	// TargetLabel: what it acts on, in words (an instance's name, "the
 	// update batch", "shared folder <name>", "server <id>", …);
 	// TargetKind: LiveTarget*; ActorLabel: Actor, else who started it
-	// ("the maintenance window", "the doctor", "schedule"); Open: Link as
-	// a new-UI route labelled "Open" (nil for an instance's op and an
-	// unknown key).
+	// ("the maintenance window", "the doctor", "schedule"); Open: where it
+	// lives in the Hub, a new-UI route labelled "Open" (liveOpLink; nil
+	// for an instance's op — its progress panel opens — and an unknown
+	// key).
 	TargetLabel string        `json:"target_label"`
 	TargetKind  string        `json:"target_kind"`
 	ActorLabel  string        `json:"actor_label"`
@@ -259,16 +258,6 @@ func liveOpActor(key, actor string) string {
 		return "the doctor"
 	}
 	return "schedule"
-}
-
-// liveOpOpen is a Link hash as the new UI's route, labelled "Open" (nil:
-// no link, or one the route table doesn't know).
-func liveOpOpen(link string) *uiroute.Link {
-	route, params, ok := uiroute.FromHash(link)
-	if !ok {
-		return nil
-	}
-	return &uiroute.Link{Route: route, Params: params, Label: "Open"}
 }
 
 // LiveSignIns are the last hour's sign-ins. Failures counts every
@@ -837,28 +826,35 @@ func (h *Hub) liveApps(r *liveRead) LiveApps {
 	return a
 }
 
-// liveOpLink is where a record's operation lives in the Hub ("" for an
-// instance's: its progress panel opens).
-func liveOpLink(key string) string {
+// liveOpLink is where a record's operation lives in the Hub, as a new-UI
+// route labelled "Open" (nil for an instance's: its progress panel opens;
+// and for an unknown key).
+func liveOpLink(key string) *uiroute.Link {
+	open := func(route string, params map[string]string) *uiroute.Link {
+		return &uiroute.Link{Route: route, Params: params, Label: "Open"}
+	}
+	settings := func(section string) *uiroute.Link {
+		return open("/settings/", map[string]string{"section": section})
+	}
 	switch {
 	case templates.ValidID(key):
-		return ""
+		return nil
 	case key == opKeyUpdates:
-		return "#updates"
+		return open("/updates/", nil)
 	case key == opKeyDoctor:
-		return "#doctor"
+		return open("/doctor/", nil)
 	case key == opKeyMail:
-		return "#settings/mail"
+		return settings("mail")
 	case key == opKeyUsage:
-		return "#usage/storage"
+		return open("/usage/", map[string]string{"view": "storage"})
 	case strings.HasPrefix(key, "_folder."):
-		return "#settings/storage"
+		return settings("storage")
 	case strings.HasPrefix(key, serverOpPrefix):
-		return "#settings/servers"
+		return settings("servers")
 	case strings.HasPrefix(key, "_domain."):
-		return "#settings/network"
+		return settings("network")
 	}
-	return ""
+	return nil
 }
 
 // liveOps are every running record (oldest first) and those that failed
@@ -887,14 +883,13 @@ func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 		if !r.Running && !failedRecently {
 			continue
 		}
-		o := LiveOp{Key: k, Op: r.Op, OpID: r.OpID, At: r.At, Actor: r.Actor, Stoppable: r.Stoppable && r.Running, Stopping: r.Stopping, Link: liveOpLink(k), Total: len(r.Steps)}
+		o := LiveOp{Key: k, Op: r.Op, OpID: r.OpID, At: r.At, Actor: r.Actor, Stoppable: r.Stoppable && r.Running, Stopping: r.Stopping, Open: liveOpLink(k), Total: len(r.Steps)}
 		if templates.ValidID(k) {
 			o.Instance = k
 			o.Name = names[k]
 		}
 		o.TargetLabel, o.TargetKind = liveOpTarget(k, o.Name, folders)
 		o.ActorLabel = liveOpActor(k, r.Actor)
-		o.Open = liveOpOpen(o.Link)
 		o.Index, o.Step = currentStep(r.Steps)
 		if r.Running {
 			running = append(running, o)

@@ -247,7 +247,7 @@ func (s *Server) registerAdminTools2() {
 			Run: func(ctx context.Context, c *directory.Caller, args json.RawMessage) (any, error) {
 				a, _ := decode[sourceArgs](args)
 				if urlHasCredentials(a.URL) {
-					return nil, badArg("the URL carries credentials: secrets never pass through the AI; add the source on the Hub's page (" + s.mcpScope(ScopeAdmin).home + "#settings/sources)")
+					return nil, badArg("the URL carries credentials: secrets never pass through the AI; add the source on the Hub's page (" + s.hubLink("/settings/", map[string]string{"section": "sources"}) + ")")
 				}
 				return s.addSource(toolActor(ctx, c), a.Name, a.URL)
 			}},
@@ -340,7 +340,7 @@ func (s *Server) registerAdminTools2() {
 			Class: ClassSecret, Scope: ScopeAdmin, Twin: "POST /api/domains", In: addDomainArgs{},
 			SecretForm: func(args json.RawMessage) string {
 				a, _ := decode[addDomainArgs](args)
-				return s.domainForm(url.Values{"add": {hub.NormalizeHost(a.Name)}, "provider": {a.Provider}})
+				return s.domainForm(map[string]string{"add": hub.NormalizeHost(a.Name), "provider": a.Provider})
 			},
 			Run: func(ctx context.Context, _ *directory.Caller, args json.RawMessage) (any, error) {
 				// The accept is the client's word: what the Hub knows now.
@@ -350,7 +350,7 @@ func (s *Server) registerAdminTools2() {
 		{Name: "replace_domain_token", Description: "Replace an added domain's DNS provider token: the new token is entered on the Hub's Domains page, never in the chat. After you submitted it, this reports the domain's state and the last recorded replacement.",
 			Class: ClassSecret, Scope: ScopeAdmin, Twin: "POST /api/domains/{name}/token", In: domainArgs{},
 			SecretForm: func(args json.RawMessage) string {
-				return s.domainForm(url.Values{"token": {hub.NormalizeHost(nameOf(args))}})
+				return s.domainForm(map[string]string{"token": hub.NormalizeHost(nameOf(args))})
 			},
 			Run: func(ctx context.Context, _ *directory.Caller, args json.RawMessage) (any, error) {
 				return s.domainCheck(ctx, hub.NormalizeHost(nameOf(args)), "domain.token")
@@ -513,7 +513,7 @@ func (s *Server) registerAdminTools2() {
 			Class: ClassSecret, Scope: ScopeAdmin, Twin: "PUT /api/ai/providers/{name}/secrets/{field}", In: providerFieldArgs{},
 			SecretForm: func(args json.RawMessage) string {
 				a, _ := decode[providerFieldArgs](args)
-				return s.mcpScope(ScopeAdmin).home + "#settings/ai?" + url.Values{"provider": {a.Name}, "field": {a.Field}}.Encode()
+				return s.hubLink("/settings/", map[string]string{"section": "ai", "provider": a.Name, "field": a.Field})
 			},
 			Run: func(ctx context.Context, _ *directory.Caller, args json.RawMessage) (any, error) {
 				// The accept is the client's word: what the Hub stores now.
@@ -647,14 +647,14 @@ func sourceDisplay(raw string) string {
 }
 
 // domainForm is the Domains section's deep link with q
-// (#settings/network?add=<name>[&provider=<p>] or ?token=<name>).
-func (s *Server) domainForm(q url.Values) string {
+// (/settings/?section=network&add=<name>[&provider=<p>] or &token=<name>;
+// an empty param is left out).
+func (s *Server) domainForm(q map[string]string) string {
+	p := map[string]string{"section": "network"}
 	for k, v := range q {
-		if len(v) == 0 || v[0] == "" {
-			delete(q, k)
-		}
+		p[k] = v
 	}
-	return s.mcpScope(ScopeAdmin).home + "#settings/network?" + q.Encode()
+	return s.hubLink("/settings/", p)
 }
 
 // domainCheck is the U domain tools' report: whether name is added
@@ -964,5 +964,5 @@ func hubSettingsConsequences(args json.RawMessage) []string {
 // adminMCPOnRefusal: the Portcullis admin MCP is turned on only on the
 // Hub's page (§15.10).
 func (s *Server) adminMCPOnRefusal() error {
-	return &hub.StatusError{Status: http.StatusForbidden, Err: errors.New("the Portcullis admin MCP can't be turned on through the AI: turn it on in Settings → AI on the Hub's page (" + s.mcpScope(ScopeAdmin).home + "#settings/ai)")}
+	return &hub.StatusError{Status: http.StatusForbidden, Err: errors.New("the Portcullis admin MCP can't be turned on through the AI: turn it on in Settings → AI on the Hub's page (" + s.hubLink("/settings/", map[string]string{"section": "ai"}) + ")")}
 }

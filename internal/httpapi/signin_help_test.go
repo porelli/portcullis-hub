@@ -348,7 +348,7 @@ func TestHelpToolClasses(t *testing.T) {
 		t.Errorf("alice → bob = %s", txt)
 	}
 	// The handoff names the person's page, never a certificate.
-	if txt, isErr, _ := e.tool(t, "issue_yubikey_certificate", map[string]any{"username": "alice"}); isErr || !strings.Contains(txt, "https://people.example.org/#people/alice") || strings.Contains(txt, "BEGIN") {
+	if txt, isErr, _ := e.tool(t, "issue_yubikey_certificate", map[string]any{"username": "alice"}); isErr || !strings.Contains(txt, "https://people.example.org/people/?name=alice") || strings.Contains(txt, "BEGIN") {
 		t.Errorf("issue handoff = %s", txt)
 	}
 }

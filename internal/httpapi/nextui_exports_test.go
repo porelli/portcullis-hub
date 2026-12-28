@@ -19,10 +19,14 @@ var hubOnlyAPIRoots = []string{
 
 // sharedExportFile reports whether every export may have a file of this
 // name (outside _next/): Next's own pages and data, the confirm page and
-// the scripts copy-exports adds.
+// the scripts copy-exports adds, and the logo set (each app's own
+// site.webmanifest; the images are the same bytes, pinned by check-dist).
 func sharedExportFile(f string) bool {
 	switch f {
 	case "404.html", "csp.json", "theme-init.js", "freshauth-callback.js", "index.html", "index.txt":
+		return true
+	case "favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "maskable-512.png",
+		"mark.svg", "site.webmanifest":
 		return true
 	}
 	for _, p := range []string{"404/", "_not-found/", "confirm/", "__next."} {

@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"strings"
 
 	"github.com/portcullis/hub/internal/directory"
@@ -32,7 +31,7 @@ type (
 
 // personSignInPage is the person's page on people.<d> (its Sign-in tab).
 func (s *Server) personSignInPage(user string) string {
-	return s.peopleHome() + "#people/" + url.PathEscape(user)
+	return s.peopleLink("/people/", map[string]string{"name": user})
 }
 
 // personSignIn is person_sign_in's answer: the view plus the last 20

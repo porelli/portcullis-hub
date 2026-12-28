@@ -80,15 +80,15 @@ func TestAddDomainNoToken(t *testing.T) {
 	}
 	args := map[string]any{"name": "Team-C.example.net"}
 	el := elicitation(t, e.call(t, "/mcp/admin", "root", "2026-07-28", "add_domain", args, urlElicit), secretFormInputKey)
-	if el["url"] != "https://hub.example.org/#settings/network?add=team-c.example.net" {
+	if el["url"] != "https://hub.example.org/settings/?add=team-c.example.net&section=network" {
 		t.Errorf("form url %v", el["url"])
 	}
 	el = elicitation(t, e.call(t, "/mcp/admin", "root", "2026-07-28", "add_domain", map[string]any{"name": "team-c.example.net", "provider": "hetzner"}, urlElicit), secretFormInputKey)
-	if el["url"] != "https://hub.example.org/#settings/network?add=team-c.example.net&provider=hetzner" {
+	if el["url"] != "https://hub.example.org/settings/?add=team-c.example.net&provider=hetzner&section=network" {
 		t.Errorf("form url %v", el["url"])
 	}
 	// The text form on 2025-11-25.
-	if txt, _ := resultText(e.call(t, "/mcp/admin", "root", "2025-11-25", "add_domain", args, nil)); !strings.Contains(txt, "https://hub.example.org/#settings/network?add=team-c.example.net") {
+	if txt, _ := resultText(e.call(t, "/mcp/admin", "root", "2025-11-25", "add_domain", args, nil)); !strings.Contains(txt, "https://hub.example.org/settings/?add=team-c.example.net&section=network") {
 		t.Errorf("text form = %q", txt)
 	}
 	// A token in the arguments: refused, pointing at the form; never forwarded.
@@ -97,7 +97,7 @@ func TestAddDomainNoToken(t *testing.T) {
 		{"name": "team-c.example.net", "credentials": map[string]string{"api_token": dnsToken}},
 	} {
 		txt, isErr := resultText(e.call(t, "/mcp/admin", "root", "2026-07-28", "add_domain", bad, urlElicit))
-		if !isErr || !strings.HasPrefix(txt, textSecretArgs+"https://hub.example.org/#settings/network?add=team-c.example.net") || strings.Contains(txt, dnsToken) {
+		if !isErr || !strings.HasPrefix(txt, textSecretArgs+"https://hub.example.org/settings/?add=team-c.example.net&section=network") || strings.Contains(txt, dnsToken) {
 			t.Errorf("token argument = %q %v", txt, isErr)
 		}
 	}
@@ -116,7 +116,7 @@ func TestAddDomainNoToken(t *testing.T) {
 	}
 	// replace_domain_token: its form, then the last recorded replacement.
 	el = elicitation(t, e.call(t, "/mcp/admin", "root", "2026-07-28", "replace_domain_token", map[string]any{"name": "team-c.example.net"}, urlElicit), secretFormInputKey)
-	if el["url"] != "https://hub.example.org/#settings/network?token=team-c.example.net" {
+	if el["url"] != "https://hub.example.org/settings/?section=network&token=team-c.example.net" {
 		t.Errorf("token form url %v", el["url"])
 	}
 	if txt, _ := e.accept(t, "replace_domain_token", map[string]any{"name": "team-c.example.net"}); strings.Contains(txt, "last_replaced") {
@@ -149,7 +149,8 @@ func TestSaveHubSettingsCantEnableAdminMCP(t *testing.T) {
 	} {
 		n := len(readAudit(t, e.audit))
 		txt, isErr, conf := e.tool(t, "save_hub_settings", args)
-		if !isErr || conf != "" || !strings.HasPrefix(txt, "403: ") || !strings.Contains(txt, "can't be turned on through the AI") {
+		if !isErr || conf != "" || !strings.HasPrefix(txt, "403: ") ||
+			!strings.Contains(txt, "can't be turned on through the AI: turn it on in Settings → AI on the Hub's page (https://hub.example.org/settings/?section=ai)") {
 			t.Errorf("%v = %q %v (confirmation %q)", args, txt, isErr, conf)
 		}
 		if v := e.s.Hub.AISettings(); v.PortcullisAdmin || !v.Enabled || v.Clients.Claude.Admin {
@@ -355,7 +356,8 @@ func TestSourceToolsHideCredentials(t *testing.T) {
 	}
 	e.decide(t, m[1], "more", true)
 	txt, isErr := resultText(e.call(t, "/mcp/admin", "root", "2026-07-28", "add_source", args, urlElicit))
-	if !isErr || !strings.HasPrefix(txt, "400: ") || strings.Contains(txt, tok) {
+	if !isErr || !strings.HasPrefix(txt, "400: ") || strings.Contains(txt, tok) ||
+		!strings.Contains(txt, "add the source on the Hub's page (https://hub.example.org/settings/?section=sources)") {
 		t.Errorf("credentials in the URL = %q %v", txt, isErr)
 	}
 	if calls := rec.take(); len(calls) != 0 {
@@ -404,7 +406,7 @@ func TestProviderSecretTool(t *testing.T) {
 	}
 	args := map[string]any{"name": "ollama", "field": "key"}
 	el := elicitation(t, e.call(t, "/mcp/admin", "root", "2026-07-28", "set_model_provider_secret", args, urlElicit), secretFormInputKey)
-	if el["url"] != "https://hub.example.org/#settings/ai?field=key&provider=ollama" {
+	if el["url"] != "https://hub.example.org/settings/?field=key&provider=ollama&section=ai" {
 		t.Errorf("form url %v", el["url"])
 	}
 	if txt, isErr := e.accept(t, "set_model_provider_secret", args); isErr || !strings.Contains(txt, `"secret":{"set":false}`) {
