@@ -1,7 +1,8 @@
 package hub
 
-// The usage sampler (contract §11.11): every 15 s it lists the engine's
-// containers, takes one stats sample of each running in-scope container
+// The usage sampler (contract §11.11): every 15 s while someone watches
+// (a usage or Live read in the last 2 min: noteWatch), else every 60 s
+// (usage.NextInterval), it lists the engine's containers, takes one stats sample of each running in-scope container
 // (usage.Parallel at once, usage.StatsTimeout each, usage.SweepBudget per
 // sweep) and inspects each on first sight and every usage.InspectEvery.
 // Everything is kept in the sampler's own cache, guarded by its own
@@ -130,6 +131,16 @@ type usageState struct {
 	// sweeping: one sweep at a time.
 	sweeping sync.Mutex
 
+	// The cadence (usage.NextInterval): watchedAt is the last watching
+	// read (Unix ns; 0 = never), kick wakes an idle sampler when a watch
+	// begins (capacity 1, never blocks a read), idleEvery the interval
+	// while nobody watches (usage.IdleInterval; tests), gap the interval
+	// the last sweep was scheduled with (stale; 0 = usage.Interval).
+	watchedAt atomic.Int64
+	kick      chan struct{}
+	idleEvery time.Duration
+	gap       time.Duration
+
 	// The host's figures (contract §6 "Host figures"): readHost reads
 	// the counters once per sweep (tests inject one; nil: not read),
 	// host is the last good read (the next rate's base), hostRing the
@@ -173,6 +184,7 @@ type usageState struct {
 
 func newUsageState() *usageState {
 	return &usageState{now: func() time.Time { return time.Now().UTC() }, budget: usage.SweepBudget, statsTimeout: usage.StatsTimeout,
+		kick: make(chan struct{}, 1), idleEvery: usage.IdleInterval,
 		conts: map[string]*usageCont{}, rings: map[string]*usage.Ring{}, times: map[string]*usage.Ring{}, insts: map[string]usageInst{},
 		readHost: readProcHost, hostRing: usage.NewHostRing(usage.RingSize), workers: map[string]*usageWorker{}, notReady: map[string]string{}, busy: map[string]bool{}}
 }
@@ -222,21 +234,89 @@ func (s *usageState) sweepHost(now time.Time, kind string, cpus int) {
 	s.hostRing.Add(usage.HostPoint{T: now, S: smp})
 }
 
-// RunUsageSampler sweeps every interval until ctx ends (main: usage.Interval).
+// noteWatch records a watching read (the usage views, the Live tab, the
+// usage MCP tools and CSV export: everything that serves live or recent
+// usage to someone; never the doctor's or the metrics' snapshot). The
+// first one after WatchWindow without any wakes the sampler, so the
+// watcher gets a fresh sample instead of waiting out the idle interval.
+func (s *usageState) noteWatch() {
+	now := s.now().UnixNano()
+	prev := s.watchedAt.Swap(now)
+	if prev == 0 || time.Duration(now-prev) >= usage.WatchWindow {
+		select {
+		case s.kick <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// cadence is the sampler's interval now: usage.Interval while watched,
+// else the idle interval.
+func (s *usageState) cadence() time.Duration {
+	var at time.Time
+	if ns := s.watchedAt.Load(); ns != 0 {
+		at = time.Unix(0, ns)
+	}
+	if usage.NextInterval(at, s.now()) == usage.Interval {
+		return usage.Interval
+	}
+	return s.idleEvery
+}
+
+// setGap records the interval the next sweep is scheduled with.
+func (s *usageState) setGap(d time.Duration) {
+	s.mu.Lock()
+	s.gap = d
+	s.mu.Unlock()
+}
+
+// staleAfterLocked is how old the last success may be before the view
+// is stale: its scheduled gap plus one watched interval (2 × 15 s while
+// watched, as before; 75 s idle). Caller holds s.mu.
+func (s *usageState) staleAfterLocked() time.Duration {
+	gap := s.gap
+	if gap <= 0 {
+		gap = usage.Interval
+	}
+	return gap + usage.Interval
+}
+
+// RunUsageSampler sweeps until ctx ends: every `every` (main:
+// usage.Interval) while someone watches, else every idle interval
+// (usage.IdleInterval, at least every). Each wait is measured from the
+// sweep's start (as a ticker's), and a watch that begins mid-wait wakes
+// it: the sweep then runs as soon as `every` has passed since the last.
 func (h *Hub) RunUsageSampler(ctx context.Context, every time.Duration) {
 	if every <= 0 {
 		every = usage.Interval
 	}
-	t := time.NewTicker(every)
+	s := h.usage
+	interval := func() time.Duration {
+		if d := s.cadence(); d != usage.Interval {
+			return max(d, every)
+		}
+		return every
+	}
+	t := time.NewTimer(time.Hour)
 	defer t.Stop()
 	for {
+		start := time.Now()
 		if !h.noEngine() {
 			h.usageSweep(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
+		s.setGap(interval())
+		for {
+			wait := time.Until(start.Add(interval()))
+			if wait <= 0 {
+				break
+			}
+			t.Reset(wait)
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			case <-s.kick:
+			}
 		}
 	}
 }
@@ -461,13 +541,13 @@ func (s *usageState) axesLocked(now time.Time, insts map[string]usageInst) {
 	for k, rg := range s.rings {
 		g, _, _ := strings.Cut(k, "\x00")
 		last, _ := rg.Last()
-		if !keep(g) || now.Sub(last.T) > time.Duration(usage.RingSize)*usage.Interval {
+		if !keep(g) || now.Sub(last.T) > usage.HistoryWindow {
 			delete(s.rings, k)
 		}
 	}
 	for g, tr := range s.times {
 		last, _ := tr.Last()
-		if !keep(g) || now.Sub(last.T) > time.Duration(usage.RingSize)*usage.Interval {
+		if !keep(g) || now.Sub(last.T) > usage.HistoryWindow {
 			delete(s.times, g)
 		}
 	}
