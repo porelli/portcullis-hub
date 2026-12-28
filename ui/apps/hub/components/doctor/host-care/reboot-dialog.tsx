@@ -14,7 +14,10 @@
  * - The 24 h limit (U1), always (data-hc-limit), and when host care's own
  *   last reboot is less than 24 h old, the time the request can run
  *   (data-hc-earliest).
- * - A stale status: a warning (data-hc-dialog-stale).
+ * - A stale status: "host care hasn't reported for <age>; the request runs
+ *   when it next does"; an unreadable one: "host care's status can't be
+ *   read; the request runs when host care next reads it"
+ *   (data-hc-dialog-stale).
  * - "Sign in and reboot" starts the fresh sign-in inside the click
  *   (useRequestReboot), then one POST with the proof. Accepted: the toast
  *   "Reboot requested.", the dialog closes. Cancel while the sign-in window
@@ -47,6 +50,14 @@ export function whatHappens(when: HostCareWhen, core: boolean, windowStart: stri
   if (when === 'now') return `The server reboots now, after a core backup, if no Portcullis operation is running. ${down}`;
   const at = windowStart ? ` (${windowStart})` : '';
   return `The server reboots in its next maintenance window${at}, after a core backup, if no Portcullis operation is running then. ${down}`;
+}
+
+/** The warning for a status that is stale (its age by the Hub's clock) or can't be read; null otherwise. */
+export function staleWarning(model: HostCareModel, status: HostCareStatus | null): string | null {
+  if (model.state === 'unreadable') return "Host care's status can't be read; the request runs when host care next reads it.";
+  if (model.state !== 'stale' || !status) return null;
+  const age = agoWords(status.written_at, Date.parse(model.readAt)).replace(/ ago$/, '');
+  return `Host care hasn't reported for ${age}; the request runs when it next does.`;
 }
 
 export interface RebootDialogProps {
@@ -99,6 +110,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, o
   };
 
   const last = status?.reboot.last;
+  const warning = staleWarning(model, status);
   const title = when === 'now' ? `Reboot ${name} now?` : `Reboot ${name} in the next window?`;
   return (
     <Dialog open onOpenChange={(o) => !o && cancel()}>
@@ -115,10 +127,9 @@ export function RebootDialog({ server, name, when, model, status, windowStart, o
               {model.earliestRun}.
             </p>
           ) : null}
-          {model.staleText ? (
+          {warning ? (
             <p data-hc-dialog-stale="" className="rounded border border-warn/40 bg-warn/10 px-3 py-2">
-              Host care&apos;s {model.staleText}: what it shows may be out of date, and the host may not take the request
-              soon.
+              {warning}
             </p>
           ) : null}
           <p>A fresh sign-in follows.</p>

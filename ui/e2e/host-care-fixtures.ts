@@ -10,15 +10,14 @@
  * TestUIFixtureHostCare checks its keys and its status with hostcare's own
  * reader) is ON_OK; the spec checks they are equal.
  *
- * Only the primary answers (plans 04/05 add the workers): every other id
- * is a 404, which the section hides. In `off`, nas-garage answers off too,
- * so the page shows one line per server.
+ * Only the primary has host care (plans 04/05 add the workers and nodes):
+ * the page reads no other server; any other id would answer 404.
  *
  * Every time is fixed: read_at is the Hub's clock (READ_AT), the server's
  * zone Europe/Rome.
  *
  * Scenarios:
- * - off: host care is off on the primary and on nas-garage;
+ * - off: host care is off on the primary;
  * - on_ok: on, nothing to do (the recorded answer);
  * - on_pending: a newer kernel, a reboot pending; host care rebooted 3 h
  *   ago (the 24 h limit holds a request until LAST_AT + 24 h);
@@ -269,13 +268,12 @@ export async function routeHostCare(
   const base = await routeServers(page, opts.impersonating ? 'impersonating' : 'docker');
   const puts: unknown[] = [];
   const posts: unknown[] = [];
-  const offIds = scenario === 'off' ? ['primary', 'nas-garage'] : ['primary'];
 
   await page.route(on(/^\/api\/servers\/[^/]+\/hostcare$/), (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const id = idOf(route);
-    if (!offIds.includes(id)) return answer(route, { error: `server ${id} has no host care yet` }, 404);
-    return answer(route, { ...VIEWS[scenario], server: id });
+    if (id !== 'primary') return answer(route, { error: `server ${id} has no host care yet` }, 404);
+    return answer(route, VIEWS[scenario]);
   });
 
   await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/settings$/), (route) => {

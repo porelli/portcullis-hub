@@ -10,13 +10,13 @@
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
  *   never offers an "on").
  * - Unreadable: the name and "Can't read host care's status." (no class:
- *   the API carries none), nothing else.
+ *   the API carries none), and the writes (the dialog warns).
  * - On or stale: the name and its badge; the stale age; the settings in
  *   effect (and a refusal of the host's), the Hub's settings the host
  *   hasn't applied yet ("Waiting for the host to apply (seq n)"); the zone;
  *   the updates line; the reboot lines; the checks that aren't ok; the
  *   kernel groups; Change settings, Reboot now and Reboot in the next
- *   window (writes: off while impersonating).
+ *   window (writes: off while impersonating; only off has none).
  * - A failed read (not a 404) says so in its own line; the last answer
  *   stays under it, marked as the one read at <time>, never as current.
  *
@@ -118,6 +118,37 @@ function Body({
       </div>
     );
   }
+  const status = view.status;
+  const windowStart = status?.reboot.window_next ? zonedTime(status.tz, status.reboot.window_next.start) : null;
+  // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog).
+  const actions = (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" write variant="outline" size="sm" onClick={() => setSheet(true)}>
+          Change settings
+        </Button>
+        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('now')}>
+          Reboot now
+        </Button>
+        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('window')}>
+          Reboot in the next window
+        </Button>
+      </div>
+      {sheet ? <HostSettingsSheet server={id} name={name} view={view} onClose={() => setSheet(false)} /> : null}
+      {reboot ? (
+        <RebootDialog
+          server={id}
+          name={name}
+          when={reboot}
+          model={m}
+          status={m.state === 'unreadable' ? null : status}
+          windowStart={m.state === 'unreadable' ? null : windowStart}
+          onClose={() => setReboot(null)}
+        />
+      ) : null}
+    </>
+  );
+
   if (m.state === 'unreadable') {
     return (
       <div data-hc-card={id} className={CARD}>
@@ -126,12 +157,11 @@ function Body({
         <p data-hc-state="unreadable" className="text-sm">
           Can&apos;t read host care&apos;s status.
         </p>
+        {actions}
       </div>
     );
   }
 
-  const status = view.status;
-  const windowStart = status?.reboot.window_next ? zonedTime(status.tz, status.reboot.window_next.start) : null;
   const pend = m.pendingSettings;
   return (
     <div data-hc-card={id} className={CARD}>
@@ -199,29 +229,7 @@ function Body({
         ) : null}
         <KernelGroups groups={m.kernelGroups} dropped={m.kernelDropped} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" write variant="outline" size="sm" onClick={() => setSheet(true)}>
-          Change settings
-        </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('now')}>
-          Reboot now
-        </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('window')}>
-          Reboot in the next window
-        </Button>
-      </div>
-      {sheet ? <HostSettingsSheet server={id} name={name} view={view} onClose={() => setSheet(false)} /> : null}
-      {reboot ? (
-        <RebootDialog
-          server={id}
-          name={name}
-          when={reboot}
-          model={m}
-          status={status}
-          windowStart={windowStart}
-          onClose={() => setReboot(null)}
-        />
-      ) : null}
+      {actions}
     </div>
   );
 }

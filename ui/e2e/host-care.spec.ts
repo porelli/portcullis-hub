@@ -5,14 +5,15 @@
  * scenarios. The browser runs in Pacific/Auckland while the server's zone
  * is Europe/Rome: every time on the cards is Rome's.
  *
- * - off: one line per server, nothing else (no button, no badge); a server
- *   whose GET answers 404 (no host care yet) shows nothing;
+ * - off: one line per server, nothing else (no button, no badge); only the
+ *   primary is read until plans 04/05;
  * - the reboot line: scheduled (time, zone, announcement), postponed (the
  *   reason), a hold (the clear-hold command);
  * - the settings sheet: the strict PUT body, a 400's reason in words; the
  *   Hub's pending settings shown as pending;
  * - the reboot dialog: what happens, the 24 h limit with the earliest run,
- *   the stale warning, then the fresh sign-in (one POST with the proof);
+ *   the stale and unreadable warnings (the writes stay on), then the fresh
+ *   sign-in (one POST with the proof);
  *   a cancelled sign-in shows nothing and sends nothing;
  * - read only while impersonating; the kernel groups (5, then Show all);
  *   no sideways scroll; no axe violations in either theme.
@@ -21,11 +22,10 @@ import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { AUTHORIZE_URL, FRESH_CODE } from './updates-fixtures';
-import { NAS, PRIMARY } from './hub-settings-servers-fixtures';
+import { PRIMARY } from './hub-settings-servers-fixtures';
 import {
   HOLD_WHY,
   ON_OK,
-  VIEWS,
   POSTPONED_TEXT,
   REFUSED_GRACE,
   routeHostCare,
@@ -35,9 +35,6 @@ import {
 import { expectReadOnly, openPage } from './plan5-fixtures';
 
 test.use({ timezoneId: 'Pacific/Auckland' });
-
-// The workers answer 404 (no host care before plans 04/05) on purpose: their cards are hidden.
-test.afterEach(({ pageErrors }) => allowFailedLoad(pageErrors, 404));
 
 const NOW_TEXT =
   'The server reboots now, after a core backup, if no Portcullis operation is running. Sign-in is down until it is back.';
@@ -70,21 +67,20 @@ async function rebootDialog(page: Page, name: 'Reboot now' | 'Reboot in the next
   return dlg;
 }
 
-test('the host care recorded fixtures match their data', () => {
+test('the host care recorded fixture matches its data', () => {
   expect(readRecorded('_api_servers_primary_hostcare.json')).toEqual(ON_OK);
-  expect(readRecorded('_api_servers_nas-garage_hostcare.json')).toEqual({ ...VIEWS.off, server: 'nas-garage' });
 });
 
 test('host care off shows one line per server and no buttons', async ({ page }) => {
-  await open(page, 'off');
+  const routes = await open(page, 'off');
   await expect(card(page, 'primary')).toHaveText(OFF_LINE(PRIMARY.name));
-  await expect(card(page, 'nas-garage')).toHaveText(OFF_LINE(NAS.name));
-  // The servers without host care (404) show nothing.
-  await expect(section(page).locator('[data-hc-card]')).toHaveCount(2);
-  await expect(section(page).getByRole('button')).toHaveCount(0);
-  await expect(section(page).locator('[data-hc-badge]')).toHaveCount(0);
   // The command shows as code.
   await expect(card(page, 'primary').locator('code')).toHaveText('./portcullis host enable');
+  // Only the primary has host care before plans 04/05: no other server is read or shown.
+  await expect(section(page).locator('[data-hc-card]')).toHaveCount(1);
+  for (const id of ['attic-pi', 'lab', 'nas-garage']) expect(routes.reads(`/api/servers/${id}/hostcare`), id).toBe(0);
+  await expect(section(page).getByRole('button')).toHaveCount(0);
+  await expect(section(page).locator('[data-hc-badge]')).toHaveCount(0);
 });
 
 test('scheduled reboot shows time, zone and announcement', async ({ page }) => {
@@ -200,8 +196,33 @@ test('a cancelled sign-in shows nothing and sends nothing', async ({ page }) => 
 test('reboot warns when stale', async ({ page }) => {
   await open(page, 'stale');
   await expect(card(page).locator('[data-hc-stale]')).toHaveText("status is 5 hours old (by the Hub's clock)");
+  for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window'])
+    await expect(card(page).getByRole('button', { name })).toBeEnabled();
   const dlg = await rebootDialog(page, 'Reboot now');
-  await expect(dlg.locator('[data-hc-dialog-stale]')).toContainText("status is 5 hours old (by the Hub's clock)");
+  await expect(dlg.locator('[data-hc-dialog-stale]')).toHaveText(
+    "Host care hasn't reported for 5 hours; the request runs when it next does."
+  );
+});
+
+test('reboot warns when unreadable', async ({ page }) => {
+  const routes = await open(page, 'unreadable');
+  await expect(card(page).locator('[data-hc-state]')).toHaveText("Can't read host care's status.");
+  for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window'])
+    await expect(card(page).getByRole('button', { name })).toBeEnabled();
+  const dlg = await rebootDialog(page, 'Reboot in the next window');
+  await expect(dlg.locator('[data-hc-dialog-stale]')).toHaveText(
+    "Host care's status can't be read; the request runs when host care next reads it."
+  );
+  await expect(dlg.locator('[data-hc-limit]')).toHaveText(LIMIT_TEXT);
+  await clickFresh(page, dlg.getByRole('button', { name: 'Sign in and reboot' }));
+  await expect(dlg).toBeHidden();
+  expect(routes.posts).toHaveLength(1);
+  expect((routes.posts[0] as Record<string, string>).when).toBe('window');
+  // Change settings starts from the defaults (nothing known).
+  await card(page).getByRole('button', { name: 'Change settings' }).click();
+  const sheet = page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` });
+  await expect(sheet.getByRole('radio', { name: /^C\b/ })).toBeChecked();
+  await expect(sheet.getByLabel('Length')).toHaveValue('120');
 });
 
 test('reboot dialog names the 24 h limit', async ({ page }) => {

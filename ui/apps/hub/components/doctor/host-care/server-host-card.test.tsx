@@ -59,10 +59,14 @@ describe('<ServerHostCard>', () => {
     expect(card.querySelector('[data-hc-badge]')).toBeNull();
   });
 
-  it('unreadable says so, with no class and no button', async () => {
+  it('unreadable says so, with no class, and keeps the writes', async () => {
     render({ [`GET ${PATH}`]: () => json(view({ state: 'unreadable', status: null })) });
     expect(await screen.findByText("Can't read host care's status.")).toBeTruthy();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Change settings',
+      'Reboot now',
+      'Reboot in the next window',
+    ]);
   });
 
   it('a failed read keeps the last answer, marked as old', async () => {
