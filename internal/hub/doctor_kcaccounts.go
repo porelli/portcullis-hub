@@ -12,8 +12,8 @@ import (
 	"github.com/portcullis/hub/internal/keycloak"
 )
 
-// KeycloakAccounts is the Keycloak side of signin_keycloak_local_account
-// (implemented by *keycloak.Client).
+// KeycloakAccounts is the Keycloak side of the Keycloak account kinds
+// (signin_keycloak_local/shadow/unlinked_account; *keycloak.Client).
 type KeycloakAccounts interface {
 	LocalUsers(ctx context.Context) ([]keycloak.LocalUser, error)
 }
@@ -37,9 +37,10 @@ func (h *Hub) SetKeycloakAccounts(k KeycloakAccounts) {
 var kcAccountsTimeout = 10 * time.Second
 
 // doctorKCAccountsIn is the kind's input, outside mu: Keycloak's local
-// accounts (no service accounts), the directory's people (m.Users, the
-// People page's set) and its administrators (m.Administrators: the shadow
-// finding's words). No Keycloak wired, no directory (m nil) or an
+// accounts (no service accounts, with their LDAP_ID, enabled state and
+// credential count), the directory's people (m.Users, the People page's
+// set) and their account uuids (m.UUIDs: a person's own unlinked account
+// from a shadow). No Keycloak wired, no directory (m nil) or an
 // unreadable Keycloak list: nil, no finding (the cause logged).
 func (h *Hub) doctorKCAccountsIn(ctx context.Context, m *directory.Membership) *doctor.SignInAccountsIn {
 	h.kcAccountsDoc.mu.Lock()
@@ -55,17 +56,15 @@ func (h *Hub) doctorKCAccountsIn(ctx context.Context, m *directory.Membership) *
 		log.Printf("doctor: Keycloak's accounts can't be read (%v): no check for accounts outside the directory", err)
 		return nil
 	}
-	in := &doctor.SignInAccountsIn{Directory: make(map[string]bool, len(m.Users)), Admins: map[string]bool{}}
+	in := &doctor.SignInAccountsIn{Directory: make(map[string]bool, len(m.Users)), UUIDs: make(map[string]string, len(m.UUIDs))}
 	for u := range m.Users {
 		in.Directory[strings.ToLower(u)] = true
 	}
-	for u, ok := range m.Administrators {
-		if ok {
-			in.Admins[strings.ToLower(u)] = true
-		}
+	for u, id := range m.UUIDs {
+		in.UUIDs[strings.ToLower(u)] = id
 	}
 	for _, u := range users {
-		in.Local = append(in.Local, doctor.KeycloakAccount{User: strings.ToLower(u.Username), ID: u.ID})
+		in.Local = append(in.Local, doctor.KeycloakAccount{User: strings.ToLower(u.Username), ID: u.ID, LDAPID: u.LDAPID, Enabled: u.Enabled, Credentials: u.Credentials})
 	}
 	return in
 }

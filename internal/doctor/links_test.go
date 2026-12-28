@@ -190,7 +190,7 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 		// One person's (the people page, not the Hub).
 		KindSignInTOTPGuessing: true, KindSSHUsernameCollision: true,
 		// Keycloak's own console (the Hub never manages the account).
-		KindSignInKeycloakLocal: true, KindSignInKeycloakShadow: true,
+		KindSignInKeycloakLocal: true, KindSignInKeycloakShadow: true, KindSignInKeycloakUnlinked: true,
 	}
 	re := regexp.MustCompile(`Kind[A-Za-z0-9]+\s*=\s*"([a-z0-9_]+)"`)
 	files, err := filepath.Glob("*.go")
