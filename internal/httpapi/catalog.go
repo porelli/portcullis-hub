@@ -65,6 +65,7 @@ func etagMatches(header, etag string) bool {
 // writeCatalogAsset answers with the asset, or 304 with no body when the
 // request's If-None-Match names its ETag (Cache-Control stays no-cache:
 // the browser revalidates every time and gets the bytes only on a change).
+// net/http drops Content-Type and Content-Length from a 304.
 func writeCatalogAsset(w http.ResponseWriter, r *http.Request, ctype, filename string, b []byte) {
 	etag := catalogETag(b)
 	h := w.Header()

@@ -202,10 +202,14 @@ func getIfNoneMatch(t *testing.T, srv *httptest.Server, path string, inm ...stri
 // a mismatch is 200 with the bytes.
 func TestCatalogAssetRevalidation(t *testing.T) {
 	e, _ := newCatalogEnv(t)
-	for path, data := range map[string][]byte{
-		"/api/catalog/demo/logo.svg":      []byte(catalogLogo),
-		"/api/catalog/demo/screenshots/0": catalogPNG,
+	for path, c := range map[string]struct {
+		data     []byte
+		filename string
+	}{
+		"/api/catalog/demo/logo.svg":      {[]byte(catalogLogo), "demo-logo.svg"},
+		"/api/catalog/demo/screenshots/0": {catalogPNG, "demo-0.png"},
 	} {
+		data := c.data
 		etag := wantETag(data)
 		if len(etag) != 34 {
 			t.Fatalf("etag %q", etag)
@@ -219,8 +223,24 @@ func TestCatalogAssetRevalidation(t *testing.T) {
 			if r.StatusCode != 304 || len(b) != 0 {
 				t.Errorf("%s If-None-Match %q: %d, %d bytes, want 304 empty", path, inm, r.StatusCode, len(b))
 			}
-			if r.Header.Get("ETag") != etag || r.Header.Get("Cache-Control") != "no-cache" {
-				t.Errorf("%s 304: ETag %q Cache-Control %q", path, r.Header.Get("ETag"), r.Header.Get("Cache-Control"))
+			// The 304 keeps the asset headers; Go drops Content-Type and
+			// Content-Length from a 304 (contract §11.7).
+			for k, v := range map[string]string{
+				"ETag":                         etag,
+				"Cache-Control":                "no-cache",
+				"X-Content-Type-Options":       "nosniff",
+				"Content-Security-Policy":      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+				"Cross-Origin-Resource-Policy": "same-origin",
+				"Content-Disposition":          `inline; filename="` + c.filename + `"`,
+			} {
+				if got := r.Header.Values(k); len(got) != 1 || got[0] != v {
+					t.Errorf("%s 304 %s = %q, want %q", path, k, got, v)
+				}
+			}
+			for _, k := range []string{"Content-Type", "Content-Length"} {
+				if got := r.Header.Values(k); len(got) != 0 {
+					t.Errorf("%s 304 has %s %q", path, k, got)
+				}
 			}
 		}
 		for _, inm := range []string{`"0123"`, etag[1 : len(etag)-1], `"` + strings.ToUpper(etag[1:len(etag)-1]) + `"`, ""} {

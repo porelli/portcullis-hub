@@ -94,6 +94,9 @@ func TestCheckRefuses(t *testing.T) {
 		{"backslash in d", "backslash refused", []byte(head + `<path d="M0\0"/></svg>`)},
 		{"over 256 KiB", "over 256 KiB", []byte(head + strings.Repeat(" ", MaxBytes) + "</svg>")},
 		{"256 KiB + 1", "over 256 KiB", sized(MaxBytes + 1)},
+		// The cap stops a near-256 KiB logo of re-declared prefixes (each
+		// declaring element copies the bindings) at the 65th declaration.
+		{"4000 re-declared prefixes", "more than 64 namespace declarations", []byte(head + strings.Repeat(`<g xmlns:p="http://www.w3.org/2000/svg"><path d="M0 0"/></g>`, 4000) + "</svg>")},
 		{"two roots", "not well-formed XML", []byte(head + "</svg>" + head + "</svg>")},
 		{"text after root", "not well-formed XML", []byte(head + "</svg>x")},
 		{"empty", "not well-formed XML", nil},
