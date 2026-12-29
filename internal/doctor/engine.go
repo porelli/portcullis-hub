@@ -30,6 +30,9 @@ type EngineIn struct {
 	Runtime  string
 	Mismatch string
 	SELinux  bool
+	// APIVersion: the engine's Engine API version ("" unknown;
+	// engine_api_old, engine_api.go).
+	APIVersion string
 }
 
 // selinuxContainerType is the label type rootless containers may read.
@@ -44,6 +47,11 @@ func init() {
 type engineCheck struct{ kind string }
 
 func (c engineCheck) Kind() string { return c.kind }
+
+// FromScan: unmapped_owner and selinux_label_missing judge the disk scans.
+func (c engineCheck) FromScan() bool {
+	return c.kind == KindUnmappedOwner || c.kind == KindSELinuxLabelMissing
+}
 
 func (c engineCheck) Run(in *Inputs) []Finding {
 	if in.Engine == nil || in.Engine.Runtime != "podman" {

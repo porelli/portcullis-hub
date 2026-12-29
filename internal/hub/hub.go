@@ -425,6 +425,8 @@ type Hub struct {
 	selinuxMu    sync.Mutex
 	selinuxKnown bool
 	selinuxOn    bool
+	// engineAPI: the engine's API version, read with selinuxOn.
+	engineAPI string
 	// The doctor's disk scans (doctorscan.go): scanMu = one scan at a
 	// time (try-lock, 409); scanCacheMu (a leaf lock, never held with a
 	// fixer or docker call) guards scanData, the <data>/doctor/scans.json
@@ -673,6 +675,9 @@ type Hub struct {
 	freshRecheckT refreshThrottle
 	// totpDoc wires the authenticator-app doctor kinds (doctor_totp.go).
 	totpDoc totpDoctor
+	// totpNames: the doctor's Keycloak user listing, shared and paused
+	// (doctor_totp.go).
+	totpNames totpNamesCache
 	// certActions issues, renews and revokes certificates through enroll
 	// (SetCertActions; nil: those actions are 503). Guarded by mu.
 	certActions CertActions

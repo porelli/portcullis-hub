@@ -22,10 +22,16 @@ import (
 )
 
 // MaxBytes caps a logo file.
-const MaxBytes = 64 << 10
+const MaxBytes = 256 << 10
 
 // MaxDepth caps element nesting.
 const MaxDepth = 64
+
+// MaxNSDecls caps the namespace declarations (xmlns and xmlns:*) in a
+// document: each element that declares one copies the bindings in force,
+// so thousands of re-declared prefixes would make Check slow and churn
+// memory.
+const MaxNSDecls = 64
 
 // MaxUses caps the use elements; a use whose target is or contains a use
 // is refused too (fix round 1): references never chain or fan out at
@@ -230,7 +236,7 @@ type frame struct {
 // text is the reason (shared with the templates validator, byte for byte).
 func Check(data []byte) error {
 	if len(data) > MaxBytes {
-		return errors.New("over 64 KiB")
+		return errors.New("over 256 KiB")
 	}
 	if bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) || !utf8.Valid(data) {
 		return errors.New("not UTF-8")
@@ -268,7 +274,7 @@ func Check(data []byte) error {
 	}
 	var stack []frame
 	seenRoot, rootDone, first := false, false, true
-	uses := 0
+	uses, nsDecls := 0, 0
 	var useTargets []string     // the ids use elements reference, in order
 	hasUse := map[string]bool{} // id -> that element is or contains a use
 	for {
@@ -345,7 +351,7 @@ func Check(data []byte) error {
 			if len(stack) > 0 {
 				parent = &stack[len(stack)-1]
 			}
-			el, attrs, bind, err := resolve(t, parent)
+			el, attrs, bind, err := resolve(t, parent, &nsDecls)
 			if err != nil {
 				return err
 			}
@@ -422,7 +428,7 @@ func hasAttr(attrs []xml.Attr, local string) bool {
 // The tag's own namespace declarations come first, in document order, as
 // tests/svgsafe.py's start-ns events. It returns the element's expanded
 // name, its other attributes with expanded names, and the tag's bindings.
-func resolve(t xml.StartElement, parent *frame) (xml.Name, []xml.Attr, map[string]string, error) {
+func resolve(t xml.StartElement, parent *frame, nsDecls *int) (xml.Name, []xml.Attr, map[string]string, error) {
 	for i := range t.Attr {
 		t.Attr[i].Value = normAttr(t.Attr[i].Value)
 	}
@@ -471,6 +477,10 @@ func resolve(t xml.StartElement, parent *frame) (xml.Name, []xml.Attr, map[strin
 		// } is ElementTree's separator: expat refuses it in a namespace.
 		if strings.Contains(a.Value, "}") {
 			return xml.Name{}, nil, nil, errNotWellFormed
+		}
+		// Counted where tests/svgsafe.py counts its start-ns events.
+		if *nsDecls++; *nsDecls > MaxNSDecls {
+			return xml.Name{}, nil, nil, fmt.Errorf("more than %d namespace declarations", MaxNSDecls)
 		}
 		if !namespaces[a.Value] {
 			return xml.Name{}, nil, nil, fmt.Errorf("namespace %s refused", a.Value)

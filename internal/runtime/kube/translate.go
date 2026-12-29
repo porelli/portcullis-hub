@@ -334,13 +334,8 @@ func (t *translator) run() (Plan, error) {
 	for _, n := range names {
 		sv := m.Services[n]
 		labels[n] = map[string]string(sv.Labels)
-		for k, v := range sv.Labels {
-			fk := templates.FoldKey(k)
-			if strings.HasPrefix(fk, "traefik.http.services.") && strings.HasSuffix(fk, ".loadbalancer.server.port") {
-				if port, err := strconv.Atoi(v); err == nil {
-					routed[n] = append(routed[n], port)
-				}
-			}
+		if ports := routedPorts(sv.Labels); len(ports) > 0 {
+			routed[n] = ports
 		}
 		for net := range sv.Networks {
 			nets[net] = append(nets[net], n)
@@ -1042,8 +1037,63 @@ func seconds(d *types.Duration, def time.Duration) int32 {
 	return s
 }
 
-// probes maps a compose healthcheck (K17).
-func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
+// probePeriodMax is the readiness and liveness period on Kubernetes (K17):
+// compose's 30 / 60 s intervals are for a docker exec per check; kubelet
+// probes keep the old fast cadence (an httpGet costs no exec).
+const probePeriodMax = 10
+
+// routedPorts are a service's Traefik loadbalancer ports (its labels
+// traefik.http.services.<x>.loadbalancer.server.port), in label order.
+func routedPorts(labels types.Labels) []int {
+	var out []int
+	for _, k := range slices.Sorted(mapKeys(map[string]string(labels))) {
+		fk := templates.FoldKey(k)
+		if strings.HasPrefix(fk, "traefik.http.services.") && strings.HasSuffix(fk, ".loadbalancer.server.port") {
+			if port, err := strconv.Atoi(labels[k]); err == nil {
+				out = append(out, port)
+			}
+		}
+	}
+	return out
+}
+
+// servedPorts are the TCP ports service n serves to others — what its pod
+// Service and alias Services carry (podService): its Traefik loadbalancer
+// ports, its AI companion ports, `expose` and the published ports'
+// targets. K17 maps an HTTP check to an httpGet only on one of these: a
+// health endpoint on a loopback-only port stays an exec.
+func (t *translator) servedPorts(n string, s types.ServiceConfig) map[int]bool {
+	out := map[int]bool{}
+	for _, p := range routedPorts(s.Labels) {
+		out[p] = true
+	}
+	for _, p := range t.in.CompanionPorts[n] {
+		out[p] = true
+	}
+	for _, e := range s.Expose {
+		num, proto, _ := strings.Cut(e, "/")
+		if port, err := strconv.Atoi(num); err == nil && !strings.EqualFold(proto, "udp") {
+			out[port] = true
+		}
+	}
+	for _, sp := range s.Ports {
+		if !strings.EqualFold(sp.Protocol, "udp") {
+			out[int(sp.Target)] = true
+		}
+	}
+	return out
+}
+
+// probes maps a compose healthcheck (K17): the handler is an httpGet for
+// an exec-form wget / curl of a loopback URL on a port in served
+// (httpProbe), else the exec;
+// readiness (retries) and liveness (retries × 2) every min(interval, 10s);
+// with a start_period, a startup probe every period (start_interval when
+// set, else that period) with failureThreshold ceil(start_period /
+// period) + ceil(retries × interval / period) — core's chart helper and
+// tests/k8s_parity.py use the same rule. Kubelet runs the readiness probe
+// as soon as the startup probe passes.
+func probes(h *types.HealthCheckConfig, served map[int]bool) (ready, live, startup *corev1.Probe) {
 	if h == nil || h.Disable || len(h.Test) == 0 || h.Test[0] == "NONE" {
 		return nil, nil, nil
 	}
@@ -1056,22 +1106,114 @@ func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
 	default:
 		cmd = []string{"sh", "-c", strings.Join(h.Test, " ")}
 	}
+	handler := corev1.ProbeHandler{Exec: &corev1.ExecAction{Command: cmd}}
+	if h.Test[0] == "CMD" {
+		if get, ok := httpProbe(cmd, served); ok {
+			handler = corev1.ProbeHandler{HTTPGet: get}
+		}
+	}
 	interval := seconds(h.Interval, 30*time.Second)
 	timeout := seconds(h.Timeout, 30*time.Second)
 	retries := int32(3)
 	if h.Retries != nil {
 		retries = int32(*h.Retries)
 	}
+	period := min(interval, probePeriodMax)
 	mk := func(fail int32) *corev1.Probe {
-		return &corev1.Probe{ProbeHandler: corev1.ProbeHandler{Exec: &corev1.ExecAction{Command: cmd}},
-			PeriodSeconds: interval, TimeoutSeconds: timeout, FailureThreshold: fail}
+		return &corev1.Probe{ProbeHandler: *handler.DeepCopy(), PeriodSeconds: period, TimeoutSeconds: timeout, FailureThreshold: fail}
 	}
 	ready, live = mk(retries), mk(retries*2)
 	if h.StartPeriod != nil && time.Duration(*h.StartPeriod) > 0 {
-		sp := time.Duration(*h.StartPeriod).Seconds()
-		startup = mk(int32(math.Ceil(sp/float64(interval))) + retries)
+		// The startup probe runs every start_interval when set, else at
+		// the probes' period: ceil(start_period / period) tries, then the
+		// time to unhealthy (retries × interval) at that period.
+		sp := period
+		if h.StartInterval != nil && time.Duration(*h.StartInterval) > 0 {
+			sp = seconds(h.StartInterval, 0)
+		}
+		st := time.Duration(*h.StartPeriod).Seconds()
+		startup = mk(int32(math.Ceil(st/float64(sp))) + int32(math.Ceil(float64(retries)*float64(interval)/float64(sp))))
+		startup.PeriodSeconds = sp
 	}
 	return ready, live, startup
+}
+
+// httpCheckURL is a healthcheck URL httpProbe maps: plain http to the
+// container's own loopback (127.0.0.1 or localhost) with a port, then an
+// optional path of printable ASCII.
+var httpCheckURL = regexp.MustCompile(`^http://((?:127\.0\.0\.1|localhost):([0-9]{1,5}))(/[!-~]*)?$`)
+
+var curlShortFlags = regexp.MustCompile(`^-[fsSL]+$`)
+
+// timeoutValue is a wget -T / curl -m value httpProbe takes: 1–5 digits
+// (at most 65535, checked after).
+var timeoutValue = regexp.MustCompile(`^[0-9]{1,5}$`)
+
+// httpProbe maps an exec-form HTTP healthcheck to an httpGet (K17): argv
+// is `wget` with only -q, --spider, -O /dev/null|-, -T <n> and either -O
+// or --spider, or `curl` with only -f/-s/-S/-L (combined or long),
+// -o /dev/null|-, -m / --max-time <n> and a fail flag (without one curl
+// passes on 4xx / 5xx, which an httpGet doesn't), then the URL last. The
+// probe sends the URL's own host:port as Host (apps that check Host see
+// what the check sent) to the pod's address, so the URL's port must be one
+// in served (servedPorts: the service serves it to others, so it listens
+// beyond loopback). A timeout <n> is 1–5 digits, at most 65535 (the chart
+// and tests/k8s_parity.py take the same range). Anything else stays an
+// exec.
+func httpProbe(argv []string, served map[int]bool) (*corev1.HTTPGetAction, bool) {
+	if len(argv) < 2 || argv[0] != "wget" && argv[0] != "curl" {
+		return nil, false
+	}
+	m := httpCheckURL.FindStringSubmatch(argv[len(argv)-1])
+	if m == nil {
+		return nil, false
+	}
+	port, err := strconv.Atoi(m[2])
+	if err != nil || port < 1 || port > 65535 || !served[port] {
+		return nil, false
+	}
+	wget := argv[0] == "wget"
+	ok := false // wget: -O or --spider (else it writes a file); curl: a fail flag
+	args := argv[1 : len(argv)-1]
+	value := func(i int, good func(string) bool) bool { return i < len(args) && good(args[i]) }
+	dest := func(v string) bool { return v == "/dev/null" || v == "-" }
+	num := func(v string) bool {
+		n, err := strconv.Atoi(v)
+		return timeoutValue.MatchString(v) && err == nil && n <= 65535
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case wget && a == "-q":
+		case wget && a == "--spider":
+			ok = true
+		case wget && a == "-O", !wget && a == "-o":
+			if i++; !value(i, dest) {
+				return nil, false
+			}
+			ok = ok || wget
+		case wget && a == "-T", !wget && (a == "-m" || a == "--max-time"):
+			if i++; !value(i, num) {
+				return nil, false
+			}
+		case !wget && curlShortFlags.MatchString(a):
+			ok = ok || strings.Contains(a, "f")
+		case !wget && a == "--fail":
+			ok = true
+		case !wget && (a == "--silent" || a == "--show-error" || a == "--location"):
+		default:
+			return nil, false
+		}
+	}
+	if !ok {
+		return nil, false
+	}
+	p := m[3]
+	if p == "" {
+		p = "/"
+	}
+	return &corev1.HTTPGetAction{Path: p, Port: intstr.FromInt32(int32(port)), Scheme: corev1.URISchemeHTTP,
+		HTTPHeaders: []corev1.HTTPHeader{{Name: "Host", Value: m[1]}}}, true
 }
 
 func (p *podSpec) container(n string, s types.ServiceConfig, main bool) error {
@@ -1175,7 +1317,7 @@ func (p *podSpec) container(n string, s types.ServiceConfig, main bool) error {
 		}
 	}
 	// Probes.
-	c.ReadinessProbe, c.LivenessProbe, c.StartupProbe = probes(s.HealthCheck)
+	c.ReadinessProbe, c.LivenessProbe, c.StartupProbe = probes(s.HealthCheck, t.servedPorts(n, s))
 	if s.StopSignal != "" {
 		c.Lifecycle = &corev1.Lifecycle{PreStop: &corev1.LifecycleHandler{Exec: &corev1.ExecAction{Command: []string{"kill", "-s", strings.TrimPrefix(s.StopSignal, "SIG"), "1"}}}}
 	}

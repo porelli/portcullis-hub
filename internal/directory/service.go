@@ -13,13 +13,18 @@ import (
 	"log"
 	"maps"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/portcullis/hub/internal/invite"
 	"github.com/portcullis/hub/internal/keycloak"
@@ -237,6 +242,12 @@ type Service struct {
 	SSHSharedAccount func(name string) bool
 
 	mu sync.Mutex
+	// load's shared reads (load): loads merges concurrent plain reads,
+	// keyed by loadGen, which every mutation moves; mutating > 0 while one
+	// holds mu (its reads are its own).
+	loads    singleflight.Group
+	loadGen  atomic.Uint64
+	mutating atomic.Int32
 	// ruleState: each rule group's membership (lowercase) after the last
 	// evaluation, to tell outside changes from rule changes. Guarded by mu.
 	ruleState map[string]map[string]bool
@@ -941,7 +952,76 @@ type snapshot struct {
 	groups map[string]lldap.Group
 }
 
+// load reads the directory snapshot. Concurrent plain reads (CallerFor on
+// every admin API call, the views) share one LLDAP read: a caller that
+// arrives while a read is in flight gets its result (2026-12-28: the new
+// UI's ~13 parallel calls each read the whole directory and starved a
+// small host). Nothing is cached: once a read has finished, the next
+// caller reads again. What holds:
+//   - a mutation's own reads (s.mu held by runAs or an evaluation: gate
+//     and everything the mutation reads) are always its own, read after
+//     the lock, exactly as before: the mutation marks itself (mutating)
+//     before any of them;
+//   - other callers while a mutation runs read on their own too, except
+//     one racing the mutation's start, which may join a read that began
+//     just before it (a caller concurrent with the change, as before);
+//   - across a mutation: a caller that arrives after one has ended never
+//     joins a read that began before it (loadGen), so a just-demoted
+//     admin is not an admin for a later call.
+//
+// Out-of-band LLDAP changes (LLDAP's own UI, the core CLI) have no such
+// boundary: a caller may get a read that began before such a change, at
+// most one read earlier than its own arrival, and a read is bounded by
+// the LLDAP client's timeout (20 s). That is the same window as before
+// this sharing for a caller whose own read was slow; nothing outlives the
+// read.
+//
+// The shared read runs without the callers' cancellation (one caller
+// giving up never fails the others; LLDAP's client bounds it), and each
+// caller stops waiting when its own context ends. A panic inside it is
+// every joined caller's generic 502 (singleflight would re-panic it in a
+// goroutine of its own, which no handler's recovery sees); the panic and
+// its stack are logged, never answered.
 func (s *Service) load(ctx context.Context) (*snapshot, error) {
+	if s.mutating.Load() > 0 {
+		return s.readSnapshot(ctx)
+	}
+	key := strconv.FormatUint(s.loadGen.Load(), 10)
+	ch := s.loads.DoChan(key, func() (v any, err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				// The panic and its stack are logged, never answered.
+				log.Printf("directory: reading LLDAP panicked: %v\n%s", p, debug.Stack())
+				v, err = nil, &Error{Status: http.StatusBadGateway, Msg: "the directory couldn't be read"}
+			}
+		}()
+		return s.readSnapshot(context.WithoutCancel(ctx))
+	})
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return r.Val.(*snapshot), nil
+	case <-ctx.Done():
+		return nil, &Error{Status: http.StatusBadGateway, Msg: ctx.Err().Error()}
+	}
+}
+
+// beginMutation / endMutation bracket every section that holds s.mu to
+// change the directory (see load). The generation moves at both ends.
+func (s *Service) beginMutation() {
+	s.mutating.Add(1)
+	s.loadGen.Add(1)
+}
+
+func (s *Service) endMutation() {
+	s.loadGen.Add(1)
+	s.mutating.Add(-1)
+}
+
+// readSnapshot is one LLDAP read of users and groups.
+func (s *Service) readSnapshot(ctx context.Context) (*snapshot, error) {
 	users, err := s.listUsers(ctx)
 	if err != nil {
 		return nil, &Error{Status: http.StatusBadGateway, Msg: err.Error()}
@@ -1111,6 +1191,8 @@ func (s *Service) runAs(ctx context.Context, c *Caller, perm string, action *str
 	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.beginMutation()
+	defer s.endMutation()
 	err := s.LLDAP.Available()
 	if err != nil {
 		err = &Error{Status: http.StatusServiceUnavailable, Msg: err.Error()}

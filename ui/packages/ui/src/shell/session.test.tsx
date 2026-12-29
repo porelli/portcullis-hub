@@ -74,6 +74,41 @@ describe('SessionProvider', () => {
     expect(screen.getByTestId('pc-session-loading')).toBeInTheDocument();
   });
 
+  it('a tab back after a hide over 60 s sends one /api/session probe before any other call', async () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    let now = 5_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    let releaseProbe!: () => void;
+    let sessionReads = 0;
+    const paths: string[] = [];
+    mockApi({
+      'GET /api/session': async () => {
+        paths.push('/api/session');
+        sessionReads += 1;
+        if (sessionReads > 1) await new Promise<void>((r) => (releaseProbe = r));
+        return json(makeSession());
+      },
+      'GET /api/a': () => (paths.push('/api/a'), json({})),
+      'GET /api/b': () => (paths.push('/api/b'), json({})),
+    });
+    renderWithSession(<Who />);
+    expect(await screen.findByText(/user=alice/)).toBeInTheDocument();
+
+    const { api } = await import('@portcullis/api');
+    visibility = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    now += 61_000;
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    const calls = Promise.all([api.GET('/api/a' as never), api.GET('/api/b' as never)]);
+    await waitFor(() => expect(sessionReads).toBe(2));
+    expect(paths).toEqual(['/api/session', '/api/session']);
+    releaseProbe();
+    await calls;
+    expect(paths.slice(2).sort()).toEqual(['/api/a', '/api/b']);
+  });
+
   it('useCanWrite is false while impersonating', async () => {
     mockApi({ 'GET /api/session': () => json(makeSession({ impersonation: IMPERSONATING })) });
     renderWithSession(<Who />);

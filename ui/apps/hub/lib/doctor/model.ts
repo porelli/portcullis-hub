@@ -3,7 +3,7 @@
  * severity groups and filter chips, the muted fold, a finding's facts and
  * link, and the scan and fix lines from their structured op records.
  */
-import type { DoctorFinding, DoctorReport, OpRecord, OpStep } from '@portcullis/api';
+import type { DoctorFinding, DoctorOpInProgress, DoctorReport, OpRecord, OpStep } from '@portcullis/api';
 import { routeHref } from '../route-href';
 
 export type Severity = DoctorFinding['severity'];
@@ -158,4 +158,90 @@ export function linkOf(f: DoctorFinding): { href: string; label: string } | null
   const open = f.link?.open;
   const href = routeHref(open);
   return href && open ? { href, label: open.label } : null;
+}
+
+/**
+ * An op kind's words for the op note: a noun with its article ("An
+ * update" → "An update is in progress for <target>") or a verb phrase
+ * ("Turning on" → "Turning on <target> is in progress"). A kind not
+ * listed: "A <kind> operation".
+ */
+type OpPhrase = { a: string } | { ing: string };
+
+const OP_PHRASE: Record<string, OpPhrase> = {
+  update: { a: 'An update' },
+  update_batch: { a: 'An update batch' },
+  db_upgrade: { a: 'A database upgrade' },
+  db_upgrade_batch: { a: 'A database upgrade batch' },
+  backup: { a: 'A backup' },
+  restore: { a: 'A restore' },
+  create: { a: 'An install' },
+  enable: { ing: 'Turning on' },
+  disable: { ing: 'Turning off' },
+  delete: { a: 'A delete' },
+  restart: { a: 'A restart' },
+  start: { a: 'A start' },
+  stop: { a: 'A stop' },
+  apply: { a: 'A settings change' },
+  hosts: { a: 'A hostname change' },
+  move: { a: 'A move' },
+  move_undo: { a: 'An undo of a move' },
+  ai: { a: 'An AI support change' },
+  hook: { a: 'A settings hook' },
+  reload: { a: 'A settings reload' },
+  credentials: { ing: 'Revoking AI credentials of' },
+  revoke_leaver: { ing: "Removing a leaver's file-sharing access to" },
+  person_tree_owner: { ing: 'Fixing the owner of a personal folder of' },
+  folder_assign: { a: 'A shared folder change' },
+  folder_undo: { a: 'An undo of a shared folder change' },
+  dns_apply: { a: 'A DNS change' },
+  dnssec_sign: { a: 'A DNSSEC change' },
+  rebind: { a: 'A port change' },
+  mail_restart: { a: 'A mail server restart' },
+  mail_wire: { a: 'A mail server change' },
+  mail_unwire: { a: 'A mail server change' },
+  mail_rewire: { a: 'A mail server change' },
+  mail_switch: { a: 'A mail server switch' },
+};
+
+/** "<op> is in progress for <target>" in kind's words. */
+function inProgress(kind: string, target: string): string {
+  const p: OpPhrase | undefined = Object.prototype.hasOwnProperty.call(OP_PHRASE, kind) ? OP_PHRASE[kind] : undefined;
+  if (p && 'ing' in p) return `${p.ing} ${target} is in progress`;
+  if (p) return `${p.a} is in progress for ${target}`;
+  const words = kind.replace(/_/g, ' ').trim() || 'an';
+  return `${/^[aeiou]/i.test(words) ? 'An' : 'A'} ${words} operation is in progress for ${target}`;
+}
+
+/** Where an op note points: an instance op's progress sheet, else the op's page (null: none known). */
+export type OpNoteAction = { kind: 'progress'; key: string; opId: string } | { kind: 'open'; href: string } | null;
+
+/**
+ * A finding's op note (op_in_progress): "An update is in progress for
+ * Nextcloud; this may clear when it finishes.", with "(and N more
+ * operations)" when it matches more ("when they finish"); a finding from
+ * the disk scans (rescan) instead says "An update is in progress for
+ * Nextcloud. Run the disk checks again after it finishes."; and where it
+ * points. The finding itself is unchanged.
+ */
+export function opNote(op: DoctorOpInProgress | undefined | null): { text: string; action: OpNoteAction } | null {
+  if (!op) return null;
+  const more = op.others && op.others > 0 ? op.others : 0;
+  const it = more ? 'they finish' : 'it finishes';
+  let text = inProgress(op.kind, op.target || op.key);
+  if (more) text += ` (and ${plural(more, 'more operation', 'more operations')})`;
+  // A finding from the disk scans doesn't clear when the op ends: it asks for a new scan instead.
+  text += op.rescan ? `. Run the disk checks again after ${it}.` : `; this may clear when ${it}.`;
+  let action: OpNoteAction = null;
+  if (op.instance) action = { kind: 'progress', key: op.instance, opId: op.id };
+  else {
+    const href = routeHref(op.open);
+    if (href) action = { kind: 'open', href };
+  }
+  return { text, action };
+}
+
+/** The page's "N operations running" (null: none run). */
+export function opsRunningLine(n: number | undefined): string | null {
+  return n && n > 0 ? plural(n, 'operation running', 'operations running') : null;
 }
