@@ -6,14 +6,15 @@
  * instance-update.html and major-confirm.html): the status pills, why it
  * is held, the revisions and changes, the security and failure notes, the
  * update mode, and Update now (useUpdateFlow: refusals first, then the
- * confirm, then the progress sheet).
+ * confirm, then the progress sheet). Until its preview is in, the card is
+ * drawn from the app's /api/updates row, with Update now in Checking….
  */
 import * as React from 'react';
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleX, Info, Pause, Play } from 'lucide-react';
-import type { UpdateChange, UpdatePreview } from '@portcullis/api';
+import type { UpdateChange, UpdatePreview, UpdateView } from '@portcullis/api';
 import {
   Badge,
   Button,
@@ -134,9 +135,12 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
   const [mode, setModeValue] = React.useState<Mode | null>(null);
   const reasonId = React.useId();
 
-  const p = preview.data;
+  const fresh = preview.data;
   // The list (polled while an update runs) knows best whether one runs now.
   const row = list?.instances.find((u) => u.instance === id);
+  // Until the preview is in, the card draws from the already-loaded list
+  // row (the preview can take many seconds); Update now says Checking….
+  const p: UpdateView | undefined = fresh ?? row;
   const updating = row ? row.updating : p?.updating;
 
   // An update that was running ended: the card reads the preview again.
@@ -146,7 +150,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
     lastOp.current = updating?.op_id;
   }, [updating, id, queryClient]);
 
-  if (preview.isPending) return <Skeleton className="h-48 w-full max-w-[860px]" />;
+  if (preview.isPending && !row) return <Skeleton className="h-48 w-full max-w-[860px]" />;
   if (preview.isError || !p) {
     return (
       <div data-upd-section className="max-w-[860px] rounded-lg border border-border bg-surface p-4">
@@ -166,6 +170,9 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
   // Refused until a database upgrade runs: disabled, with the Database tab
   // link. Any other refusal leaves the button enabled (a click re-reads).
   const blocked = !!flow.blocked[id];
+  // No preview yet, or a click reads a fresh one: Checking… (the confirm
+  // opens only with the click's fresh preview and its plan_hash).
+  const checking = !fresh || !!flow.checking[id];
 
   async function onMode(next: Mode) {
     setModeValue(next);
@@ -361,8 +368,15 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
               the backup is put back and the previous version starts again.
             </Note>
             <div className="flex flex-wrap items-center gap-2">
-              <Button write size="sm" data-upd-go="" disabled={busy || !!updating || blocked} onClick={onUpdate}>
-                {p.kind === 'major' ? 'Update now…' : 'Update now'}
+              <Button
+                write
+                size="sm"
+                data-upd-go=""
+                disabled={busy || !!updating || blocked || checking}
+                aria-busy={checking || undefined}
+                onClick={onUpdate}
+              >
+                {checking ? 'Checking…' : p.kind === 'major' ? 'Update now…' : 'Update now'}
               </Button>
             </div>
           </>

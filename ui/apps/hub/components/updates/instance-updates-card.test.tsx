@@ -262,6 +262,69 @@ describe('<InstanceUpdatesCard>', () => {
     expect(log.previews).toBe(3);
   });
 
+  it('while the preview loads, the card draws from the /api/updates row with Update now in Checking…', async () => {
+    let release!: () => void;
+    const starts: unknown[] = [];
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json(listOf({ instance: 'nextcloud' })),
+      'GET /api/instances/nextcloud/update': async () => {
+        await new Promise<void>((r) => (release = r));
+        return json(heldMajor({ plan_hash: 'fresh-hash' }));
+      },
+      'POST /api/instances/nextcloud/update': async (req) => {
+        starts.push(await req.json());
+        return json({ error: 'stop here' }, 409);
+      },
+    });
+    renderCard('nextcloud');
+    // The row's facts, before the preview: the pills, the changes, the mode.
+    await waitFor(() => expect(q('[data-upd-box] [data-upd-mode]')).toBeTruthy());
+    expect(within(q('[data-upd-section]') as HTMLElement).getByText('update available')).toBeTruthy();
+    expect(q('[data-upd-changes]')).toBeTruthy();
+    expect(goButton()).toHaveTextContent('Checking…');
+    expect(goButton()).toBeDisabled();
+    expect(goButton()).toHaveAttribute('aria-busy', 'true');
+
+    release();
+    await waitFor(() => expect(goButton()).toHaveTextContent('Update now…'));
+    expect(goButton()).toBeEnabled();
+    expect(goButton()).not.toHaveAttribute('aria-busy');
+  });
+
+  it('a click says Checking… until the fresh preview is in; only then the confirm, with its plan_hash', async () => {
+    let gate: Promise<void> = Promise.resolve();
+    let release!: () => void;
+    let previews = 0;
+    const starts: unknown[] = [];
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json(listOf({ instance: 'nextcloud' })),
+      'GET /api/instances/nextcloud/update': async () => {
+        previews += 1;
+        await gate;
+        return json(heldMajor({ plan_hash: previews > 1 ? 'fresh-hash' : PLAN_HASH }));
+      },
+      'POST /api/instances/nextcloud/update': async (req) => {
+        starts.push(await req.json());
+        return json({ op_id: OP_ID, op: 'update', instance: 'nextcloud', poll: `/api/instances/nextcloud/op?op_id=${OP_ID}` }, 202);
+      },
+      'GET /api/instances/nextcloud/op': () => json(running()),
+    });
+    renderCard('nextcloud');
+    await waitFor(() => expect(goButton()).toHaveTextContent('Update now…'));
+    gate = new Promise<void>((r) => (release = r));
+    await userEvent.click(goButton());
+    await waitFor(() => expect(goButton()).toHaveTextContent('Checking…'));
+    expect(goButton()).toBeDisabled();
+    expect(goButton()).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    release();
+    const dialog = await screen.findByRole('dialog', { name: 'Major update of nextcloud' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update nextcloud' }));
+    await waitFor(() => expect(starts).toEqual([{ plan_hash: 'fresh-hash' }]));
+  });
+
   it('major confirm lists the changes, Cancel focused, teal button', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm');
     const { log } = serve('nextcloud');

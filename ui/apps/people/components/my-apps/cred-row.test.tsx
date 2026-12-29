@@ -182,7 +182,8 @@ describe('<CredRow>', () => {
     await waitFor(() => expect(act(r, 'cred-create')).not.toBeDisabled());
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    answer = () => json({ error: 'fresh sign-in required', error_kind: 'fresh_auth_required' }, 401);
+    // The Hub refuses a missing fresh sign-in with 403 (a 401 is a lost session).
+    answer = () => json({ error: 'fresh sign-in required', error_kind: 'fresh_auth_required' }, 403);
     fireEvent.click(act(r, 'cred-create')!);
     await h.prove();
     const alert = await waitFor(() => {
