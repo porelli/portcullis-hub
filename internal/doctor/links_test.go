@@ -187,6 +187,7 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 		// The engine, the host, the Kubernetes cluster.
 		KindRuntimeMismatch: true, KindLimitsNotEnforced: true, KindSELinuxLabelMissing: true, KindUDPSourceRewritten: true,
 		KindNetpolNotEnforced: true, KindAdmissionGuardMissing: true, KindClusterUnverified: true, KindKubeAPIPublic: true,
+		KindEngineAPIOld: true,
 		// One person's (the people page, not the Hub).
 		KindSignInTOTPGuessing: true, KindSSHUsernameCollision: true,
 		// Keycloak's own console (the Hub never manages the account).

@@ -107,6 +107,27 @@ describe('usePoll', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('stops when any other call finds the session lost', async () => {
+    const { api, onSessionLost } = await import('@portcullis/api');
+    onSessionLost(() => {});
+    const fn = vi.fn(async () => 1);
+    mount(fn);
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+    const opaque = new Response(null, { status: 200 });
+    Object.defineProperty(opaque, 'type', { value: 'opaqueredirect' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => opaque)
+    );
+    await act(async () => {
+      await api.GET('/api/session').catch(() => {});
+    });
+    await advance(MS * 5);
+    expect(fn).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it('stops after a refused reload, also past the reload window', async () => {
     const { api, unwrap } = await import('@portcullis/api');
     const reload = vi.fn();

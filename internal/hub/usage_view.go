@@ -137,13 +137,14 @@ func (h *Hub) UsageOverview(window string) UsageView {
 		window = UsageWindowLast
 	}
 	s := h.usage
+	s.noteWatch()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	v := UsageView{IntervalS: int(usage.Interval / time.Second), Apps: []UsageGroup{}, UnknownProjects: []UsageGroup{},
+	v := UsageView{IntervalS: int(s.cadence() / time.Second), Apps: []UsageGroup{}, UnknownProjects: []UsageGroup{},
 		NotShown: s.notShown, OverLimit: s.overLimit, MetricsScraped: h.MetricsScrapedRecently(), Window: window}
 	var since time.Time // zero: the newest sample
 	if window == UsageWindow1h {
-		since = s.now().Add(-time.Hour)
+		since = s.now().Add(-usage.HistoryWindow)
 	}
 	v.Engine = UsageEngine{Runtime: s.kind, Verified: s.verified, Why: s.why}
 	if v.Engine.Runtime == "" && h.rt != nil {
@@ -153,7 +154,7 @@ func (h *Hub) UsageOverview(window string) UsageView {
 		t := s.lastSuccess
 		v.SampledAt = &t
 	}
-	v.Stale = s.lastSuccess.IsZero() || s.now().Sub(s.lastSuccess) >= 2*usage.Interval
+	v.Stale = s.lastSuccess.IsZero() || s.now().Sub(s.lastSuccess) >= s.staleAfterLocked()
 	primaryDiskFree := h.cachedDiskFreeBytes("")
 	v.Hosts = map[string]UsageHost{servers.PrimaryID: s.primaryHostLocked(v.Engine.Runtime, since, primaryDiskFree)}
 	for id, w := range s.workers {
@@ -255,7 +256,7 @@ func (w *usageWorker) hostLocked(since time.Time, diskFree int64) UsageHost {
 		p, _ := w.hostRing.Last()
 		hs = p.S
 	} else {
-		hs, _ = usage.MeanHost(w.hostRing.Since(since))
+		hs, _ = usage.MeanHostFrom(w.hostRing.SinceFrom(since))
 	}
 	h.CPUUsedCores, h.MemUsedBytes, h.BlkReadBps, h.BlkWriteBps = hs.CPUUsedCores, hs.MemUsedBytes, hs.BlkReadBps, hs.BlkWriteBps
 	h.Why = hostNullWhy(h, w.hostRing, workerHostUnread(w.name))
@@ -303,7 +304,7 @@ func (s *usageState) primaryHostLocked(runtimeKind string, since time.Time, disk
 			p, _ := s.hostRing.Last()
 			hs = p.S
 		} else {
-			hs, _ = usage.MeanHost(s.hostRing.Since(since))
+			hs, _ = usage.MeanHostFrom(s.hostRing.SinceFrom(since))
 		}
 		h.CPUUsedCores, h.MemUsedBytes, h.BlkReadBps, h.BlkWriteBps = hs.CPUUsedCores, hs.MemUsedBytes, hs.BlkReadBps, hs.BlkWriteBps
 	}
@@ -340,9 +341,9 @@ func (s *usageState) groupLocked(server, instance, template, name string, cs, he
 		sample := c.Sample
 		if !since.IsZero() && c.Running && (c.Kind == usageApp || c.Kind == usageCore) {
 			if rg := s.rings[ringKey(server, c.Group, c.Service, c.Number)]; rg != nil {
-				if ps := rg.Since(since); len(ps) > 0 {
+				if prev, ps := rg.SinceFrom(since); len(ps) > 0 {
 					var p bool
-					sample, p = usage.Mean(ps)
+					sample, p = usage.MeanFrom(prev, ps)
 					meanPartial = meanPartial || p
 				}
 			}
@@ -452,6 +453,7 @@ func (h *Hub) UsageInstance(id string) (*UsageGroup, error) {
 		return nil, statusErr(http.StatusNotFound, "app instance not found: %s", id)
 	}
 	s := h.usage
+	s.noteWatch()
 	s.mu.RLock()
 	var cs []*usageCont
 	for _, c := range s.conts {
@@ -470,7 +472,8 @@ func (h *Hub) UsageInstance(id string) (*UsageGroup, error) {
 	return &g, nil
 }
 
-// historyLocked is a group's last hour on its own time axis (group: its
+// historyLocked is a group's last hour (usage.HistoryWindow: the rings
+// hold more at the idle interval) on its own time axis (group: its
 // groupKey). Caller holds s.mu (read).
 func (s *usageState) historyLocked(group string) *UsageHistory {
 	hist := &UsageHistory{T: []time.Time{}, CPUCores: map[string][]*float64{}, MemBytes: map[string][]*int64{}}
@@ -478,7 +481,7 @@ func (s *usageState) historyLocked(group string) *UsageHistory {
 	if tr == nil {
 		return hist
 	}
-	for _, p := range tr.Points() {
+	for _, p := range tr.Since(s.now().Add(-usage.HistoryWindow)) {
 		hist.T = append(hist.T, p.T)
 	}
 	idx := make(map[time.Time]int, len(hist.T))

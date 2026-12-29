@@ -337,6 +337,12 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 	for svc := range restartAlways {
 		services[svc] = true
 	}
+	// Rootless Podman (contract §11.10): no start_interval (compose
+	// refuses it below engine API 1.44), a 5s cadence instead.
+	healthchecks := h.podmanHealthchecks(t)
+	for svc := range healthchecks {
+		services[svc] = true
+	}
 	// Pending database upgrades (contract §13.19): the service and its
 	// clients stay on the recorded old server image (its old mount target
 	// and PGDATA too) until the upgrade.
@@ -406,6 +412,12 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 		}
 		if restartAlways[svc] {
 			b.WriteString("    restart: always\n")
+		}
+		if hc := healthchecks[svc]; len(hc) > 0 {
+			b.WriteString("    healthcheck:\n")
+			for _, l := range hc {
+				fmt.Fprintf(&b, "      %s\n", l)
+			}
 		}
 		if nets, ok := mr.networks[svc]; ok {
 			if cs, ok := companionSvcs[svc]; ok && len(cs.aliases) > 0 {

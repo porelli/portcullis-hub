@@ -203,6 +203,8 @@ func blockedTexts(bs []blocked) []string {
 
 type folderOwnerCheck struct{}
 
+func (folderOwnerCheck) FromScan() bool { return true }
+
 func (folderOwnerCheck) Kind() string { return KindFolderOwner }
 
 func (folderOwnerCheck) Run(in *Inputs) []Finding {
@@ -287,6 +289,8 @@ func again(fo FolderIn) string {
 // with the counts.
 type sharedPathDiskCheck struct{}
 
+func (sharedPathDiskCheck) FromScan() bool { return true }
+
 func (sharedPathDiskCheck) Kind() string { return KindSharedPath }
 
 func (sharedPathDiskCheck) Run(in *Inputs) []Finding {
@@ -342,6 +346,8 @@ func (sharedPathDiskCheck) Run(in *Inputs) []Finding {
 
 type filesystemCheck struct{}
 
+func (filesystemCheck) FromScan() bool { return true }
+
 func (filesystemCheck) Kind() string { return KindFilesystem }
 
 func (filesystemCheck) Run(in *Inputs) []Finding {
@@ -391,6 +397,8 @@ func (filesystemCheck) Run(in *Inputs) []Finding {
 
 type freeSpaceCheck struct{}
 
+func (freeSpaceCheck) FromScan() bool { return true }
+
 func (freeSpaceCheck) Kind() string { return KindFreeSpace }
 
 func (freeSpaceCheck) Run(in *Inputs) []Finding {
@@ -430,6 +438,8 @@ func (freeSpaceCheck) Run(in *Inputs) []Finding {
 
 type noACLCheck struct{}
 
+func (noACLCheck) FromScan() bool { return true }
+
 func (noACLCheck) Kind() string { return KindNoACL }
 
 func (noACLCheck) Run(in *Inputs) []Finding {
@@ -457,6 +467,8 @@ func (noACLCheck) Run(in *Inputs) []Finding {
 // ── skipped_entries ─────────────────────────────────────
 
 type skippedEntriesCheck struct{}
+
+func (skippedEntriesCheck) FromScan() bool { return true }
 
 func (skippedEntriesCheck) Kind() string { return KindSkippedEntries }
 
@@ -513,6 +525,8 @@ func (skippedEntriesCheck) Run(in *Inputs) []Finding {
 // ── scan_failed ─────────────────────────────────────────
 
 type scanFailedCheck struct{}
+
+func (scanFailedCheck) FromScan() bool { return true }
 
 func (scanFailedCheck) Kind() string { return KindScanFailed }
 

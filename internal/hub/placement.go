@@ -38,6 +38,9 @@ type engineFacts struct {
 	AppFilesHost string
 	BindRoots    []string
 	Arch         string
+	// EngineAPI is the engine's highest Engine API version ("" unknown):
+	// below 1.44 compose refuses healthcheck start_interval (§11.10).
+	EngineAPI string
 	// Known: a worker's facts were read (false: no /v1/info yet).
 	Known bool
 }
@@ -58,14 +61,14 @@ func (h *Hub) factsOfServer(server string) engineFacts {
 	if server == "" {
 		return engineFacts{Kind: h.cfg.Runtime, Rootless: h.rootlessOn(), SELinux: h.rootlessOn() && h.selinuxCached(),
 			UnprivilegedPortStart: h.unprivilegedPortStart(), AppFilesHost: filepath.ToSlash(h.cfg.AppFilesHostDir),
-			BindRoots: h.bindRoots, Known: true}
+			BindRoots: h.bindRoots, EngineAPI: h.engineAPICached(), Known: true}
 	}
 	inf := h.serverInfo(server)
 	if inf == nil {
 		return engineFacts{}
 	}
 	f := engineFacts{Kind: runtime.Kind(inf.Runtime), Rootless: inf.Rootless, SELinux: inf.SELinux,
-		UnprivilegedPortStart: inf.UnprivilegedPortStart, BindRoots: inf.BindRoots, Arch: inf.Arch, Known: true}
+		UnprivilegedPortStart: inf.UnprivilegedPortStart, BindRoots: inf.BindRoots, Arch: inf.Arch, EngineAPI: inf.EngineAPI, Known: true}
 	if inf.DataDir != "" {
 		f.AppFilesHost = path.Join(inf.DataDir, "appfiles")
 	}
