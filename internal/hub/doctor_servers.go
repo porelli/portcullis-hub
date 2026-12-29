@@ -71,6 +71,7 @@ func (h *Hub) serverKindsInLocked(in *doctor.ServersIn, backups map[string]time.
 				sv.Info = true
 				sv.AgentVersion = untrusted(inf.AgentVersion, 40)
 				sv.DiskTotal, sv.DiskFree, sv.DataTotal, sv.DataFree = inf.DiskTotal, inf.DiskFree, inf.DataTotal, inf.DataFree
+				sv.Runtime, sv.EngineAPI = untrusted(inf.Runtime, 20), untrusted(inf.EngineAPI, 20)
 			}
 		}
 		in.Servers = append(in.Servers, sv)

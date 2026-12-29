@@ -30,6 +30,9 @@ type EngineIn struct {
 	Runtime  string
 	Mismatch string
 	SELinux  bool
+	// APIVersion: the engine's Engine API version ("" unknown;
+	// engine_api_old, engine_api.go).
+	APIVersion string
 }
 
 // selinuxContainerType is the label type rootless containers may read.
