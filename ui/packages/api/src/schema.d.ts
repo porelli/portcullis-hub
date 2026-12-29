@@ -8950,6 +8950,8 @@ export interface components {
             scans: components["schemas"]["DoctorScan"][];
             dns_unavailable?: boolean;
             mail_unavailable?: boolean;
+            /** @description Operations running Hub-wide (the Live page's list); left out when none, or when they couldn't be read. */
+            ops_running?: number;
         };
         DoctorFinding: {
             fp: string;
@@ -8976,6 +8978,25 @@ export interface components {
             dismiss?: components["schemas"]["DoctorDismiss"][];
             token: string;
             muted?: components["schemas"]["DoctorMute"];
+            op_in_progress?: components["schemas"]["DoctorOpInProgress"];
+        };
+        /** @description An operation running on the finding's subject (doctor.OpInProgress): a finding from the cached disk scans matches only its shared folders' ops (none without folders); any other finding its instances' ops, then its folders', then its domains'. The finding's severity, token and mute are unchanged. */
+        DoctorOpInProgress: {
+            /** @description The op id. */
+            id: string;
+            /** @description The op: update, backup, restore, create, db_upgrade, … */
+            kind: string;
+            /** @description The op record's key: an instance id, _folder.<id>, _domain.<name>. */
+            key: string;
+            /** @description An instance's op only: its progress panel opens on it. */
+            instance?: string;
+            /** @description What it acts on, in words. */
+            target: string;
+            open?: components["schemas"]["RouteLink"];
+            /** @description How many more running operations the finding matches (only the first is named). */
+            others?: number;
+            /** @description The finding comes from the cached disk scans: it changes only after the next scan. */
+            rescan?: boolean;
         };
         DoctorLink: {
             instance: string;
@@ -10166,6 +10187,8 @@ export interface components {
     parameters: never;
     requestBodies: never;
     headers: {
+        /** @description Contract §11.7: the asset's strong validator, the first 32 hex digits of the SHA-256 of its bytes, quoted. */
+        CatalogETag: string;
         /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method, typed_mismatch, zone_signing_needs_confirm. Absent when the refusal has none. */
         ErrorKind: string;
         /** @description The refusal's machine code (contract §5.1), on routes whose refusals have codes (the impersonation start: switched_off, admins_only, self, protected, target_admin, disabled, reason, no_yubikey, no_session, unavailable, caller_running, target_running, unfinished). Absent when the refusal has none. */
@@ -10652,7 +10675,10 @@ export interface operations {
     getCatalogByIdLogoSvg: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description An ETag from an earlier answer; a match is 304. */
+                "If-None-Match"?: string;
+            };
             path: {
                 id: string;
             };
@@ -10663,11 +10689,20 @@ export interface operations {
             /** @description The logo. */
             200: {
                 headers: {
+                    ETag: components["headers"]["CatalogETag"];
                     [name: string]: unknown;
                 };
                 content: {
                     "image/svg+xml": string;
                 };
+            };
+            /** @description Not modified (If-None-Match named the ETag); no body. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["CatalogETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -10685,7 +10720,10 @@ export interface operations {
     getCatalogByIdScreenshotsByN: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description An ETag from an earlier answer; a match is 304. */
+                "If-None-Match"?: string;
+            };
             path: {
                 id: string;
                 n: string;
@@ -10697,6 +10735,7 @@ export interface operations {
             /** @description The image. */
             200: {
                 headers: {
+                    ETag: components["headers"]["CatalogETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10704,6 +10743,14 @@ export interface operations {
                     "image/jpeg": string;
                     "image/webp": string;
                 };
+            };
+            /** @description Not modified (If-None-Match named the ETag); no body. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["CatalogETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error */
             default: {

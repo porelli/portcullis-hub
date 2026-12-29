@@ -401,11 +401,16 @@ func (h *Hub) aiClientLabel(id string) string {
 }
 
 // myUser is the caller's username as the people listener's identity
-// gives it (X-Forwarded-User), lowercased; never an email.
+// gives it (X-Forwarded-User), lowercased; never an email. No name is 401;
+// a name that isn't a username is 403 (a signed-in person, not a lost
+// session: the UI reads an /api/ 401 as one, review #149).
 func myUser(user string) (string, error) {
 	u := strings.ToLower(strings.TrimSpace(user))
-	if !aigate.ValidUsername(u) {
+	if u == "" {
 		return "", statusErr(http.StatusUnauthorized, "no signed-in user")
+	}
+	if !aigate.ValidUsername(u) {
+		return "", statusErr(http.StatusForbidden, "not allowed: this account's username isn't a Portcullis username")
 	}
 	return u, nil
 }

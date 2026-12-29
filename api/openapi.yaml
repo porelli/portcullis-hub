@@ -440,12 +440,23 @@ paths:
         sandboxing CSP. 404 when the template has none.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - name: If-None-Match
+          in: header
+          required: false
+          description: An ETag from an earlier answer; a match is 304.
+          schema: {type: string}
       responses:
         "200":
           description: The logo.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
           content:
             image/svg+xml:
               schema: {type: string}
+        "304":
+          description: Not modified (If-None-Match named the ETag); no body.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
         default:
           description: An error
           headers:
@@ -466,9 +477,16 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: n, in: path, required: true, schema: {type: string}}
+        - name: If-None-Match
+          in: header
+          required: false
+          description: An ETag from an earlier answer; a match is 304.
+          schema: {type: string}
       responses:
         "200":
           description: The image.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
           content:
             image/png:
               schema: {type: string, contentEncoding: binary}
@@ -476,6 +494,10 @@ paths:
               schema: {type: string, contentEncoding: binary}
             image/webp:
               schema: {type: string, contentEncoding: binary}
+        "304":
+          description: Not modified (If-None-Match named the ETag); no body.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
         default:
           description: An error
           headers:
@@ -8256,6 +8278,11 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
 components:
   headers:
+    CatalogETag:
+      description: >-
+        Contract §11.7: the asset's strong validator, the first 32 hex
+        digits of the SHA-256 of its bytes, quoted.
+      schema: {type: string, pattern: '^"[0-9a-f]{32}"$'}
     ErrorKind:
       description: >-
         The refusal's kind (contract §5.1), on text and JSON error answers
@@ -14069,6 +14096,9 @@ components:
         scans: {type: array, items: {$ref: "#/components/schemas/DoctorScan"}}
         dns_unavailable: {type: boolean}
         mail_unavailable: {type: boolean}
+        ops_running:
+          type: integer
+          description: Operations running Hub-wide (the Live page's list); left out when none, or when they couldn't be read.
       required: [findings, counts, muted, scans]
     DoctorFinding:
       type: object
@@ -14098,7 +14128,27 @@ components:
         dismiss: {type: array, items: {$ref: "#/components/schemas/DoctorDismiss"}}
         token: {type: string}
         muted: {$ref: "#/components/schemas/DoctorMute"}
+        op_in_progress: {$ref: "#/components/schemas/DoctorOpInProgress"}
       required: [fp, kind, severity, title, why, token]
+    DoctorOpInProgress:
+      type: object
+      description: >-
+        An operation running on the finding's subject (doctor.OpInProgress):
+        a finding from the cached disk scans matches only its shared
+        folders' ops (none without folders); any other finding its
+        instances' ops, then its folders', then its domains'. The
+        finding's severity, token and mute are unchanged.
+      additionalProperties: false
+      properties:
+        id: {type: string, description: "The op id."}
+        kind: {type: string, description: "The op: update, backup, restore, create, db_upgrade, …"}
+        key: {type: string, description: "The op record's key: an instance id, _folder.<id>, _domain.<name>."}
+        instance: {type: string, description: "An instance's op only: its progress panel opens on it."}
+        target: {type: string, description: "What it acts on, in words."}
+        open: {$ref: "#/components/schemas/RouteLink"}
+        others: {type: integer, description: "How many more running operations the finding matches (only the first is named)."}
+        rescan: {type: boolean, description: "The finding comes from the cached disk scans: it changes only after the next scan."}
+      required: [id, kind, key, target]
     DoctorLink:
       type: object
       additionalProperties: false

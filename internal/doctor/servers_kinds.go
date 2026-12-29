@@ -42,11 +42,14 @@ type ServerIn struct {
 	CertNotAfter time.Time
 	AgentVersion string
 	Info         bool
-	DiskTotal    int64
-	DiskFree     int64
-	DataTotal    int64
-	DataFree     int64
-	Instances    []string
+	// Runtime / EngineAPI: the worker's engine kind and Engine API version
+	// from its /v1/info (engine_api_old).
+	Runtime, EngineAPI string
+	DiskTotal          int64
+	DiskFree           int64
+	DataTotal          int64
+	DataFree           int64
+	Instances          []string
 }
 
 // PlacedIn is an instance on a worker: its server and its newest backup

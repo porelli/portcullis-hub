@@ -154,6 +154,13 @@ func (h *Hub) prepareUpCtx(ctx context.Context, t *templates.Template) (*templat
 		if _, err := h.readEngineSELinux(context.Background()); err != nil {
 			return nil, statusErr(503, "can't read the container engine's security options (SELinux): %v", err)
 		}
+	} else if h.cfg.Runtime == runtime.KindDocker && !h.noEngine() {
+		// The engine's API version before the override is rendered (below
+		// 1.44 start_interval is reset, §11.10). Unreadable: rendered as
+		// for a current engine (compose then names an old one itself).
+		if _, err := h.readEngineSELinux(context.Background()); err != nil {
+			log.Printf("engine: can't read the API version: %v", err)
+		}
 	}
 	// The database services' data versions, read from the data before
 	// anything is rendered (contract §13.19): the pin and the held gate

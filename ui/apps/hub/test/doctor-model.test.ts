@@ -11,6 +11,8 @@ import {
   lastScan,
   linkOf,
   muted,
+  opNote,
+  opsRunningLine,
   scanLine,
   scanProgress,
 } from '../lib/doctor/model';
@@ -192,5 +194,79 @@ describe('doctor model', () => {
     // The Hub always sends open (it drops a link without one); a malformed answer still gives no link.
     expect(linkOf(finding({ link: { instance: 'immich', option: '' } as DoctorFinding['link'] }))).toBeNull();
     expect(linkOf(finding({}))).toBeNull();
+  });
+
+  it('op notes name the op and its target, and link to it', () => {
+    const op = (o: Partial<NonNullable<DoctorFinding['op_in_progress']>>) => ({
+      id: 'op-1',
+      kind: 'update',
+      key: 'nextcloud',
+      instance: 'nextcloud',
+      target: 'Nextcloud',
+      ...o,
+    });
+    expect(opNote(op({}))).toEqual({
+      text: 'An update is in progress for Nextcloud; this may clear when it finishes.',
+      action: { kind: 'progress', key: 'nextcloud', opId: 'op-1' },
+    });
+    expect(opNote(op({ kind: 'backup' }))?.text).toBe(
+      'A backup is in progress for Nextcloud; this may clear when it finishes.'
+    );
+    expect(opNote(op({ kind: 'restore' }))?.text).toMatch(/^A restore is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'create' }))?.text).toMatch(/^An install is in progress for Nextcloud;/);
+    // Review #151 item 3: turning on and off, and the other instance ops, in words.
+    expect(opNote(op({ kind: 'enable' }))?.text).toBe(
+      'Turning on Nextcloud is in progress; this may clear when it finishes.'
+    );
+    expect(opNote(op({ kind: 'disable' }))?.text).toMatch(/^Turning off Nextcloud is in progress;/);
+    expect(opNote(op({ kind: 'hook' }))?.text).toMatch(/^A settings hook is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'reload' }))?.text).toMatch(/^A settings reload is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'credentials' }))?.text).toMatch(/^Revoking AI credentials of Nextcloud is in progress;/);
+    expect(opNote(op({ kind: 'mail_restart' }))?.text).toMatch(/^A mail server restart is in progress for Nextcloud;/);
+    expect(opNote(op({ kind: 'revoke_leaver' }))?.text).toMatch(
+      /^Removing a leaver's file-sharing access to Nextcloud is in progress;/
+    );
+    expect(opNote(op({ kind: 'person_tree_owner' }))?.text).toMatch(
+      /^Fixing the owner of a personal folder of Nextcloud is in progress;/
+    );
+    // Item 6: further matched operations are counted.
+    expect(opNote(op({ others: 1 }))?.text).toBe(
+      'An update is in progress for Nextcloud (and 1 more operation); this may clear when they finish.'
+    );
+    expect(opNote(op({ others: 2 }))?.text).toMatch(/\(and 2 more operations\); this may clear when they finish\.$/);
+    // Item 4: a finding from the disk scans asks for a new scan.
+    // Re-review item 2: it doesn't clear by itself, so no "this may clear".
+    expect(opNote(op({ rescan: true }))?.text).toBe(
+      'An update is in progress for Nextcloud. Run the disk checks again after it finishes.'
+    );
+    expect(opNote(op({ rescan: true, others: 1 }))?.text).toBe(
+      'An update is in progress for Nextcloud (and 1 more operation). Run the disk checks again after they finish.'
+    );
+    expect(opNote(op({ kind: 'db_upgrade' }))?.text).toMatch(/^A database upgrade is in progress for Nextcloud;/);
+    // An unknown kind still names itself.
+    expect(opNote(op({ kind: 'mail_void_retry' }))?.text).toMatch(/^A mail void retry operation is in progress for Nextcloud;/);
+    // No target words: the key.
+    expect(opNote(op({ target: '' }))?.text).toMatch(/in progress for nextcloud;/);
+    // A non-instance op: its route when the Hub UI has it, else no link.
+    const folder = op({
+      kind: 'folder_assign',
+      key: '_folder.media',
+      instance: undefined,
+      target: 'shared folder Family media',
+      open: { route: '/settings/', params: { section: 'storage' }, label: 'Open' },
+    });
+    expect(opNote(folder)).toEqual({
+      text: 'A shared folder change is in progress for shared folder Family media; this may clear when it finishes.',
+      action: { kind: 'open', href: '/settings/?section=storage' },
+    });
+    expect(opNote({ ...folder, open: { route: '/nope/', label: 'Open' } })?.action).toBeNull();
+    expect(opNote(undefined)).toBeNull();
+  });
+
+  it('the running operations line', () => {
+    expect(opsRunningLine(undefined)).toBeNull();
+    expect(opsRunningLine(0)).toBeNull();
+    expect(opsRunningLine(1)).toBe('1 operation running');
+    expect(opsRunningLine(3)).toBe('3 operations running');
   });
 });

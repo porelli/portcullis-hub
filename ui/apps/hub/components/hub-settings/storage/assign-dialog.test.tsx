@@ -13,7 +13,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import * as React from 'react';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import { onSessionLost, type AssignPlan, type OpRecord } from '@portcullis/api';
+import { onSessionLost, resetSessionStateForTests, type AssignPlan, type OpRecord } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
@@ -486,6 +486,8 @@ describe('<AssignDialog>', () => {
     await advance(10_000);
     expect(lost.n.op).toBe(1);
     cleanup();
+    // A lost session is final for the page: the next part is a fresh page.
+    resetSessionStateForTests();
 
     // A 404 for OP_GONE_READS reads in a row (a Hub restart lost the record).
     const gone = await open({ op: () => json({ error: 'no operation' }, 404) });

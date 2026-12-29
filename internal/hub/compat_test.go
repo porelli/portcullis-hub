@@ -12,7 +12,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -302,6 +304,134 @@ func TestOverridePodmanRestartAlways(t *testing.T) {
 	}
 }
 
+const healthCompose = "services:\n" +
+	"  web:\n    image: x\n    restart: unless-stopped\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      interval: 30s\n      retries: 3\n      start_period: 60s\n      start_interval: 2s\n" +
+	"  db:\n    image: x\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      start_period: 60s\n      start_interval: 2s\n" +
+	"  fast:\n    image: x\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      interval: 5s\n      retries: 3\n      start_period: 10s\n      start_interval: 1s\n" +
+	"  many:\n    image: x\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      interval: 1m\n      retries: 100\n      start_period: 10s\n      start_interval: 2s\n" +
+	"  plain:\n    image: x\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      interval: 30s\n" +
+	"  none:\n    image: x\n"
+
+// On an engine that can't take start_interval (rootless Podman, Docker
+// below Engine API 1.44) every service whose healthcheck sets it gets
+// `start_interval: !reset null` (compose refuses the key below API 1.44)
+// and, above a 15s interval, interval 15s with retries
+// max(retries, ceil(interval × retries / 15s)); merged with the service's
+// other override keys. Docker 1.44+ (or an unknown API) and Kubernetes:
+// nothing.
+func TestOverridePodmanStartInterval(t *testing.T) {
+	f := newInstanceFixtureExtra(t, nil, nil, map[string][2]string{"hc": {gateManifest, healthCompose}})
+	if f.h.Template("hc") == nil {
+		t.Fatal("hc fixture not loaded (see the log)")
+	}
+	render := func(rt runtime.Kind, api string) string {
+		f.h.cfg.Runtime = rt
+		f.h.selinuxMu.Lock()
+		f.h.engineAPI = api
+		f.h.selinuxMu.Unlock()
+		f.h.mu.Lock()
+		out, err := f.h.renderOverrideLocked(f.h.findLocked("hc"), state.InstanceSettings{})
+		f.h.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		rt  runtime.Kind
+		api string
+	}{{runtime.KindDocker, ""}, {runtime.KindDocker, "1.44"}, {runtime.KindDocker, "1.51"}, {runtime.KindDocker, "garbage"}, {runtime.KindKubernetes, "1.43"}} {
+		if out := render(c.rt, c.api); strings.Contains(out, "healthcheck") {
+			t.Errorf("%s (API %q) render has a healthcheck:\n%s", c.rt, c.api, out)
+		}
+	}
+	for _, c := range []struct {
+		rt  runtime.Kind
+		api string
+	}{{runtime.KindPodman, ""}, {runtime.KindPodman, "1.41"}, {runtime.KindDocker, "1.43"}, {runtime.KindDocker, "1.41"}} {
+		out := render(c.rt, c.api)
+		restart := "    restart: always\n"
+		if c.rt == runtime.KindDocker {
+			restart = ""
+		}
+		for _, want := range []string{
+			"  web:\n" + restart + "    healthcheck:\n      start_interval: !reset null\n      interval: 15s\n      retries: 6\n",
+			"  db:\n    healthcheck:\n      start_interval: !reset null\n      interval: 15s\n      retries: 6\n",
+			"  fast:\n    healthcheck:\n      start_interval: !reset null\n",
+			"  many:\n    healthcheck:\n      start_interval: !reset null\n      interval: 15s\n      retries: 400\n",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s (API %q) render lacks\n%s\nin\n%s", c.rt, c.api, want, out)
+			}
+		}
+		if strings.Contains(out, "  fast:\n    healthcheck:\n      start_interval: !reset null\n      interval") {
+			t.Errorf("fast (interval 5s) gets an interval:\n%s", out)
+		}
+		if strings.Contains(out, "  plain:") || strings.Contains(out, "  none:") {
+			t.Errorf("services without start_interval in the override:\n%s", out)
+		}
+		var doc struct {
+			Services map[string]map[string]any `yaml:"services"`
+		}
+		if err := yaml.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+	}
+}
+
+// A worker's facts come from its /v1/info: the reset follows its engine.
+func TestStartIntervalResetFacts(t *testing.T) {
+	for _, c := range []struct {
+		f    engineFacts
+		want bool
+	}{
+		{engineFacts{Kind: runtime.KindPodman}, true},
+		{engineFacts{Kind: runtime.KindPodman, EngineAPI: "1.41"}, true},
+		{engineFacts{Kind: runtime.KindDocker, EngineAPI: "1.43"}, true},
+		{engineFacts{Kind: runtime.KindDocker, EngineAPI: "1.9"}, true},
+		{engineFacts{Kind: runtime.KindDocker, EngineAPI: "1.44"}, false},
+		{engineFacts{Kind: runtime.KindDocker, EngineAPI: "1.100"}, false},
+		{engineFacts{Kind: runtime.KindDocker}, false},
+		{engineFacts{Kind: runtime.KindDocker, EngineAPI: "x"}, false},
+		{engineFacts{Kind: runtime.KindKubernetes, EngineAPI: "1.20"}, false},
+		{engineFacts{}, false},
+	} {
+		if got := c.f.startIntervalReset(); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.f, got, c.want)
+		}
+	}
+}
+
+func TestPodmanHealthcheckLines(t *testing.T) {
+	for hc, want := range map[string]string{
+		"interval: 30s\nretries: 3\nstart_interval: 2s":     "start_interval: !reset null|interval: 15s|retries: 6",
+		"interval: 1m\nretries: 3\nstart_interval: 2s":      "start_interval: !reset null|interval: 15s|retries: 12",
+		"interval: 20s\nretries: 3\nstart_interval: 2s":     "start_interval: !reset null|interval: 15s|retries: 4",
+		"interval: 16s\nretries: 1\nstart_interval: 2s":     "start_interval: !reset null|interval: 15s|retries: 2",
+		"interval: 1m30s\nretries: 0\nstart_interval: 2s":   "start_interval: !reset null|interval: 15s|retries: 18",
+		"interval: 15s\nretries: 5\nstart_interval: 2s":     "start_interval: !reset null",
+		"interval: 10s\nretries: 3\nstart_interval: 2s":     "start_interval: !reset null",
+		"interval: 2s\nstart_interval: 1s":                  "start_interval: !reset null",
+		"interval: ${X:-30s}\nstart_interval: 2s":           "start_interval: !reset null",
+		"interval: 30s\nretries: ${R}\nstart_interval: 2s":  "start_interval: !reset null",
+		"disable: true\nstart_interval: 2s":                 "start_interval: !reset null",
+		"interval: 30s\nstart_interval: null":               "",
+		"interval: 30s\nretries: 3":                         "",
+		"interval: 30s\nstart_interval: 2s\nretries: three": "start_interval: !reset null",
+	} {
+		var n yaml.Node
+		if err := yaml.Unmarshal([]byte(hc), &n); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(podmanHealthcheckLines(n.Content[0]), "|"); got != want {
+			t.Errorf("%q: got %q, want %q", hc, got, want)
+		}
+	}
+	if podmanHealthcheckLines(nil) != nil {
+		t.Error("no healthcheck: lines")
+	}
+}
+
 // Under Kubernetes: a template with a refused feature is never created
 // (409 "on Kubernetes"), the views carry compat with runtime kubernetes,
 // and a dns-like app on port 53 is fine (no unprivileged port limit).
@@ -341,5 +471,50 @@ func TestCreateRefusedOnKubernetes(t *testing.T) {
 	writeFile(t, f.h.envPath("esp"), "ESP_DEVICE=/dev/ttyUSB0\n")
 	if c := f.h.instanceCompat(f.h.Template("esp"), s); c.Status != templates.CompatRefused || c.Reasons[0] != "service esp passes host devices (not on Kubernetes)" {
 		t.Errorf("esp instance: %+v", c)
+	}
+}
+
+// A worker's engine API from its /v1/info reaches both the override
+// (engineFacts) and the doctor (engine_api_old); the primary's from the
+// cached engine read.
+func TestEngineAPIOldInputs(t *testing.T) {
+	f := newFixture(t)
+	f.h.mu.Lock()
+	if f.h.st.Servers == nil {
+		f.h.st.Servers = map[string]state.Server{}
+	}
+	f.h.st.Servers["w1"] = state.Server{Name: "nas", State: "online"}
+	f.h.mu.Unlock()
+	f.h.srvMu.Lock()
+	if f.h.polls == nil {
+		f.h.polls = map[string]*pollState{}
+	}
+	f.h.polls["w1"] = &pollState{info: &agentapi.Info{Runtime: "docker", EngineAPI: "1.43"}}
+	f.h.srvMu.Unlock()
+	if !f.h.factsOfServer("w1").startIntervalReset() {
+		t.Errorf("worker on API 1.43: no start_interval reset (%+v)", f.h.factsOfServer("w1"))
+	}
+	in := &doctor.ServersIn{}
+	f.h.mu.Lock()
+	f.h.serverKindsInLocked(in, nil)
+	f.h.mu.Unlock()
+	if len(in.Servers) != 1 || in.Servers[0].Runtime != "docker" || in.Servers[0].EngineAPI != "1.43" || !in.Servers[0].Info {
+		t.Fatalf("doctor inputs: %+v", in.Servers)
+	}
+	n := 0
+	for _, fd := range doctor.Run(&doctor.Inputs{Servers: in}, nil).Findings {
+		if fd.Kind == doctor.KindEngineAPIOld {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("engine_api_old fired %d times for the worker", n)
+	}
+	f.h.cfg.Runtime = runtime.KindDocker
+	f.h.selinuxMu.Lock()
+	f.h.engineAPI = "1.41"
+	f.h.selinuxMu.Unlock()
+	if !f.h.factsOfServer("").startIntervalReset() {
+		t.Error("primary on API 1.41: no start_interval reset")
 	}
 }

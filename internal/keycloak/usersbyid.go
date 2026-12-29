@@ -7,14 +7,16 @@ import (
 	"github.com/Nerzal/gocloak/v14"
 )
 
-// usersByIDPage is UsernamesByID's page size.
+// usersByIDPage is the page size of UsernamesByID and LocalUsers
+// (pagedUsers).
 const usersByIDPage = 200
 
 // UsernamesByID maps every LDAP-federated Keycloak user's id (the OIDC
 // sub an app keys its users on) to the lowercase LLDAP username: how a
 // VPN provider's oidc_sub owners resolve to Portcullis people (contract
 // §3.3, identity = the LLDAP username, never an email). Users that
-// aren't linked to the realm's LDAP federation are left out.
+// aren't linked to the realm's LDAP federation are left out. Paged by
+// pagedUsers (only an empty page ends the list).
 func (c *Client) UsernamesByID(ctx context.Context) (map[string]string, error) {
 	tok, err := c.token(ctx)
 	if err != nil {
@@ -25,22 +27,17 @@ func (c *Client) UsernamesByID(ctx context.Context) (map[string]string, error) {
 		return nil, err
 	}
 	out := map[string]string{}
-	for first := 0; ; first += usersByIDPage {
-		users, err := c.api().GetUsers(ctx, tok, Realm, gocloak.GetUsersParams{First: gocloak.IntP(first), Max: gocloak.IntP(usersByIDPage), BriefRepresentation: gocloak.BoolP(false)})
-		if err != nil {
-			return nil, opErr("list users", err)
+	err = c.pagedUsers(ctx, tok, func(u *gocloak.User) {
+		if str(u.Username) == "" {
+			return
 		}
-		for _, u := range users {
-			if u == nil || str(u.ID) == "" || str(u.Username) == "" {
-				continue
-			}
-			if fl := str(u.FederationLink); fl == "" || !ldap[fl] {
-				continue
-			}
-			out[str(u.ID)] = strings.ToLower(str(u.Username))
+		if fl := str(u.FederationLink); fl == "" || !ldap[fl] {
+			return
 		}
-		if len(users) < usersByIDPage {
-			return out, nil
-		}
+		out[str(u.ID)] = strings.ToLower(str(u.Username))
+	})
+	if err != nil {
+		return nil, err
 	}
+	return out, nil
 }
