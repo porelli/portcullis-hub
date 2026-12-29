@@ -11,18 +11,21 @@ import (
 
 // Links (contract §14.5 "Links"): where a finding's fix lives on the Hub.
 // A check may set Finding.Link; otherwise defaultLink gives the kind its
-// page. Run then builds Link.Hash, the route, from validated parts only
-// (the instance id, the option key, and the fixed tab and page names of
-// this file), never from a finding's text, and drops a link whose parts
-// don't validate; Link.Open is that hash as a new-UI route (uiroute).
+// page. Run then builds the link's old-UI hash (route, internal: never
+// answered) from validated parts only (the instance id, the option key,
+// and the fixed tab and page names of this file), never from a finding's
+// text, and drops a link whose parts don't validate; Link.Open is that
+// hash as a new-UI route (uiroute), the only link the Hub answers.
 
-// The instance page's tabs a link may open (web/index.html PAGE_TABS).
+// The instance page's tabs a link may open (each a TabKey of the UI's
+// instance page, ui/apps/hub/lib/instance/tabs.ts).
 var linkTabs = map[string]bool{
 	"overview": true, "settings": true, "groups": true, "filesharing": true, "logs": true, "usage": true,
 	"backups": true, "ai": true, "vpn": true, "mail": true, "expert": true,
 }
 
-// The Hub pages off the instance pages a link may open (index.html ROUTES).
+// The Hub pages off the instance pages a link may open (each mapped to a
+// new-UI route by uiroute.FromHash).
 const (
 	PageSettingsSignIn  = "settings/signin"
 	PageSettingsNetwork = "settings/network"
@@ -57,19 +60,21 @@ var (
 	linkOptionRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 )
 
-// Route is l's Hub hash route, or "" when a part doesn't validate (the
-// link is then dropped).
-func (l Link) Route() string {
+// route is l's old-UI hash without its '#' ("apps/<id>/<tab>",
+// "settings/mail", …: legacy.json's key), which uiroute.FromHash maps to
+// its new-UI route (openOf), or "" when a part doesn't validate (the link
+// is then dropped). It is never answered.
+func (l Link) route() string {
 	if l.Page != "" {
 		if l.Instance != "" || l.Option != "" || l.Tab != "" || !linkPages[l.Page] {
 			return ""
 		}
-		return "#" + l.Page
+		return l.Page
 	}
 	if len(l.Instance) > 64 || !linkInstanceRe.MatchString(l.Instance) {
 		return ""
 	}
-	base := "#apps/" + l.Instance
+	base := "apps/" + l.Instance
 	switch {
 	case l.Option != "":
 		if (l.Tab != "" && l.Tab != "settings") || !linkOptionRe.MatchString(l.Option) {
@@ -85,7 +90,8 @@ func (l Link) Route() string {
 }
 
 // finishLink sets f.Link from the kind's table when the check set none,
-// then its Hash; a link that doesn't validate is dropped.
+// then its Open; a link that doesn't validate, or has no new-UI route,
+// is dropped.
 func finishLink(f *Finding) {
 	if f.Link == nil {
 		f.Link = defaultLink(f)
@@ -94,16 +100,21 @@ func finishLink(f *Finding) {
 		return
 	}
 	l := *f.Link
-	l.Hash = l.Route()
-	if l.Hash == "" {
+	h := l.route()
+	if h == "" {
 		f.Link = nil
 		return
 	}
-	l.Open = openOf(l.Hash)
+	o := openOf(h)
+	if o == nil {
+		f.Link = nil
+		return
+	}
+	l.Open = *o
 	f.Link = &l
 }
 
-// The words of a link (web/doctor.js TAB_LABEL / PAGE_LABEL, verbatim).
+// The words of a link's tab or page (openOf's labels).
 var (
 	tabLabel = map[string]string{
 		"settings": "Settings", "groups": "Groups", "filesharing": "File sharing", "logs": "Logs", "usage": "Usage",
@@ -119,15 +130,14 @@ var (
 	}
 )
 
-// openOf is hash (one Route built) as a new-UI route, labelled as the old
+// openOf is h (one route built) as a new-UI route, labelled as the old
 // page's linkOf did: "Open <page>", "Open setting" for an option, "Open
 // <Tab> tab", else "Open app". nil: no route (TestEveryLinkHasARoute).
-func openOf(hash string) *uiroute.Link {
-	route, params, ok := uiroute.FromHash(hash)
+func openOf(h string) *uiroute.Link {
+	route, params, ok := uiroute.FromHash(h)
 	if !ok {
 		return nil
 	}
-	h := strings.TrimPrefix(hash, "#")
 	p := strings.Split(h, "/")
 	var label string
 	switch {
@@ -268,7 +278,10 @@ func defaultLink(f *Finding) *Link {
 	return nil
 }
 
-// LinkHashPattern is every hash Route can build, and nothing else: the
-// Hub UI (web/doctor.js LINK_RE, the same text; TestDoctorLinkPattern)
-// shows a finding's link only when its hash matches it.
+// LinkHashPattern is every hash route can build (with its '#'), and
+// nothing else. No production code reads it (the UI is answered Link.Open
+// only); tests do: TestEveryLinkHashShape, uiroute's
+// TestFromHashMatchesLegacyTable (every hash it accepts maps to a route)
+// and the UI's instance-page.test.tsx, which reads this line for the tab
+// names.
 const LinkHashPattern = `^#(?:apps/[a-z0-9]+(?:-[a-z0-9]+)*(?:/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|/settings/[A-Za-z0-9_.-]{1,128})?|settings/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access/(?:ssh(?:/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:/storage)?|backups(?:/core)?)$`

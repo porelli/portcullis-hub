@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -185,10 +184,27 @@ func TestSessionImpersonation(t *testing.T) {
 	if strings.Contains(raw, out.ID) {
 		t.Errorf("session holds the impersonation id: %s", raw)
 	}
-	imp, _ := v["impersonation"].(map[string]any)
-	if len(imp) != 4 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") ||
-		imp["reason"] != "checking quota" {
-		t.Errorf("impersonation = %v", v["impersonation"])
+	// started_at is the running record's start (RFC 3339 UTC), on both
+	// listeners and the VPN session (the same struct).
+	iv := e.s.Hub.ImpersonationOf("alice", out.ID)
+	if iv == nil {
+		t.Fatal("no running impersonation")
+	}
+	started := iv.Started.UTC().Format("2006-01-02T15:04:05Z")
+	sessions := map[string]map[string]any{"people": v}
+	sessions["hub"], _ = getSession(t, e.hub, "alice", h)
+	r, b := doH(t, e.people, "alice", "GET", "/vpn/api/session", "", h)
+	var vpn map[string]any
+	if err := json.Unmarshal([]byte(b), &vpn); r.StatusCode != 200 || err != nil {
+		t.Fatalf("vpn session = %d %s", r.StatusCode, b)
+	}
+	sessions["vpn"] = vpn
+	for where, sv := range sessions {
+		imp, _ := sv["impersonation"].(map[string]any)
+		if len(imp) != 5 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") ||
+			imp["reason"] != "checking quota" || imp["started_at"] != started {
+			t.Errorf("%s: impersonation = %v, want started_at %s", where, sv["impersonation"], started)
+		}
 	}
 	if v["user"] != "alice" || v["is_admin"] != false {
 		t.Errorf("session = %v", v)
@@ -201,13 +217,13 @@ func TestSessionImpersonation(t *testing.T) {
 	}
 }
 
-// checkEndedImpersonation: imp names no administrator and no reason, the
-// caller as target, and an expiry already reached.
+// checkEndedImpersonation: imp names no administrator, no reason and no
+// start (started_at ""), the caller as target, and an expiry already reached.
 func checkEndedImpersonation(t *testing.T, where, user string, imp any) {
 	t.Helper()
 	m, _ := imp.(map[string]any)
 	at, err := time.Parse(time.RFC3339, fmt.Sprint(m["expires_at"]))
-	if len(m) != 4 || m["admin"] != "" || m["reason"] != "" || m["target"] != user || err != nil || at.After(time.Now()) {
+	if len(m) != 5 || m["admin"] != "" || m["reason"] != "" || m["started_at"] != "" || m["target"] != user || err != nil || at.After(time.Now()) {
 		t.Errorf("%s: impersonation = %v, want an ended one of %s", where, imp, user)
 	}
 }
@@ -370,46 +386,17 @@ func TestSessionImpersonationReason(t *testing.T) {
 	}
 }
 
-// TestSessionNextUI: /api/session is registered with HUB_UI=next too
-// (never one of nextUIPages).
+// TestSessionNextUI: /api/session is registered on both listeners.
 func TestSessionNextUI(t *testing.T) {
-	if nextUIPages["GET /api/session"] {
-		t.Fatal("/api/session is skipped with NextUI")
-	}
-	s := &Server{NextUI: true}
+	s := &Server{}
 	for name, m := range map[string]*recordingMux{"hub": s.hubMux(), "people": s.peopleMux()} {
 		found := false
 		for _, p := range m.patterns {
 			found = found || p == "GET /api/session"
 		}
 		if !found {
-			t.Errorf("%s listener (NextUI) lacks GET /api/session", name)
+			t.Errorf("%s listener lacks GET /api/session", name)
 		}
-	}
-}
-
-// TestOldPagesTemplateData: index.html and people.html render
-// byte-identically to their template executed with the data they got
-// before /api/session (the literal maps below).
-func TestOldPagesTemplateData(t *testing.T) {
-	e := newImpEnv(t)
-	e.s.PortalName, e.s.HubURL, e.s.PeopleURL = "Acme", "http://127.0.0.1:1/", "http://127.0.0.1:2/"
-	for _, user := range []string{"root", "admin"} {
-		var want bytes.Buffer
-		if err := e.s.index.Execute(&want, map[string]interface{}{"Domain": "example.org", "PeopleURL": "http://127.0.0.1:2/",
-			"HubURL": "http://127.0.0.1:1/", "PortalName": "Acme", "User": user, "BootstrapAdmin": user == "admin"}); err != nil {
-			t.Fatal(err)
-		}
-		if _, b := doAs(t, e.hub, user, "GET", "/", ""); b != want.String() {
-			t.Errorf("index.html as %s differs from the old template data", user)
-		}
-	}
-	var want bytes.Buffer
-	if err := e.s.people.Execute(&want, map[string]any{"Domain": "example.org", "HubURL": "http://127.0.0.1:1/", "PeopleURL": "http://127.0.0.1:2/"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, b := doAs(t, e.people, "bob", "GET", "/", ""); b != want.String() {
-		t.Error("people.html differs from the old template data")
 	}
 }
 

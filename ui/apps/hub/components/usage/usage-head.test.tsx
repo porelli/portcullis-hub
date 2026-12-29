@@ -44,7 +44,7 @@ describe('<UsageHead>', () => {
     rerender(<UsageHead view={pageView({ stale: true })} server="primary" />);
     const strip = container.querySelector('[data-usage-strip]')!;
     expect(strip.hasAttribute('data-usage-dim')).toBe(true);
-    expect(txt(container.querySelector('[data-usage-stale]'))).toBe('stale: no new sample for two intervals, these are the last figures');
+    expect(txt(container.querySelector('[data-usage-stale]'))).toBe('stale: no new sample came when one was due, these are the last figures');
 
     // The engine isn't verified: the old warning.
     rerender(<UsageHead view={pageView({ engine: { runtime: 'docker', verified: false, why: 'the engine says it is <podman>' } })} server="primary" />);

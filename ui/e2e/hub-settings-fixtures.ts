@@ -65,7 +65,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import type { NavCounts, SettingsAttention, SettingsTabAttention } from '@portcullis/api';
 import type { Sent } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect } from './helpers';
 
 export type SettingsScenario = 'base' | 'danger' | 'none' | 'impersonating';
@@ -155,7 +155,7 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** /settings/<query>: the shell is up, the h1 and the tablist are drawn. */
 export async function openSettings(page: Page, query = '') {
   await page.goto(new URL(`settings/${query}`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#tab-settings h1')).toHaveText('Settings');
   await expect(page.getByRole('tablist', { name: 'Settings sections' })).toBeVisible();
 }

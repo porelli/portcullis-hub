@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -370,8 +369,7 @@ func TestInvitePersonForm(t *testing.T) {
 	inv := e.s.Directory.Invites.(*markerInviter)
 	args := map[string]any{"username": "frank", "email": "frank@example.org", "display_name": "Frank F"}
 	txt, isErr := e.people(t, "dana", "invite_person", args)
-	q := url.Values{"username": {"frank"}, "email": {"frank@example.org"}, "display_name": {"Frank F"}}
-	form := "https://people.example.org/#invite?" + q.Encode()
+	form := "https://people.example.org/people/?action=new&display_name=Frank+F&email=frank%40example.org&username=frank"
 	if !isErr || !strings.Contains(txt, form) {
 		t.Errorf("invite_person = %q, want the form %s", txt, form)
 	}
@@ -396,7 +394,7 @@ func TestInvitePersonForm(t *testing.T) {
 		t.Errorf("accepted after the invite = %s", txt)
 	}
 	// A secret-looking argument is refused with the form.
-	if txt, isErr := e.people(t, "dana", "invite_person", map[string]any{"username": "frank", "email": "f@x", "display_name": "F", "password": "x"}); !isErr || !strings.HasPrefix(txt, textSecretArgs+"https://people.example.org/#invite?") {
+	if txt, isErr := e.people(t, "dana", "invite_person", map[string]any{"username": "frank", "email": "f@x", "display_name": "F", "password": "x"}); !isErr || !strings.HasPrefix(txt, textSecretArgs+"https://people.example.org/people/?action=new&display_name=F&email=f%40x&username=frank") {
 		t.Errorf("password argument = %q", txt)
 	}
 }
@@ -448,7 +446,7 @@ func TestPeopleToolsStripped(t *testing.T) {
 	}
 	txt, isErr := e.people(t, "alice", "my_file_share_password", map[string]any{})
 	var out map[string]any
-	if isErr || json.Unmarshal([]byte(txt), &out) != nil || out["link"] != "https://people.example.org/#myapps" || len(out) != 2 {
+	if isErr || json.Unmarshal([]byte(txt), &out) != nil || out["link"] != "https://people.example.org/my-apps/" || len(out) != 2 {
 		t.Errorf("my_file_share_password = %s", txt)
 	}
 	for _, a := range readAudit(t, e.audit) {
@@ -666,10 +664,10 @@ var peopleNoToolRoutes = func() map[string]string {
 	const delegate = "a delegate directory route the people MCP has no tool for: delegates use the people page (the admin MCP has the tool)"
 	m := map[string]string{
 		"/healthz":                           "health check, no data",
-		"/":                                  "the people page itself",
-		"/static/":                           "the page's static assets",
-		"GET /vpn/{$}":                       "the VPN page itself",
-		"GET /vpn/assets/{file}":             "the VPN page's assets",
+		"/":                                  "the people UI (the Next export): a browser UI",
+		"/vpn/api/":                          "the VPN API's JSON 404 / 405 fallback, not a route",
+		"/vpn/":                              "the VPN UI (the Next export): a browser UI",
+		"GET /vpn":                           "the redirect to /vpn/",
 		"GET /vpn/api/session":               "the VPN page's reduced session (its chrome and add hint off the VPN): page data, no person data an AI needs",
 		"GET /vpn/api/devices":               "the person's VPN devices: the VPN and Sign-in pages (no people tool lists them)",
 		"POST /vpn/api/devices":              "a new VPN device: only the person, in the browser, after a fresh sign-in, with a key made there (never through the AI: no key in a transcript)",

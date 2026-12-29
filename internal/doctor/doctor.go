@@ -62,11 +62,10 @@ type Link struct {
 	// Page: a Hub page off the instance pages (links.go's Page*; then
 	// Instance, Option and Tab are empty).
 	Page string `json:"page,omitempty"`
-	// Hash: the route, built by Run from the validated parts (Route).
-	Hash string `json:"hash"`
-	// Open: Hash as a new-UI route and its label, set by Run beside it
-	// (links.go openOf).
-	Open *uiroute.Link `json:"open,omitempty"`
+	// Open: the new-UI route and its label, set by Run from the validated
+	// parts (links.go route, then openOf); the only link field answered,
+	// always set (finishLink drops a link without one).
+	Open uiroute.Link `json:"open"`
 }
 
 // Finding is one thing the doctor found.

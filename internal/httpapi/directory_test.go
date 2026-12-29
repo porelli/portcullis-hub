@@ -22,7 +22,6 @@ import (
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/lldap/lldaptest"
 	"github.com/portcullis/hub/internal/state"
-	"github.com/portcullis/hub/web"
 )
 
 var _ compose.Runner = nopRunner{}
@@ -85,7 +84,8 @@ func newDirFixture(t *testing.T, adjust func(*directory.Service)) (*Server, *lld
 	secret := filepath.Join(root, "invite-secret")
 	os.WriteFile(secret, []byte(strings.Repeat("s", 40)), 0600)
 
-	s := &Server{Hub: h, Secret: testSecret, Web: web.FS, Directory: &directory.Service{
+	// The fake export (nextUIDist): no test here needs `make ui`.
+	s := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist(), Directory: &directory.Service{
 		LLDAP:   lldap.New(ll.HTTP.URL, ll.LDAPURL(), ll.BaseDN, cred),
 		KC:      keycloak.New(kc.HTTP.URL, "admin", "admin"),
 		Invites: invite.New(inv.URL, secret),

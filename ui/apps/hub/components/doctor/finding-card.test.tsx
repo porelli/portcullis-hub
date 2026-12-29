@@ -205,6 +205,6 @@ function noBackupLink(): DoctorFinding {
     title: 'No core backup.',
     why: '',
     token: 't',
-    link: { instance: '', option: '', hash: '', open: { route: '/backups/', params: { section: 'core' }, label: 'Open Backups → Core backups' } },
+    link: { instance: '', option: '', open: { route: '/backups/', params: { section: 'core' }, label: 'Open Backups → Core backups' } },
   };
 }

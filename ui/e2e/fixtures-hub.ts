@@ -1,7 +1,7 @@
 /**
  * The fixture Hub the Playwright suite runs against: TestUIFixtureHub
  * (internal/httpapi/nextui_fixture_test.go), a Go test that serves the
- * real Hub handlers with HUB_DEV=1 HUB_UI=next (the embedded ui/dist, so
+ * real Hub handlers with HUB_DEV=1 (the embedded ui/dist, so
  * `npm run build` first) on two loopback ports, the Hub listener and the
  * people listener. GETs with a file under
  * internal/httpapi/testdata/uismoke/next/<listener>/ (the path with "/"
@@ -41,7 +41,10 @@ export const LONG_EMAIL = 'abc.very.long.address.for.overflow.checks@people.exam
 export const DOMAIN = 'example.org';
 export const PEOPLE_HEADER = `People · ${DOMAIN}`;
 
-/** The header title each listener draws for the fixture sessions. */
+/** The Hub's header title on its pages with the nav (Plan 11 Task 4: "Hub · <domain>"); its confirm page keeps the portal name. */
+export const HUB_HEADER = `Hub · ${DOMAIN}`;
+
+/** The header title each listener draws on the confirm page (the focused layout) for the fixture sessions. */
 export const headerTitle = (root: string) => (root === PEOPLE_URL ? PEOPLE_HEADER : LONG_PORTAL_NAME);
 
 /** Playwright's webServer entry for the fixture Hub. */
@@ -51,7 +54,6 @@ export const fixtureHubServer = {
   url: `${HUB_URL}healthz`,
   env: {
     HUB_DEV: '1',
-    HUB_UI: 'next',
     PORTCULLIS_UI_FIXTURE_HUB: `127.0.0.1:${HUB_PORT},127.0.0.1:${PEOPLE_PORT}`,
   },
   // The first run compiles the httpapi test binary.

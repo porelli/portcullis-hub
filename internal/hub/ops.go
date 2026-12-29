@@ -410,6 +410,14 @@ func (h *Hub) LastOp(id string) *OpRecord {
 	return nil
 }
 
+// PutOpForTest sets key's operation record (in memory only), for the
+// httpapi tests of the Live page.
+func (h *Hub) PutOpForTest(key string, r OpRecord) {
+	h.opsMu.Lock()
+	defer h.opsMu.Unlock()
+	h.ops[key] = r
+}
+
 // lastHostsOp is id's last hostname change record (nil: none).
 func (h *Hub) lastHostsOp(id string) *OpRecord {
 	h.opsMu.Lock()

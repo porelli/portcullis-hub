@@ -142,8 +142,22 @@ func TestServeStaticAssets(t *testing.T) {
 	if rr.Code != 200 || rr.Body.Len() != 0 || rr.Header().Get("Content-Length") != "14" {
 		t.Errorf("HEAD = %d body %q length %q", rr.Code, rr.Body.String(), rr.Header().Get("Content-Length"))
 	}
-	if rr := serve(t, Hub, "POST", "/"); rr.Code != http.StatusMethodNotAllowed {
-		t.Errorf("POST / = %d, want 405", rr.Code)
+	for _, target := range []string{"/", "/_next/static/chunks/a-123.js", "/apps/instance"} {
+		if rr := serve(t, Hub, "POST", target); rr.Code != http.StatusMethodNotAllowed || rr.Header().Get("Allow") != "GET, HEAD" {
+			t.Errorf("POST %s = %d Allow %q, want 405", target, rr.Code, rr.Header().Get("Allow"))
+		}
+	}
+	// A path the export has no file for is its 404 whatever the method
+	// (the Hub's /host/ and /internal/ routes are 404 on the browser
+	// listeners, never a 405 that reads as "this exists").
+	for _, target := range []string{"/nope", "/host/mail/drain", "/internal/credentials", "/../index.html"} {
+		for _, m := range []string{"POST", "PUT", "DELETE"} {
+			rr := serve(t, Hub, m, target)
+			checkCommon(t, target, rr)
+			if rr.Code != 404 || rr.Header().Get("Allow") != "" || rr.Body.String() != "<html>hub not found</html>" {
+				t.Errorf("%s %s = %d Allow %q %q, want the 404 page", m, target, rr.Code, rr.Header().Get("Allow"), rr.Body.String())
+			}
+		}
 	}
 }
 
@@ -298,9 +312,9 @@ func TestHandlerBadManifestRefuses(t *testing.T) {
 
 // TestSignOutOrigins: the people app's HTML files (every page renders the
 // banner whose Stop POSTs sign_out; impersonation/stop/ too) get the
-// sign-out origins in form-action, asked on each answer; nothing else
-// does: not the Hub app's pages, not a non-HTML file, not an origin that
-// isn't https://<DNS name>.
+// sign-out origins in form-action, asked on each answer, and so do the Hub
+// app's pages but confirm/ (the header's Sign out); nothing else does: not
+// a non-HTML file, not an origin that isn't https://<DNS name>.
 func TestSignOutOrigins(t *testing.T) {
 	domain := "example.org"
 	opts := Options{SignOutOrigins: func() []string {
@@ -334,10 +348,23 @@ func TestSignOutOrigins(t *testing.T) {
 	if v := get(people, "/_next/static/chunks/p-1.js"); v != "" {
 		t.Errorf("people chunk: CSP = %q", v)
 	}
-	for target, w := range map[string]string{"/": wantHubIndexPolicy, "/apps/instance/": wantPolicy, "/nope/": wantPolicy} {
+	// The Hub app's pages (Plan 11 Task 4): the header's Sign out POSTs to
+	// https://auth.<d>, which redirects to https://<d>/signed-out. Exactly
+	// those two sources after 'self'; its confirm/ stays 'none'
+	// (TestStrictConfirmPage).
+	hubFA := func(p string) string {
+		return strings.Replace(p, "form-action 'self'", "form-action 'self' https://auth.example.org https://example.org", 1)
+	}
+	for target, w := range map[string]string{"/": hubFA(wantHubIndexPolicy), "/apps/instance/": hubFA(wantPolicy), "/nope/": hubFA(wantPolicy)} {
 		if v := get(hub, target); v != w {
 			t.Errorf("hub %s: CSP = %q, want %q", target, v, w)
 		}
+		if !strings.HasSuffix(get(hub, target), "form-action 'self' https://auth.example.org https://example.org") {
+			t.Errorf("hub %s: form-action isn't exactly the three sources", target)
+		}
+	}
+	if v := get(hub, "/_next/static/chunks/a-123.js"); v != "" {
+		t.Errorf("hub chunk: CSP = %q", v)
 	}
 	domain = "example.net" // asked on every answer
 	if v := get(people, "/impersonation/stop/"); v != withFA(" https://auth.example.net https://example.net") {
@@ -348,8 +375,8 @@ func TestSignOutOrigins(t *testing.T) {
 // TestStrictConfirmPage (Plan 8 Task 1): the confirm page and its
 // payloads are no-store and X-Frame-Options: DENY; its HTML's form-action
 // is 'none' on the Hub app and exactly the sign-out origins on the people
-// app (never 'self'), with the hash-only script-src; every other page is
-// unchanged.
+// app (never 'self'), with the hash-only script-src; every other page
+// keeps no-cache and form-action 'self'.
 func TestStrictConfirmPage(t *testing.T) {
 	const h1 = "sha256-2SmKENGwc1g33EvYXaxkGw887yekfl1TpU8vP1svz/o="
 	opts := Options{SignOutOrigins: func() []string {
@@ -392,9 +419,10 @@ func TestStrictConfirmPage(t *testing.T) {
 				t.Errorf("%s %s: CSP = %q, want %q", app, target, v, want)
 			}
 		}
-		// Other pages: unchanged.
+		// Other pages: no-cache and form-action 'self' (X-Frame-Options:
+		// DENY like every HTML answer).
 		rr := get("/")
-		if rr.Header().Get("Cache-Control") != "no-cache" || rr.Header().Get("X-Frame-Options") != "" ||
+		if rr.Header().Get("Cache-Control") != "no-cache" || rr.Header().Get("X-Frame-Options") != "DENY" ||
 			!strings.Contains(rr.Header().Get("Content-Security-Policy"), "form-action 'self'") {
 			t.Errorf("%s /: %v", app, rr.Header())
 		}

@@ -88,7 +88,7 @@ func TestClientRefusesWithoutSecretFile(t *testing.T) {
 // TestStatusMatchesContractExample: the contract's MailStatus example
 // decodes strictly.
 func TestStatusMatchesContractExample(t *testing.T) {
-	doc, _ := os.ReadFile("../../web/docs/integration-contracts.md")
+	doc, _ := os.ReadFile("../mcpdocs/integration-contracts.md")
 	s := string(doc)
 	i := strings.Index(s, "**MailStatus** (`GET /v1/status`)")
 	if i < 0 {

@@ -24,8 +24,8 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/mcpdocs"
 	"github.com/portcullis/hub/internal/signin"
-	"github.com/portcullis/hub/web"
 )
 
 // Plan 4 Task 16: the Portcullis MCP core (contract §15.10, §15.6,
@@ -337,7 +337,7 @@ func TestMCPAdminRefusesNonAdmin(t *testing.T) {
 	}
 	// Every other method (fix round 1): empty lists, "admins only" for
 	// reads and prompts — nothing of the admin scope reaches alice.
-	e.s.Docs = web.Docs
+	e.s.Docs = mcpdocs.Docs
 	e.s.mcp.mu.Lock()
 	e.s.mcp.gen++
 	e.s.mcp.mu.Unlock()
@@ -938,7 +938,7 @@ func TestMCPIdentityOnlyFromGate(t *testing.T) {
 // the admin scope; the people scope has only the docs.
 func TestMCPResourcesAndPrompts(t *testing.T) {
 	e := newMCPTestEnv(t)
-	e.s.Docs = web.Docs
+	e.s.Docs = mcpdocs.Docs
 	e.s.mcp.mu.Lock()
 	e.s.mcp.gen++ // Docs set after the first build
 	e.s.mcp.mu.Unlock()
@@ -1100,7 +1100,7 @@ func TestMCPToolErrors(t *testing.T) {
 			t.Errorf("%s = %q %v, want %q", tool, txt, isErr, want)
 		}
 	}
-	e.s.Docs = panicDocs{fstest.MapFS{"docs/page.md": {Data: []byte("# x")}}}
+	e.s.Docs = panicDocs{fstest.MapFS{"page.md": {Data: []byte("# x")}}}
 	e.s.mcp.mu.Lock()
 	e.s.mcp.gen++
 	e.s.mcp.mu.Unlock()

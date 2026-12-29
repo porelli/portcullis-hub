@@ -373,18 +373,12 @@ func TestPersonSignInCanImpersonate(t *testing.T) {
 	}
 }
 
-// TestStopPageReachable: GET /impersonation/stop on the people listener
-// is the Stop page (HTML); the Hub listener has none.
+// TestStopPageReachable: the Stop page's API is the people listener's
+// alone; the Hub listener has neither the API nor a Stop page (the page
+// itself is the people export's /impersonation/stop/, TestOldPagesGone
+// and TestNextUIStopSignOutCSP).
 func TestStopPageReachable(t *testing.T) {
 	e := newImpEnv(t)
-	r, b := doAs(t, e.people, "alice", "GET", "/impersonation/stop", "")
-	if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") || !strings.Contains(b, `id="imp-stop"`) || r.Header.Get("Cache-Control") != "no-store" {
-		t.Errorf("people stop page = %d %q %s", r.StatusCode, r.Header.Get("Content-Type"), b)
-	}
-	// Impersonated, it is still a read.
-	if r, _ := doH(t, e.people, "alice", "GET", "/impersonation/stop", "", map[string]string{ImpersonationHeader: strings.Repeat("a", 32)}); r.StatusCode != 200 {
-		t.Errorf("impersonated stop page = %d", r.StatusCode)
-	}
 	for _, rt := range [][3]string{{"GET", "/impersonation/stop", ""}, {"GET", "/api/me/impersonation", ""}, {"POST", "/api/me/impersonation/stop", `{}`}} {
 		if r, _ := doAs(t, e.hub, "alice", rt[0], rt[1], rt[2]); r.StatusCode != 404 {
 			t.Errorf("hub %s %s = %d, want 404", rt[0], rt[1], r.StatusCode)

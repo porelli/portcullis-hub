@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"maps"
 	"net/netip"
 	"path/filepath"
 	"reflect"
@@ -350,21 +351,29 @@ func TestFindingFixSpecs(t *testing.T) {
 	}
 }
 
-// TestLiveOpLinksMapToRoutes: every hash liveOpLink hands out has a
-// new-UI route (uiroute.FromHash).
+// TestLiveOpLinksMapToRoutes: liveOpLink is today's table of old hashes
+// (#updates, #doctor, #settings/mail, #usage/storage, #settings/storage,
+// #settings/servers, #settings/network) as legacy.json maps each
+// (uiroute.FromHash), labelled "Open"; an instance's op has none.
 func TestLiveOpLinksMapToRoutes(t *testing.T) {
-	n := 0
-	for _, k := range []string{"grafana", opKeyUpdates, opKeyDoctor, opKeyMail, opKeyUsage, "_folder.media", serverOpPrefix + "nas", "_domain.example.org"} {
-		h := liveOpLink(k)
+	want := map[string]string{
+		"grafana": "", opKeyUpdates: "#updates", opKeyDoctor: "#doctor", opKeyMail: "#settings/mail", opKeyUsage: "#usage/storage",
+		"_folder.media": "#settings/storage", serverOpPrefix + "nas": "#settings/servers", "_domain.example.org": "#settings/network", opKeyHA: "",
+	}
+	for k, h := range want {
+		got := liveOpLink(k)
 		if h == "" {
+			if got != nil {
+				t.Errorf("%s: link %+v, want none", k, got)
+			}
 			continue
 		}
-		n++
-		if _, _, ok := uiroute.FromHash(h); !ok {
-			t.Errorf("%s: %s has no new-UI route", k, h)
+		route, params, ok := uiroute.FromHash(strings.TrimPrefix(h, "#"))
+		if !ok {
+			t.Fatalf("%s: %s has no new-UI route", k, h)
 		}
-	}
-	if n != 7 {
-		t.Errorf("%d links checked", n)
+		if got == nil || got.Route != route || !maps.Equal(got.Params, params) || got.Label != "Open" {
+			t.Errorf("%s: link %+v, want %s %v (%s)", k, got, route, params, h)
+		}
 	}
 }

@@ -1,11 +1,9 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -38,59 +36,38 @@ var doctorUsageLiveRoutes = []struct {
 // TestDoctorUsageLiveRefuseOtherMethods: each path called with a method
 // it doesn't register is refused without a Hub call (the recording fake
 // sees none). Every one of these patterns carries its method, so no
-// handler checks methods itself, and neither mux answers 405 for them: a
-// catch-all matches every method first (as for the Backups paths):
-//   - the old UI's "/" (handleIndex) answers Go's text/plain 404;
-//   - under NextUI the /api/ catch-all (apiNotFound) answers the JSON 404
-//     (parked item N1).
+// handler checks methods itself: the /api/ fallback (apiFallback)
+// answers the JSON 405.
 //
 // The method-less handlers that check the method themselves (the five
 // read-only prefix handlers were done in 3a Task 3) still answer 405:
 // POST /api/status and POST /api/templates.
 func TestDoctorUsageLiveRefuseOtherMethods(t *testing.T) {
-	for _, nextUI := range []bool{false, true} {
-		name := map[bool]string{false: "old UI", true: "NextUI"}[nextUI]
-		t.Run(name, func(t *testing.T) {
-			s, _, _ := newDirFixture(t, nil)
-			if nextUI {
-				s.NextUI = true
-				s.uiFS = nextUIDist()
-			}
-			rec := &callRec{}
-			s.callHook = rec.hook
-			h, err := s.Handler()
-			if err != nil {
-				t.Fatal(err)
-			}
-			srv := httptest.NewServer(h)
-			t.Cleanup(srv.Close)
+	s, _, _ := newDirFixture(t, nil)
+	rec := &callRec{}
+	s.callHook = rec.hook
+	h, err := s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
 
-			for _, rt := range doctorUsageLiveRoutes {
-				for _, m := range backupsOtherMethods {
-					if slices.Contains(rt.methods, m) {
-						continue
-					}
-					r, b := doAs(t, srv, "root", m, rt.path, `{}`)
-					if nextUI {
-						var body map[string]string
-						if r.StatusCode != http.StatusNotFound || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") ||
-							json.Unmarshal([]byte(b), &body) != nil || body["error"] != "not found" {
-							t.Errorf("%s %s = %d %q %q, want the JSON 404 (N1)", m, rt.path, r.StatusCode, r.Header.Get("Content-Type"), b)
-						}
-					} else if r.StatusCode != http.StatusNotFound || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/plain") ||
-						b != "404 page not found\n" {
-						t.Errorf("%s %s = %d %q %q, want handleIndex's text/plain 404", m, rt.path, r.StatusCode, r.Header.Get("Content-Type"), b)
-					}
-				}
+	for _, rt := range doctorUsageLiveRoutes {
+		for _, m := range backupsOtherMethods {
+			if slices.Contains(rt.methods, m) {
+				continue
 			}
-			for _, p := range []string{"/api/status", "/api/templates"} {
-				if r, b := doAs(t, srv, "root", "POST", p, `{}`); r.StatusCode != http.StatusMethodNotAllowed {
-					t.Errorf("POST %s = %d %q, want 405 (its handler's method check)", p, r.StatusCode, b)
-				}
-			}
-			if calls := rec.take(); len(calls) != 0 {
-				t.Errorf("Hub calls on refused methods: %v", calls)
-			}
-		})
+			r, b := doAs(t, srv, "root", m, rt.path, `{}`)
+			checkMethodNotAllowed(t, r, b, m, rt.path, rt.methods)
+		}
+	}
+	for _, p := range []string{"/api/status", "/api/templates"} {
+		if r, b := doAs(t, srv, "root", "POST", p, `{}`); r.StatusCode != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s = %d %q, want 405 (its handler's method check)", p, r.StatusCode, b)
+		}
+	}
+	if calls := rec.take(); len(calls) != 0 {
+		t.Errorf("Hub calls on refused methods: %v", calls)
 	}
 }

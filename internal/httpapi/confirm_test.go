@@ -103,17 +103,6 @@ func consumeBody(user, tool, args string) string {
 	return string(b)
 }
 
-// wantConfirmCSP is the page's Content-Security-Policy (fix round 1).
-const wantConfirmCSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-// framingHeaders: the page can't be framed and runs only its own scripts.
-func framingHeaders(t *testing.T, where string, h interface{ Get(string) string }) {
-	t.Helper()
-	if h.Get("X-Frame-Options") != "DENY" || h.Get("Content-Security-Policy") != wantConfirmCSP {
-		t.Errorf("%s: X-Frame-Options %q, CSP %q", where, h.Get("X-Frame-Options"), h.Get("Content-Security-Policy"))
-	}
-}
-
 var confirmIDR = regexp.MustCompile(`^[A-Z2-7]{4}(-[A-Z2-7]{4}){5}-[A-Z2-7]{2}$`)
 
 // create makes a companion confirmation through the internal API → its id.
@@ -296,72 +285,6 @@ func TestInternalConfirmations(t *testing.T) {
 	}
 }
 
-// TestConfirmPage (§15.6, §5.1): alice's id opened by bob → 404, on the
-// Hub listener → 404, unknown → 404; by alice (any spelling of the id) →
-// the Hub-rendered page with the tool, target, consequences and full
-// arguments, escaped (a <script> argument is text), the typed check
-// (the instance label, G75) and the fresh-auth parameters; no-store and
-// no-referrer; no X-Forwarded-User → 401.
-func TestConfirmPage(t *testing.T) {
-	e := newConfirmEnv(t)
-	args := `{"name":"<script>alert(1)</script>","note":"` + strings.Repeat("x", 3000) + `"}`
-	id := e.create(t, "alice", "delete_repo", args)
-	for _, c := range []struct {
-		srv  *httptest.Server
-		user string
-		id   string
-		want int
-	}{
-		{e.ppl, "bob", id, 404},
-		{e.ppl, "alice", "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GG", 404},
-		{e.ppl, "alice", "nope", 404},
-		{e.hub, "alice", id, 404},
-		{e.ppl, "", id, 401},
-	} {
-		if r, b := doAs(t, c.srv, c.user, "GET", "/confirm/"+c.id, ""); r.StatusCode != c.want || strings.Contains(b, "delete_repo") {
-			t.Errorf("%s GET as %q = %d, want %d", c.srv.URL, c.user, r.StatusCode, c.want)
-		}
-	}
-	for _, spelled := range []string{id, strings.ToLower(id), strings.ReplaceAll(id, "-", "")} {
-		r, b := doAs(t, e.ppl, "Alice", "GET", "/confirm/"+spelled, "")
-		if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") || r.Header.Get("Cache-Control") != "no-store" ||
-			r.Header.Get("Referrer-Policy") != "no-referrer" {
-			t.Fatalf("alice GET = %d %v", r.StatusCode, r.Header)
-		}
-		framingHeaders(t, "people page", r.Header)
-		for _, want := range []string{"delete_repo", "Tokens on AI App (aiapp.example.org)", "Runs delete_repo once on AI App (aiapp.example.org) as you",
-			"AI App asks you to confirm every call of delete_repo.", "&lt;script&gt;alert(1)&lt;/script&gt;", strings.Repeat("x", 3000),
-			`data-typed="AI App"`, `data-authorize-url="https://auth.example.org/realms/portcullis/protocol/openid-connect/auth"`,
-			`data-redirect-uri="https://people.example.org/"`, `data-client-id="portcullis-fresh-auth"`, `data-id="` + id + `"`,
-			"portcullis-ai-claude", `src="/static/confirm.js"`} {
-			if !strings.Contains(b, want) {
-				t.Errorf("page lacks %q", want)
-			}
-		}
-		if strings.Contains(b, "<script>alert(1)") {
-			t.Error("an argument is rendered as markup")
-		}
-	}
-	// The handler itself: no user → 401 (forward-auth signs people in
-	// before it; no special handling).
-	w := httptest.NewRecorder()
-	e.s.handleConfirmPage(w, httptest.NewRequest("GET", "/confirm/"+id, nil))
-	if w.Code != 401 {
-		t.Errorf("handler without X-Forwarded-User = %d", w.Code)
-	}
-	// The script is served on both listeners.
-	for _, srv := range []*httptest.Server{e.ppl, e.hub} {
-		if r, b := doAs(t, srv, "alice", "GET", "/static/confirm.js", ""); r.StatusCode != 200 || !strings.Contains(b, "portcullis-fresh-auth") {
-			t.Errorf("%s confirm.js = %d", srv.URL, r.StatusCode)
-		}
-	}
-	// A decided confirmation shows its state and offers nothing.
-	doAs(t, e.ppl, "alice", "POST", "/api/me/confirmations/"+id, `{"decision":"decline"}`)
-	if _, b := doAs(t, e.ppl, "alice", "GET", "/confirm/"+id, ""); !strings.Contains(b, `data-state="declined"`) || strings.Contains(b, `id="cf-approve"`) {
-		t.Errorf("declined page offers a decision")
-	}
-}
-
 // TestConfirmTypedIsLabel (ruling I4, §15.6): with a label of its own
 // the instance is shown by its name (AI App · Office) and the typed check
 // is its label (Office) — never the name with its middle dot.
@@ -372,11 +295,9 @@ func TestConfirmTypedIsLabel(t *testing.T) {
 	}
 	args := `{"name":"r"}`
 	id := e.create(t, "alice", "delete_repo", args)
-	_, b := doAs(t, e.ppl, "alice", "GET", "/confirm/"+id, "")
-	for _, want := range []string{`data-typed="Office"`, "Tokens on AI App · Office (aiapp.example.org)", "Runs delete_repo once on AI App · Office (aiapp.example.org) as you"} {
-		if !strings.Contains(b, want) {
-			t.Errorf("page lacks %q", want)
-		}
+	if _, b, v := getConfirmJSON(t, e.ppl, "alice", id); v == nil || v.Typed != "Office" || v.Target != "Tokens on AI App · Office (aiapp.example.org)" ||
+		len(v.Consequences) == 0 || !strings.HasPrefix(v.Consequences[0], "Runs delete_repo once on AI App · Office (aiapp.example.org) as you") {
+		t.Errorf("view = %s", b)
 	}
 	for _, typed := range []string{"", "AI App · Office", "AI App", "office", "aiapp"} {
 		r, b := doAs(t, e.ppl, "alice", "POST", "/api/me/confirmations/"+id, decision("approve", typed, "good-code"))
@@ -533,8 +454,8 @@ func TestConfirmApprove(t *testing.T) {
 	if code, b := post(id5, `{"decision":"decline"}`); code != 409 || b != `{"state":"expired"}` {
 		t.Errorf("expired decline = %d %s", code, b)
 	}
-	if _, b := doAs(t, e.ppl, "alice", "GET", "/confirm/"+id5, ""); !strings.Contains(b, `data-state="expired"`) {
-		t.Error("the page doesn't show expired")
+	if _, b, v := getConfirmJSON(t, e.ppl, "alice", id5); v == nil || v.State != "expired" {
+		t.Errorf("the page's read doesn't show expired: %s", b)
 	}
 	// 20 min after creation a later create prunes the store: the expired
 	// one is still swept, and audited exactly once.
@@ -582,18 +503,17 @@ func TestConfirmRefusalLimit(t *testing.T) {
 	}
 }
 
-// TestHubListenerConfirmRoutes (G12): the two confirmation routes are on
-// the Hub listener exactly once; an admin confirmation is served there
-// (with the Hub listener's verifier) and is 404 on people, and a
-// people confirmation is 404 there; every Hub-listener answer is
-// no-referrer, and index.html runs the popup callback.
+// TestHubListenerConfirmRoutes (G12): the confirmation routes are on the
+// Hub listener exactly once; an admin confirmation is served there (with
+// the Hub listener's verifier) and is 404 on people, and a people
+// confirmation is 404 there; every Hub-listener answer is no-referrer.
 func TestHubListenerConfirmRoutes(t *testing.T) {
 	e := newConfirmEnv(t)
 	n := map[string]int{}
 	for _, p := range e.s.hubMux().patterns {
 		n[p]++
 	}
-	for _, p := range []string{"GET /confirm/{id}", "POST /api/me/confirmations/{id}"} {
+	for _, p := range []string{"GET /confirm/{id}", "GET /api/me/confirmations/{id}", "POST /api/me/confirmations/{id}"} {
 		if n[p] != 1 {
 			t.Errorf("hub listener registers %q %d times, want 1", p, n[p])
 		}
@@ -614,20 +534,19 @@ func TestHubListenerConfirmRoutes(t *testing.T) {
 	if got := e.s.Hub.ConfirmationURL(hc); got != "https://hub.example.org/confirm/"+hc.ID {
 		t.Errorf("url = %s", got)
 	}
-	if r, _ := doAs(t, e.ppl, "root", "GET", "/confirm/"+hc.ID, ""); r.StatusCode != 404 {
+	if r, _, _ := getConfirmJSON(t, e.ppl, "root", hc.ID); r.StatusCode != 404 {
 		t.Errorf("admin confirmation on people = %d", r.StatusCode)
 	}
 	if r, _ := doAs(t, e.ppl, "root", "POST", "/api/me/confirmations/"+hc.ID, `{"decision":"decline"}`); r.StatusCode != 404 {
 		t.Errorf("admin decision on people = %d", r.StatusCode)
 	}
-	r, b := doAs(t, e.hub, "root", "GET", "/confirm/"+hc.ID, "")
-	if r.StatusCode != 200 || r.Header.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(b, "Takes a backup") ||
-		!strings.Contains(b, `data-redirect-uri="https://hub.example.org/"`) {
-		t.Fatalf("hub page = %d %v", r.StatusCode, r.Header)
+	r, b, v := getConfirmJSON(t, e.hub, "root", hc.ID)
+	if v == nil || r.Header.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(b, "Takes a backup") ||
+		v.FreshAuth == nil || v.FreshAuth.RedirectURI != "https://hub.example.org/" {
+		t.Fatalf("hub view = %d %v %s", r.StatusCode, r.Header, b)
 	}
-	framingHeaders(t, "hub page", r.Header)
 	pid := e.create(t, "alice", "delete_repo", args)
-	if r, _ := doAs(t, e.hub, "alice", "GET", "/confirm/"+pid, ""); r.StatusCode != 404 {
+	if r, _, _ := getConfirmJSON(t, e.hub, "alice", pid); r.StatusCode != 404 {
 		t.Errorf("people confirmation on hub = %d", r.StatusCode)
 	}
 	pc := e.people.n()
@@ -640,63 +559,24 @@ func TestHubListenerConfirmRoutes(t *testing.T) {
 	if c, err := e.s.Hub.ConsumeConfirmation(confirm.ListenerHub, "root", "https://hub.example.org/mcp", "delete_instance", sha(args)); err != nil || c.ID != hc.ID {
 		t.Errorf("consume = %v %v", c, err)
 	}
-	// No-referrer on every Hub-listener answer; the callback in index.html.
-	for _, p := range []string{"/", "/api/templates", "/healthz", "/nope"} {
-		if r, _ := doAs(t, e.hub, "root", "GET", p, ""); r.Header.Get("Referrer-Policy") != "no-referrer" {
+	// No-referrer on every Hub-listener answer.
+	for _, p := range []string{"/", "/api/templates", "/healthz", "/nope", "/confirm/" + hc.ID} {
+		if r, _ := noRedirect(t, e.hub, "root", p); r.Header.Get("Referrer-Policy") != "no-referrer" {
 			t.Errorf("hub GET %s: Referrer-Policy %q", p, r.Header.Get("Referrer-Policy"))
 		}
 	}
-	_, idx := doAs(t, e.hub, "root", "GET", "/", "")
-	if !strings.Contains(idx, `<script src="/static/freshauth-callback.js"></script>`) {
-		t.Error("index.html lacks the fresh-auth popup callback")
-	}
 	if !slices.Contains(e.s.peopleMux().patterns, "GET /confirm/{id}") {
-		t.Error("people listener lacks the page")
-	}
-}
-
-// TestConfirmPageScript (§5.1 "Fresh auth", §15.6): confirm.js runs the
-// popup flow with every required parameter, accepts only a same-origin
-// message from its own popup with the stored state, keeps the flow in
-// sessionStorage only while it runs, and never writes markup.
-func TestConfirmPageScript(t *testing.T) {
-	js := webAsset(t, "confirm.js")
-	// The flow is freshauth.js's (TestMyAppsFreshAuthOpener pins its
-	// parameters and checks); confirm.js starts it with its own ctx and
-	// posts the proof with the decision.
-	for _, want := range []string{
-		"PortcullisFreshAuth.start(fa, {",
-		"ctx: { confirmation: id },",
-		"send({ decision: 'approve', typed: t, code: p.code, code_verifier: p.code_verifier, nonce: p.nonce })",
-		"send({ decision: 'decline' })",
-		"PortcullisFreshAuth.cancel()",
-		"root.dataset.authorizeUrl", "root.dataset.clientId", "root.dataset.redirectUri",
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("confirm.js lacks %q", want)
-		}
-	}
-	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "localStorage", "sessionStorage", "eval(", "window.open("} {
-		if strings.Contains(js, bad) {
-			t.Errorf("confirm.js uses %s", bad)
-		}
-	}
-	pg := webAsset(t, "confirm.html")
-	if i, j := strings.Index(pg, `src="/static/freshauth.js"`), strings.Index(pg, `src="/static/confirm.js"`); i < 0 || j < 0 || i > j {
-		t.Error("confirm.html must load freshauth.js before confirm.js")
-	}
-	// The CSP allows only same-origin scripts: no inline script on the page.
-	if strings.Contains(pg, "<script>") {
-		t.Error("confirm.html has an inline script (the CSP refuses it)")
+		t.Error("people listener lacks the old link's redirect")
 	}
 }
 
 // Final review hub-mcp I3: bidi controls, zero-width and other invisible
-// characters never reach the page raw — not in the arguments, the
-// consequences, the target or the typed check — on both listeners; they
-// are shown as \uXXXX. M1: a companion preview that isn't canonical JSON
+// characters never reach the confirmation view raw — not in the
+// arguments, the consequences, the target or the typed check; they are
+// shown as \uXXXX (the JSON read, TestConfirmJSONShowsInvisibleCharacters,
+// on both listeners). M1: a companion preview that isn't canonical JSON
 // is refused (400).
-func TestConfirmPageShowsInvisibleCharacters(t *testing.T) {
+func TestConfirmViewShowsInvisibleCharacters(t *testing.T) {
 	e := newConfirmEnv(t)
 	const rlo, zwj, lri = "\u202e", "\u200d", "\u2066"
 	hidden := []string{rlo, zwj, lri, "\u200b", "\ufeff", "\u00a0"}
@@ -704,21 +584,9 @@ func TestConfirmPageShowsInvisibleCharacters(t *testing.T) {
 		t.Helper()
 		for _, h := range hidden {
 			if strings.Contains(body, h) {
-				t.Errorf("%s: raw %U on the page", where, []rune(h)[0])
+				t.Errorf("%s: raw %U in the view", where, []rune(h)[0])
 			}
 		}
-	}
-	// A companion confirmation: the gate's canonical preview (JCS keeps
-	// U+202E and U+200D raw).
-	args := `{"name":"repo` + rlo + `1-txt.exe` + zwj + `"}`
-	id := e.create(t, "alice", "delete_repo", args)
-	r, b := doAs(t, e.ppl, "alice", "GET", "/confirm/"+id, "")
-	if r.StatusCode != 200 {
-		t.Fatalf("page = %d", r.StatusCode)
-	}
-	noneRaw("companion page", b)
-	if !strings.Contains(b, `\u202E`) || !strings.Contains(b, `\u200D`) {
-		t.Errorf("companion page doesn't show the escapes: %s", b)
 	}
 	// A Portcullis tool's confirmation: consequences and label too.
 	hargs := `{"command":"echo ok #` + rlo + `mr- fr- mr","id":"grafana"}`
@@ -728,14 +596,6 @@ func TestConfirmPageShowsInvisibleCharacters(t *testing.T) {
 		Consequences: []string{"Runs echo ok #" + rlo + "mr- fr- mr in grafana" + lri + "."}})
 	if err != nil {
 		t.Fatal(err)
-	}
-	r, b = doAs(t, e.hub, "root", "GET", "/confirm/"+hc.ID, "")
-	if r.StatusCode != 200 {
-		t.Fatalf("hub page = %d", r.StatusCode)
-	}
-	noneRaw("hub page", b)
-	if !strings.Contains(b, `echo ok #\u202Emr- fr- mr in grafana\u2066.`) || !strings.Contains(b, `graf\u200Dana`) {
-		t.Errorf("hub page doesn't show the escapes: %s", b)
 	}
 	v, err := e.s.Hub.ConfirmationPage(context.Background(), hub.ListenerHub, hc.ID, "root")
 	if err != nil {

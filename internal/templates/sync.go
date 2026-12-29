@@ -64,7 +64,11 @@ func SyncFiles(t *Template, root string) error {
 		target := filepath.Join(stage, rel)
 		switch {
 		case d.IsDir():
-			return fsutil.MkdirAll(target, 0755)
+			// Chmod too: MkdirAll's mode is masked by the umask.
+			if err := fsutil.MkdirAll(target, 0755); err != nil {
+				return err
+			}
+			return fsutil.Chmod(target, 0755)
 		case d.Type().IsRegular():
 			info, err := d.Info()
 			if err != nil {
@@ -73,7 +77,7 @@ func SyncFiles(t *Template, root string) error {
 			if err := fsutil.CopyFile(path, target); err != nil {
 				return err
 			}
-			return fsutil.Chmod(target, info.Mode().Perm())
+			return fsutil.Chmod(target, publishedMode(info.Mode()))
 		case d.Type()&os.ModeSymlink != 0:
 			// Never copied or followed; one that resolves outside the
 			// template (a chain or a dangling target included) refuses the
@@ -103,6 +107,18 @@ func SyncFiles(t *Template, root string) error {
 	return fsutil.RemoveAll(old)
 }
 
+// publishedMode is a copied file's mode, as a git checkout has it: 0755
+// if any execute bit is set, else 0644. Never the source's own bits: a
+// kept version's files are 0600 in the data directory (the data dir
+// check, G74), and the apps' containers read the copy without
+// CAP_DAC_OVERRIDE.
+func publishedMode(m os.FileMode) os.FileMode {
+	if m.Perm()&0o111 != 0 {
+		return 0o755
+	}
+	return 0o644
+}
+
 // SyncFilesIfChanged is SyncFiles for a dest sibling instances may be
 // running from: it leaves dest alone only if the template's tree hash
 // equals published (the hash the caller recorded, outside dest, when it
@@ -122,7 +138,7 @@ func SyncFilesIfChanged(t *Template, root, published string) (string, error) {
 	if published != "" && src == published && ValidID(id) {
 		dest := filepath.Join(root, id)
 		if plainTree(dest) {
-			if cur, err := treeHash(dest); err == nil && cur == src {
+			if cur, err := hashTree(dest, actual); err == nil && cur == src {
 				return src, nil
 			}
 		}
@@ -159,9 +175,24 @@ func plainTree(dir string) bool {
 }
 
 // treeHash hashes what SyncFiles copies of dir: every directory and
-// regular file (relative path; files also permission bits and content) in walk order,
-// .git, symlinks and special files skipped.
-func treeHash(dir string) (string, error) {
+// regular file (relative path, the mode mode gives it, files also their
+// content) in walk order, .git, symlinks and special files skipped.
+func treeHash(dir string) (string, error) { return hashTree(dir, published) }
+
+// published is the mode a source entry gets in the copy (directories
+// 0755, files publishedMode); actual is an entry's own mode, for the copy
+// itself: a published file or directory whose bits drifted no longer
+// hashes like its source, so it is copied again.
+func published(m os.FileMode) os.FileMode {
+	if m.IsDir() {
+		return 0o755
+	}
+	return publishedMode(m)
+}
+
+func actual(m os.FileMode) os.FileMode { return m.Perm() }
+
+func hashTree(dir string, mode func(os.FileMode) os.FileMode) (string, error) {
 	h := sha256.New()
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -183,10 +214,9 @@ func treeHash(dir string) (string, error) {
 		}
 		switch {
 		case d.IsDir():
-			// Copies are always 0755: only the name counts.
-			fmt.Fprintf(h, "d %q\n", filepath.ToSlash(rel))
+			fmt.Fprintf(h, "d %q %o\n", filepath.ToSlash(rel), mode(info.Mode()))
 		case d.Type().IsRegular():
-			fmt.Fprintf(h, "f %q %o %d\n", filepath.ToSlash(rel), info.Mode().Perm(), info.Size())
+			fmt.Fprintf(h, "f %q %o %d\n", filepath.ToSlash(rel), mode(info.Mode()), info.Size())
 			f, err := os.Open(path)
 			if err != nil {
 				return err

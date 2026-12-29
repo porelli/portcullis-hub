@@ -38,11 +38,11 @@ func readMailVectors(t *testing.T) []mailVector {
 }
 
 // contractMailRefusals are the refusal texts of contract §3.5 (the synced
-// copy in web/docs), in contract order, each as a pattern: a <…>
+// copy in internal/mcpdocs), in contract order, each as a pattern: a <…>
 // placeholder matches any text.
 func contractMailRefusals(t *testing.T) (texts []string, pats []*regexp.Regexp) {
 	t.Helper()
-	doc, err := os.ReadFile("../../web/docs/integration-contracts.md")
+	doc, err := os.ReadFile("../mcpdocs/integration-contracts.md")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,12 +3,10 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"strings"
 	"testing"
 
 	"github.com/portcullis/hub/internal/directory"
-	"github.com/portcullis/hub/web"
 )
 
 // vpnAdminRoutes are the §11 VPN admin routes (Hub listener only).
@@ -117,51 +115,6 @@ func TestNoKeyInMCPOutput(t *testing.T) {
 				t.Errorf("%s output carries %s: %s", tool, banned, txt)
 			}
 		}
-	}
-}
-
-// TestHubVPNUI (static): the instance page's Access, the VPN tab and
-// Settings → Network → VPN; the unwire confirmation lists the instances whose
-// Through names only that provider first.
-func TestHubVPNUI(t *testing.T) {
-	b, err := fs.ReadFile(web.FS, "index.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := string(b)
-	for _, want := range []string{"data-reach=", "data-vpn-provider=", "function renderVPNTab(", "function loadVPNSettings(", "function vpnOnlyThrough(",
-		"become unreachable", "Use for Portcullis access", "./portcullis vpn mode apps|admin|server", "Public links stay on the internet", "id=\"vpn-settings-root\""} {
-		if !strings.Contains(h, want) {
-			t.Errorf("index.html lacks %q", want)
-		}
-	}
-	i, j := strings.Index(h, "const dead = vpnOnlyThrough("), strings.Index(h, "'Stop using ' + id")
-	if i < 0 || j < 0 || i > j {
-		t.Error("the unwire confirmation doesn't list the instances it cuts off first")
-	}
-}
-
-// TestHubReachFormKeepsEmptyVia (static): the Access editor shows a stored
-// VPN-only reach with via [] (nobody can reach it) with no provider ticked,
-// so a plain re-save keeps via [] instead of widening it to ["*"]. Only an
-// instance not yet VPN-only starts with "every VPN provider" ticked.
-func TestHubReachFormKeepsEmptyVia(t *testing.T) {
-	b, err := fs.ReadFile(web.FS, "index.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := string(b)
-	i := strings.Index(h, "async function loadReach(")
-	j := strings.Index(h, "async function saveReach(")
-	if i < 0 || j < i {
-		t.Fatal("loadReach / saveReach not found")
-	}
-	load := h[i:j]
-	if !strings.Contains(load, "const via = r.mode === 'vpn' ? (r.via || []) : ['*'];") {
-		t.Error("loadReach doesn't show a VPN-only reach's stored via as is")
-	}
-	if strings.Contains(load, "r.via && r.via.length ? r.via : ['*']") {
-		t.Error("loadReach still turns a VPN-only via [] into every provider (a re-save widens access)")
 	}
 }
 

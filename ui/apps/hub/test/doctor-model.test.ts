@@ -175,7 +175,7 @@ describe('doctor model', () => {
 
   it('links only for known routes', () => {
     const open = (route: string, params?: Record<string, string>) =>
-      finding({ link: { instance: 'immich', option: '', hash: '#x', open: { route, params, label: 'Open Settings tab' } } });
+      finding({ link: { instance: 'immich', option: '', open: { route, params, label: 'Open Settings tab' } } });
 
     expect(linkOf(open('/apps/instance/', { id: 'immich', tab: 'settings' }))).toEqual({
       href: '/apps/instance/?id=immich&tab=settings',
@@ -189,7 +189,8 @@ describe('doctor model', () => {
     expect(linkOf(open('/nope/'))).toBeNull();
     expect(linkOf(open('javascript:alert(1)'))).toBeNull();
     expect(linkOf(open('https://evil.example/backups/'))).toBeNull();
-    expect(linkOf(finding({ link: { instance: 'immich', option: '', hash: '#apps/immich' } }))).toBeNull();
+    // The Hub always sends open (it drops a link without one); a malformed answer still gives no link.
+    expect(linkOf(finding({ link: { instance: 'immich', option: '' } as DoctorFinding['link'] }))).toBeNull();
     expect(linkOf(finding({}))).toBeNull();
   });
 });

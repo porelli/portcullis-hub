@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/runtime/kube"
@@ -52,22 +50,16 @@ type Server struct {
 	MCPSecret string
 	// CLI configures the CLI listener (cli_listener.go, contract §18.3).
 	CLI CLIOptions
-	Web fs.FS // contains index.html
-	// NextUI serves the Next.js exports (ui/dist, HUB_UI=next with
-	// HUB_DEV=1) at "/" of each listener instead of the old UI's pages
-	// (nextUIPages); every other route is unchanged.
-	NextUI bool
-	// uiFS replaces the embedded ui/dist with NextUI (tests; nil = the
-	// embed).
+	// uiFS replaces the embedded ui/dist (tests; nil = the embed).
 	uiFS fs.FS
-	// uiHub / uiPeople: each listener's Next export handler (NextUI).
+	// uiHub / uiPeople: each listener's Next export handler, at "/".
 	uiHub, uiPeople http.Handler
-	// uiVPN is the VPN page's own export (dist/vpn, NextUI), served by
-	// the people listener only, under /vpn/ (reachable off the VPN:
+	// uiVPN is the VPN page's own export (dist/vpn), served by the
+	// people listener only, under /vpn/ (reachable off the VPN:
 	// everything it needs is under that prefix, contract §5.1).
 	uiVPN http.Handler
-	// Docs holds docs/*.md, the docs pages the Portcullis MCP serves as
-	// resources (web.Docs; nil = none).
+	// Docs holds *.md, the docs pages the Portcullis MCP serves as
+	// resources (mcpdocs.Docs; nil = none).
 	Docs fs.FS
 	// RedactFiles are the Hub's other file secrets (the invite and
 	// domains API secrets, the LLDAP service password): every Portcullis
@@ -84,40 +76,18 @@ type Server struct {
 	// of a route and its Portcullis MCP tool makes (rec): the twin and the
 	// tool must make the same call with the same arguments.
 	callHook func(method string, args ...any)
-
-	index *template.Template
-	// people: people.html, parsed by PeopleHandler (the main domain
-	// injected: its links into the Hub).
-	people *template.Template
-	// mySignIn: mysignin.html (the Sign-in page, GET /signin on the
-	// people listener), parsed by PeopleHandler like people.html.
-	mySignIn *template.Template
-	// impStop: impersonation-stop.html (the Stop page, GET
-	// /impersonation/stop on the people listener), parsed by
-	// PeopleHandler.
-	impStop *template.Template
-	// confirmPage: confirm.html, parsed on first use (confirm.go).
-	confirmOnce sync.Once
-	confirmPage *template.Template
-	confirmErr  error
 }
 
 // Handler returns the full handler chain: proxy secret → 503 for writes
-// while standing by → read-only while impersonated → CSRF → routes.
+// while standing by → read-only while impersonated → CSRF → routes. The
+// Hub export (dist/hub) answers "/"; a missing index.html or csp.json is
+// the error (the Hub refuses to start).
 func (s *Server) Handler() (http.Handler, error) {
-	if s.NextUI {
-		h, err := s.uiHandler(ui.Hub)
-		if err != nil {
-			return nil, err
-		}
-		s.uiHub = h
-	} else {
-		idx, err := template.ParseFS(s.Web, "index.html")
-		if err != nil {
-			return nil, err
-		}
-		s.index = idx
+	h, err := s.uiHandler(ui.Hub)
+	if err != nil {
+		return nil, err
 	}
+	s.uiHub = h
 	// No-referrer on every answer (G11): the confirmation page's popup
 	// lands on https://hub.<d>/?code=…&state=… too.
 	return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(s.hubMux().ServeMux))))), nil
@@ -129,8 +99,6 @@ func (s *Server) Handler() (http.Handler, error) {
 func (s *Server) hubMux() *recordingMux {
 	mux := s.newMux(s.uiHub)
 	mux.HandleFunc("/healthz", s.handleHealthz)
-	mux.HandleFunc("/", s.handleIndex)
-	mux.HandleFunc("/static/", s.handleStatic)
 	// The static UI's runtime values (contract §5.1; both listeners).
 	mux.HandleFunc("GET /api/session", s.handleSession)
 
@@ -194,38 +162,20 @@ func (s *Server) hubMux() *recordingMux {
 
 // PeopleHandler is the people listener (contract §5.1, people.<domain>,
 // any signed-in user): the same chain as Handler (proxy secret → CSRF),
-// but only /healthz, the people page and the directory API. No app,
-// policy, drift, compose, settings, sources or template routes.
+// but only /healthz, the people export (dist/people at "/", dist/vpn
+// under /vpn/) and the directory API. No app, policy, drift, compose,
+// settings, sources or template routes.
 func (s *Server) PeopleHandler() (http.Handler, error) {
-	if s.NextUI {
-		h, err := s.uiHandler(ui.People)
-		if err != nil {
-			return nil, err
-		}
-		s.uiPeople = h
-		vh, err := s.uiHandler(ui.VPN)
-		if err != nil {
-			return nil, err
-		}
-		s.uiVPN = vh
-		mux := s.peopleMux()
-		return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux)))))), nil
-	}
-	pp, err := template.ParseFS(s.Web, "people.html")
+	h, err := s.uiHandler(ui.People)
 	if err != nil {
 		return nil, err
 	}
-	s.people = pp
-	ms, err := template.ParseFS(s.Web, "mysignin.html")
+	s.uiPeople = h
+	vh, err := s.uiHandler(ui.VPN)
 	if err != nil {
 		return nil, err
 	}
-	s.mySignIn = ms
-	is, err := template.ParseFS(s.Web, "impersonation-stop.html")
-	if err != nil {
-		return nil, err
-	}
-	s.impStop = is
+	s.uiVPN = vh
 	mux := s.peopleMux()
 	return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux)))))), nil
 }
@@ -246,8 +196,6 @@ func noReferrer(next http.Handler) http.Handler {
 func (s *Server) peopleMux() *recordingMux {
 	mux := s.newMux(s.uiPeople)
 	mux.HandleFunc("/healthz", s.handleHealthz)
-	mux.HandleFunc("/", s.handlePeoplePage)
-	mux.HandleFunc("/static/", s.handlePeopleStatic)
 	mux.HandleFunc("GET /api/session", s.handleSession)
 	s.registerDirectory(mux)
 	s.registerPeopleApps(mux)
@@ -257,71 +205,86 @@ func (s *Server) peopleMux() *recordingMux {
 	// The VPN page and People → person's VPN devices (contract §5.1,
 	// §9.7): people listener only.
 	s.registerVPNPeople(mux)
-	if s.NextUI {
-		// The VPN export under /vpn/ (it replaces GET /vpn/{$} and
-		// /vpn/assets/{file}); an unregistered /vpn/api/ path is the
-		// API's JSON 404, never the page.
-		vpnApp := s.uiVPN
-		if vpnApp == nil { // a route listing only (tests): never served
-			vpnApp = http.NotFoundHandler()
-		}
-		mux.patterns = append(mux.patterns, "/vpn/", "/vpn/api/")
-		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
-		mux.ServeMux.HandleFunc("/vpn/api/", apiNotFound)
-		// Not ServeMux's own slash redirect (a cacheable 301): the query
-		// may be a fresh sign-in's code (as ui.HandlerFS's redirects).
-		mux.HandleFunc("GET /vpn", func(w http.ResponseWriter, r *http.Request) {
-			to := "/vpn/"
-			if r.URL.RawQuery != "" {
-				to += "?" + r.URL.RawQuery
-			}
-			w.Header().Set("Cache-Control", "no-store")
-			http.Redirect(w, r, to, http.StatusPermanentRedirect)
-		})
+	// The VPN export under /vpn/; an unregistered /vpn/api/ path is the
+	// API's JSON 404, never the page.
+	vpnApp := s.uiVPN
+	if vpnApp == nil { // a route listing only (tests): never served
+		vpnApp = http.NotFoundHandler()
 	}
+	mux.patterns = append(mux.patterns, "/vpn/")
+	mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
+	// Not ServeMux's own slash redirect (a cacheable 301): the query
+	// may be a fresh sign-in's code (as ui.HandlerFS's redirects).
+	mux.HandleFunc("GET /vpn", func(w http.ResponseWriter, r *http.Request) {
+		to := "/vpn/"
+		if r.URL.RawQuery != "" {
+			to += "?" + r.URL.RawQuery
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, to, http.StatusPermanentRedirect)
+	})
+	// Recorded (TestVPNOffVPNSurface: what is mounted under /vpn/), but
+	// not through HandleFunc: the fallback is not a route it should
+	// find. /api/ (newMux) stays unrecorded: it is the catch-all of
+	// the whole API, like no other entry of the route lists, which are the
+	// routes (api/openapi.yaml covers each).
+	mux.patterns = append(mux.patterns, "/vpn/api/")
+	mux.ServeMux.HandleFunc("/vpn/api/", mux.apiFallback)
 	// SSH access on people.<d> (contract §18, spec §9.11).
 	s.registerSSHPeople(mux)
 	return mux
 }
 
-// nextUIPages are the old UI's page routes (html/template pages and
-// their assets) that NextUI drops: the Next export at "/" replaces them.
-// GET /confirm/{id} is not one: with NextUI it is the redirect to the
-// export's /confirm/?id=<id> (registerConfirm).
-var nextUIPages = map[string]bool{
-	"/": true, "/static/": true, "GET /signin": true,
-	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
-}
-
-// newMux is a listener's recordingMux: with NextUI, app (the listener's
-// Next export) answers "/" and the old pages (nextUIPages) are never
-// registered.
+// newMux is a listener's recordingMux: app (the listener's Next export)
+// answers "/", what no route takes outside /api/.
 func (s *Server) newMux(app http.Handler) *recordingMux {
 	mux := &recordingMux{ServeMux: http.NewServeMux()}
-	if s.NextUI {
-		mux.skip = nextUIPages
-		mux.patterns = append(mux.patterns, "/")
-		if app == nil { // a route listing only (tests): never served
-			app = http.NotFoundHandler()
-		}
-		mux.ServeMux.Handle("/", app)
-		// An unknown /api/ path is the API's JSON 404, never the
-		// export's 404 page (the client takes HTML as a lost session).
-		mux.ServeMux.HandleFunc("/api/", apiNotFound)
+	mux.patterns = append(mux.patterns, "/")
+	if app == nil { // a route listing only (tests): never served
+		app = http.NotFoundHandler()
 	}
+	mux.ServeMux.Handle("/", app)
+	// What no route takes under /api/ gets the API's JSON answer, never
+	// the page or the export's 404 (the client takes HTML as a lost
+	// session).
+	mux.ServeMux.HandleFunc("/api/", mux.apiFallback)
 	return mux
 }
 
-// apiNotFound answers an /api/ path no route has (NextUI): {"error"}
-// with 404.
-func apiNotFound(w http.ResponseWriter, r *http.Request) {
+// apiFallback answers an /api/ (or /vpn/api/) request no route takes:
+// {"error"} with 405 and Allow when the path has routes for other methods,
+// else 404. It calls no route's handler; like every route, it is behind
+// the listener's middleware chain.
+func (m *recordingMux) apiFallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	// An empty pattern is ServeMux's own answer (404, or 405 with its
+	// sorted Allow, HEAD listed with GET), so it is safe to run.
+	if h, pattern := m.routed.Handler(r); pattern == "" {
+		probe := statusProbe{header: http.Header{}}
+		h.ServeHTTP(&probe, r)
+		if probe.code == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+	}
 	writeJSONError(w, http.StatusNotFound, "not found")
 }
 
+// statusProbe keeps an answer's status and headers and drops its body.
+type statusProbe struct {
+	header http.Header
+	code   int
+}
+
+func (p *statusProbe) Header() http.Header         { return p.header }
+func (p *statusProbe) WriteHeader(code int)        { p.code = code }
+func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
+
 // uiHandler is app's Next export handler (s.uiFS, else the embed): the
-// people pages' Stop sign-out form may go to https://auth.<d> and
-// https://<d> (impStopOrigins).
+// people pages' Stop sign-out form and the Hub pages' Sign out (not the
+// Hub's confirm/) may go to https://auth.<d> and https://<d>
+// (impStopOrigins).
 func (s *Server) uiHandler(app ui.App) (http.Handler, error) {
 	opts := ui.Options{SignOutOrigins: s.impStopOrigins}
 	if s.uiFS != nil {
@@ -340,16 +303,15 @@ type routeMux interface {
 type recordingMux struct {
 	*http.ServeMux
 	patterns []string
-	// skip: patterns never registered (NextUI's old pages).
-	skip map[string]bool
+	// routed holds the patterns registered through HandleFunc (never the
+	// export at "/"), so apiFallback can ask which methods a path has.
+	routed http.ServeMux
 }
 
 func (m *recordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
-	if m.skip[pattern] {
-		return
-	}
 	m.patterns = append(m.patterns, pattern)
 	m.ServeMux.HandleFunc(pattern, handler)
+	m.routed.HandleFunc(pattern, handler)
 }
 
 // ── helpers ──────────────────────────────────────────────
@@ -535,88 +497,6 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		code = http.StatusServiceUnavailable
 	}
 	writeJSONStatus(w, code, map[string]bool{"leading": lead})
-}
-
-func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-	// The page values (pageValues: html/template escapes them).
-	v := s.pageValues(r)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.index.Execute(w, map[string]interface{}{
-		"Domain":         v.Domain,
-		"PeopleURL":      v.PeopleURL,
-		"HubURL":         v.HubURL,
-		"PortalName":     v.PortalName,
-		"User":           v.User,
-		"BootstrapAdmin": v.BootstrapAdmin,
-	}); err != nil {
-		log.Printf("render index: %v", err)
-	}
-}
-
-// handlePeoplePage serves people.html with the main domain injected (its
-// links into the Hub: https://hub.<domain>/, and the shared navigation)
-// and the harness's HubURL / PeopleURL overrides; the page asks the API
-// who the caller is.
-func (s *Server) handlePeoplePage(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-	if s.people == nil {
-		http.NotFound(w, r)
-		return
-	}
-	v := s.pageValues(r)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	if err := s.people.Execute(w, map[string]any{"Domain": v.Domain, "HubURL": v.HubURL, "PeopleURL": v.PeopleURL}); err != nil {
-		log.Printf("render people page: %v", err)
-	}
-}
-
-// peopleStatic are the assets people.html and the confirmation page
-// load, plus the logo and favicon set: the people listener serves these
-// only (never the Hub's index.html or settings.js).
-var peopleStatic = map[string]bool{"directory.js": true, "impersonation.js": true, "directory.css": true, "myapps.js": true, "myai.js": true, "mysignin.js": true, "myssh.js": true, "confirm.js": true, "freshauth.js": true, "freshauth-callback.js": true,
-	"favicon.svg": true, "favicon.ico": true, "apple-touch-icon.png": true, "icon-192.png": true, "icon-512.png": true, "maskable-512.png": true, "site.webmanifest": true, "mark.svg": true}
-
-// handlePeopleStatic serves only peopleStatic on the people listener.
-func (s *Server) handlePeopleStatic(w http.ResponseWriter, r *http.Request) {
-	if !peopleStatic[strings.TrimPrefix(r.URL.Path, "/static/")] {
-		http.NotFound(w, r)
-		return
-	}
-	s.handleStatic(w, r)
-}
-
-func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/static/")
-	data, err := fs.ReadFile(s.Web, path)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	switch {
-	case strings.HasSuffix(path, ".css"):
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	case strings.HasSuffix(path, ".js"):
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	case strings.HasSuffix(path, ".svg"):
-		w.Header().Set("Content-Type", "image/svg+xml")
-	case strings.HasSuffix(path, ".png"):
-		w.Header().Set("Content-Type", "image/png")
-	case strings.HasSuffix(path, ".ico"):
-		w.Header().Set("Content-Type", "image/x-icon")
-	case strings.HasSuffix(path, ".webmanifest"):
-		w.Header().Set("Content-Type", "application/manifest+json")
-	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(data)
 }
 
 // ── catalog & lifecycle ──────────────────────────────────

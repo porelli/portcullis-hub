@@ -11,7 +11,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { contrastOf } from './contrast';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { FAMILY, RESTART_OP_ID, SHELL_OUTPUT, routeSettings } from './settings-fixtures';
 
@@ -20,7 +20,7 @@ const RULE = ": names are A–Z, a–z, 0–9 and “_” (up to 128), and can't
 
 async function openExpert(page: Page) {
   await page.goto(new URL(`apps/instance/?id=${FAMILY}&tab=expert`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-ipane=expert]')).toBeVisible();
   await expect(page.locator('[data-env-row="PHP_MEMORY_LIMIT"]')).toBeVisible();
   await expect(page.locator('[data-x-override]')).toBeVisible();

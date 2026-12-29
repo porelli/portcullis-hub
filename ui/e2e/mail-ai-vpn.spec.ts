@@ -34,7 +34,7 @@ import {
   type MailAIVPNRoutes,
   type Scenario,
 } from './mail-ai-vpn-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { FRESH_CLIENT, FRESH_CODE } from './updates-fixtures';
 
@@ -75,7 +75,7 @@ test.afterEach(async ({}, testInfo) => {
 /** The shell is up, the instance's header shows and the tab's pane is drawn. */
 async function openTab(page: Page, tab: string, id: string) {
   await page.goto(new URL(`apps/instance/?id=${id}&tab=${tab}`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-page-head] h1')).toBeVisible();
   await expect(page.locator(`[data-ipane=${tab}]`)).toBeVisible();
   await expect(page.locator(`[data-ptab=${tab}]`)).toHaveAttribute('aria-current', 'page');
@@ -407,9 +407,7 @@ for (const theme of ['dark', 'light'] as const) {
         [FAMILY, 'ai', '[data-ai-companion]'],
         [NETBIRD, 'vpn', '[data-vpn-provider]'],
       ] as const) {
-        // The Hub's root first, its link prefetches done, then the old link's hash.
-        await page.goto(HUB_URL);
-        await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+        // The old link loaded at the Hub's root, the previous page's requests done first.
         await settle(page);
         await page.goto(`${HUB_URL}#apps/${id}/${tab}`);
         await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === tab);

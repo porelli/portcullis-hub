@@ -13,7 +13,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   FAMILY,
@@ -45,7 +45,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up (the session read) and the instance page's header shows. */
 async function openPage(page: Page, path = PAGE) {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-page-head] h1')).toBeVisible();
 }
 
@@ -152,10 +152,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hashes #apps/nextcloud-family/logs and #apps/nextcloud-family/delete', async ({ page }) => {
       await routeInstance(page, 'running');
-      // The Hub's root first, its link prefetches done, then each old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // Each old link loaded at the Hub's root, the previous page's requests done first.
       await page.goto(`${HUB_URL}#apps/${FAMILY}/logs`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'logs');
       expect(new URL(page.url()).searchParams.get('id')).toBe(FAMILY);
@@ -164,9 +161,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-log-lines]')).toContainText('checkpoint complete');
       await expectNoHorizontalScroll(page);
 
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#apps/${FAMILY}/delete`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'delete');
@@ -243,7 +237,7 @@ for (const theme of ['dark', 'light'] as const) {
       // The main entry route: the Apps list, then the instance's row link
       // (a client-side move, so Back is a popstate in the same document).
       await page.goto(new URL('apps/', HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       const appsUrl = here(page);
       await page.locator(`#apps-root [data-inst-line=${FAMILY}]`).getByRole('link', { name: FAMILY_NAME, exact: true }).click();
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('id') === FAMILY);
@@ -381,7 +375,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('an unknown id says so', async ({ page }) => {
       await routeInstance(page, 'missing');
       await page.goto(new URL(`apps/instance/?id=${MISSING_ID}`, HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       await expect(page.locator('[data-missing-page=unknown] h1')).toHaveText(`There is no instance ${MISSING_ID}.`);
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);

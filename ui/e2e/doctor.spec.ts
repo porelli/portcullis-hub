@@ -12,7 +12,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   FP_BACKUP,
@@ -206,10 +206,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sev(page, 'muted')).toHaveAttribute('open', '');
       await expect(card(page, FP_HA).locator('[data-dr-panel]')).not.toHaveAttribute('data-dr-open', /.*/);
 
-      // The old #doctor lands on /doctor/.
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      // The old #doctor, loaded at the Hub's root, lands on /doctor/.
       await settle(page);
       await page.goto(`${HUB_URL}#doctor`);
       await page.waitForURL(`${HUB_URL}doctor/`);

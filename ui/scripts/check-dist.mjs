@@ -5,6 +5,8 @@ import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { checkApp } from './check-theme-init.mjs';
+import { checkBranding } from './branding.mjs';
+import { dirBytes, sizeError } from './dist-size.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,6 +26,7 @@ const allowedExtensions = new Set([
   '.json',
   '.xml',
   '.css',
+  '.webmanifest',
 ]);
 
 let hasError = false;
@@ -103,10 +106,19 @@ for (const app of apps) {
 // Check shared/ directory
 checkFiles(sharedDir, 'shared');
 
-// Every exported HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head> (no CSP hash needed)
+// Every exported HTML file starts <head> with the no-referrer meta (only meta charset before it), then
+// loads /freshauth-callback.js, then /theme-init.js (no CSP hash needed): checkApp + checkReferrerMeta
 for (const app of apps) {
   for (const e of checkApp(join(distDir, app), bases[app])) {
     console.error(`${app}/${e}`);
+    hasError = true;
+  }
+}
+
+// The hub and people exports carry the logo and favicon set, byte for byte (branding.mjs).
+for (const app of ['hub', 'people']) {
+  for (const e of checkBranding(join(distDir, app), app)) {
+    console.error(e);
     hasError = true;
   }
 }
@@ -115,6 +127,21 @@ for (const app of apps) {
 if (existsSync(join(distDir, 'people', 'vpn'))) {
   console.error('people/vpn/ exists: /vpn/ is the VPN export (apps/vpn), never a people page');
   hasError = true;
+}
+
+// Each export's total size (every file under dist/<app>/) stays under its
+// ceiling (dist-size.mjs MAX_BYTES, with the measurements); an app without
+// one fails.
+for (const app of apps) {
+  const appDir = join(distDir, app);
+  if (!existsSync(appDir)) {
+    continue;
+  }
+  const e = sizeError(app, dirBytes(appDir));
+  if (e) {
+    console.error(e);
+    hasError = true;
+  }
 }
 
 // Check that CSS contains utility classes and token definitions
@@ -169,5 +196,9 @@ if (hasError) {
 }
 
 console.log('✓ The three exports exist (hub, people, vpn)');
-console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
+console.log(
+  '✓ Every HTML file starts <head> with the no-referrer meta, then loads /freshauth-callback.js, then /theme-init.js'
+);
+console.log('✓ The hub and people exports carry the logo and favicon set');
 console.log('✓ CSS contains required utilities and tokens');
+console.log('✓ Each export is under its size ceiling (MAX_BYTES)');

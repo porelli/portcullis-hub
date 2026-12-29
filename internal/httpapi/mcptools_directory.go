@@ -9,7 +9,6 @@ import (
 	"log"
 	"maps"
 	"net/http"
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -58,7 +57,7 @@ func serverInviteText(user string) string {
 // inviteNote is what replaces an invite link.
 func (s *Server) inviteNote(user string) string {
 	return "the one-time invite link is never shown to the AI; to hand one to " + user + ", open " +
-		s.peopleHome() + "#users/" + url.PathEscape(user) + "?invite (a new link replaces this one)"
+		s.inviteForm(user) + " (a new link replaces this one)"
 }
 
 // safeInvite is an invite as the AI sees it: created, and when it expires.
@@ -431,10 +430,10 @@ func (s *Server) prestagedLines(ctx context.Context, groups []string, id string)
 }
 
 // inviteForm is the people page that issues (and shows) user's invite
-// (its old-link route #users/<name>?invite: the person's page, then the
+// (/people/?name=<user>&action=invite: the person's page, then the
 // invite's prompt).
 func (s *Server) inviteForm(user string) string {
-	return s.peopleHome() + "#users/" + url.PathEscape(user) + "?invite"
+	return s.peopleLink("/people/", map[string]string{"name": user, "action": "invite"})
 }
 
 // inviteTTL is core's invite lifetime (§9.4).
@@ -667,14 +666,11 @@ var usernameOf = argReader("username")
 // dialog the person doesn't re-read never creates an admin; the AI adds
 // those with add_member (D) afterwards.
 func (s *Server) createForm(a createPersonArgs) string {
-	q := url.Values{}
-	q.Set("username", a.Username)
-	q.Set("email", a.Email)
-	q.Set("display_name", a.DisplayName)
+	q := map[string]string{"action": "new", "username": a.Username, "email": a.Email, "display_name": a.DisplayName}
 	if gs := plainGroups(s.loadGuards(), a.Groups); len(gs) > 0 {
-		q.Set("groups", strings.Join(gs, ","))
+		q["groups"] = strings.Join(gs, ",")
 	}
-	return s.peopleHome() + "#invite?" + q.Encode()
+	return s.peopleLink("/people/", q)
 }
 
 // plainGroups: the groups of gs that are known and guard nothing
@@ -859,7 +855,7 @@ func (s *Server) registerDirectoryTools() {
 		{Name: "set_password", Description: "Set a person's fallback password: it is typed (or generated and shown once) on the people page, never in the chat. After you did it there, this reports the last password change the audit log records.",
 			Class: ClassSecret, Scope: ScopeAdmin, Twin: "POST /api/directory/users/{username}/password", In: personArgs{},
 			SecretForm: func(args json.RawMessage) string {
-				return s.peopleHome() + "#users/" + url.PathEscape(usernameOf(args)) + "?password"
+				return s.peopleLink("/people/", map[string]string{"name": usernameOf(args), "action": "password"})
 			},
 			Run: func(_ context.Context, _ *directory.Caller, args json.RawMessage) (any, error) {
 				// The accept is the client's word: what the audit log says.

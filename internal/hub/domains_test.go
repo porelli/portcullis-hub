@@ -940,18 +940,20 @@ func TestDeleteDomainRefusedWhileMailOn(t *testing.T) {
 	}
 }
 
+// oldDomainProviders is the old UI's DOMAIN_PROVIDERS table, frozen at
+// the cutover (Plan 11 Task 6: web/index.html is deleted), verbatim.
+const oldDomainProviders = `      cloudflare: [['api_token', 'API token (Zone › DNS › Edit)', true]],
+      porkbun: [['api_key', 'API key', true], ['secret_api_key', 'Secret API key', true]],
+      route53: [['access_key_id', 'Access key ID', true], ['secret_access_key', 'Secret access key', true], ['hosted_zone_id', 'Hosted zone ID (optional)', false]],
+      digitalocean: [['auth_token', 'API token', true]],
+      hetzner: [['api_token', 'DNS API token (legacy dns.hetzner.com)', true]],
+      'hetzner-cloud': [['api_token', 'Hetzner Cloud API token (Read & Write)', true]],`
+
 // TestDNSProvidersMatchOldTable (Plan 7b Task 2): DNSProviders' ids,
 // order, credential keys, labels and required flags are the old UI's
-// DOMAIN_PROVIDERS (web/index.html, read here so a drift fails).
+// DOMAIN_PROVIDERS (oldDomainProviders, so a drift fails).
 func TestDNSProvidersMatchOldTable(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	block := regexp.MustCompile(`(?s)const DOMAIN_PROVIDERS = \{\n(.*?)\n\s*\};`).FindSubmatch(b)
-	if block == nil {
-		t.Fatal("DOMAIN_PROVIDERS not found in web/index.html")
-	}
+	block := [][]byte{nil, []byte(oldDomainProviders)}
 	rowRe := regexp.MustCompile(`^\s*'?([a-z0-9-]+)'?: \[(.*)\],$`)
 	fieldRe := regexp.MustCompile(`\['([a-z_]+)', '([^']*)', (true|false)\]`)
 	var old []string

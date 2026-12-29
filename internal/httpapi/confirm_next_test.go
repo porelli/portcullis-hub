@@ -63,8 +63,8 @@ func getConfirmJSON(t *testing.T, srv *httptest.Server, user, id string) (*http.
 	return r, b, &v
 }
 
-// TestConfirmJSON: TestConfirmPage and TestHubListenerConfirmRoutes as
-// JSON — bob, a malformed id, the other listener and no user → 404, 404,
+// TestConfirmJSON: the confirm page's read (it was the old page's, which
+// the cutover deleted) — bob, a malformed id, the other listener and no user → 404, 404,
 // 404, 401; alice on people → 200 no-store with the Hub-rendered view
 // (the arguments unclipped, the typed check the label, the people
 // verifier's redirect URI), any id spelling; the Hub's admin
@@ -154,7 +154,7 @@ func TestConfirmJSON(t *testing.T) {
 }
 
 // TestConfirmJSONShowsInvisibleCharacters: the twin of
-// TestConfirmPageShowsInvisibleCharacters — no invisible character
+// TestConfirmViewShowsInvisibleCharacters — no invisible character
 // reaches the body raw; the escapes are shown as text.
 func TestConfirmJSONShowsInvisibleCharacters(t *testing.T) {
 	e := newConfirmEnv(t)
@@ -270,14 +270,13 @@ func noRedirect(t *testing.T, srv *httptest.Server, user, path string) (*http.Re
 // (what the export writes under confirm/).
 var confirmPayloads = []string{"index.txt", "__next._tree.txt", "__next.confirm.__PAGE__.txt"}
 
-// TestNextUIConfirmRedirect: with NextUI, GET /confirm/{id} on both
-// listeners is a 303 to the export's /confirm/?id=<id> (no-store; no
-// user needed); a malformed id is the JSON 404; the confirm page's own
-// payload files under /confirm/ are still the export's; the JSON read is
-// on both listeners and in the people allowlist.
+// TestNextUIConfirmRedirect: GET /confirm/{id} (the link the AI hands
+// out) on both listeners is a 303 to the export's /confirm/?id=<id>
+// (no-store; no user needed); a malformed id is the JSON 404; the confirm
+// page's own payload files under /confirm/ are still the export's; the
+// JSON read is on both listeners and in the people allowlist.
 func TestNextUIConfirmRedirect(t *testing.T) {
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
 	fsys := nextUIDist()
 	f := func(v string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(v)} }
 	for _, app := range []string{"hub", "people"} {
@@ -341,17 +340,5 @@ func TestNextUIConfirmRedirect(t *testing.T) {
 	}
 	if !found {
 		t.Error("the people allowlist lacks GET /api/me/confirmations/{id}")
-	}
-	// Without NextUI the old page is unchanged (TestConfirmPage), and the
-	// JSON read is there too.
-	old, _, _ := newDirFixture(t, nil)
-	n := 0
-	for _, p := range old.peopleMux().patterns {
-		if p == "GET /api/me/confirmations/{id}" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("old UI people registers the JSON read %d times", n)
 	}
 }

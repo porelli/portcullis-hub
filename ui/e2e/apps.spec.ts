@@ -22,7 +22,7 @@ import {
   readRecorded,
   routeApps,
 } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
 const READ_ONLY = 'Read-only while impersonating';
@@ -32,7 +32,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up (the session read) and the Apps rows show. */
 async function openApps(page: Page, path = 'apps/') {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#apps-root [data-inst-line]').first()).toBeVisible();
 }
 
@@ -91,21 +91,23 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    test("the Hub's / opens Apps, as the old Hub did (query kept, entry replaced)", async ({ page }) => {
+      await routeApps(page, 'idle');
+      await page.goto(`${HUB_URL}?x=1`);
+      await page.waitForURL(`${HUB_URL}apps/?x=1`);
+      await expect(page.locator('#apps-root [data-inst-line]')).toHaveCount(11);
+      await expect(page.getByText('Overview is coming')).toHaveCount(0);
+    });
+
     test('old hash #apps lands on /apps/', async ({ page }) => {
       await routeApps(page, 'idle');
-      // The Hub's root first, its link prefetches done, then each old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // Each old link loaded at the Hub's root, the previous page's requests done first.
       await page.goto(`${HUB_URL}#apps`);
       await page.waitForURL(`${HUB_URL}apps/`);
       await expect(page.locator('#apps-root [data-inst-line]')).toHaveCount(11);
       expect(new URL(page.url()).hash).toBe('');
 
       // The marketplace cases: #marketplace?filter=mail, #marketplace/<id>.
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#marketplace?filter=mail`);
       await page.waitForURL(`${HUB_URL}apps/marketplace/?filter=mail`);
@@ -114,9 +116,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('#mkt-root [data-mkt-card=stalwart]')).toBeVisible();
       await expect(page.locator('#mkt-root [data-mkt-card=mailcow]')).toBeVisible();
 
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#marketplace/stalwart`);
       await page.waitForURL(`${HUB_URL}apps/marketplace/?id=stalwart`);
@@ -222,7 +221,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('no apps installed', async ({ page }) => {
       await routeApps(page, 'empty');
       await page.goto(new URL('apps/', HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       await expect(page.locator('#apps-root')).toContainText('No apps installed yet');
       await expect(page.locator('#drift')).toHaveCount(0);
       await expect(page.locator('#missing-groups')).toHaveCount(0);

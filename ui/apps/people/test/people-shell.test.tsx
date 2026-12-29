@@ -81,7 +81,8 @@ describe('the people app shell', () => {
         </PeopleShell>
       );
       const sidebar = await screen.findByRole('navigation', { name: 'Main' });
-      const link = within(sidebar).getByRole('link', { name: label });
+      // The sections (the Sites group under them has its own People and Sign-in links).
+      const link = within(within(sidebar).getAllByRole('list')[0]!).getByRole('link', { name: label });
       expect(link).toHaveAttribute('href', href);
       expect(link).toHaveAttribute('aria-current', 'page');
 
@@ -135,7 +136,8 @@ describe('the people app shell', () => {
         </PeopleShell>
       );
       const sidebar = await screen.findByRole('navigation', { name: 'Main' });
-      expect(within(sidebar).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
+      const sections = within(sidebar).getAllByRole('list')[0]!;
+      expect(within(sections).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
       for (const a of within(sidebar).getAllByRole('link')) {
         if (a.textContent !== 'People') expect(a, q).not.toHaveAttribute('aria-current');
       }

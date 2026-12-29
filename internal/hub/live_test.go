@@ -566,14 +566,18 @@ func TestLiveOps(t *testing.T) {
 		t.Fatal("grafana-gone must be a valid, absent instance id")
 	}
 	v := lf.live(t)
-	want := map[string]string{"grafana": "", opKeyUpdates: "#updates", opKeyDoctor: "#doctor", "_folder.media": "#settings/storage",
-		"_domain.example.net": "#settings/network", "_server.w1": "#settings/servers", opKeyMail: "#settings/mail", opKeyUsage: "#usage/storage"}
+	want := map[string]string{"grafana": "", opKeyUpdates: "/updates/", opKeyDoctor: "/doctor/", "_folder.media": "/settings/?section=storage",
+		"_domain.example.net": "/settings/?section=network", "_server.w1": "/settings/?section=servers", opKeyMail: "/settings/?section=mail", opKeyUsage: "/usage/?view=storage"}
 	if len(v.Ops) != len(want) {
 		t.Fatalf("ops = %+v", v.Ops)
 	}
 	for _, o := range v.Ops {
-		if l, ok := want[o.Key]; !ok || l != o.Link {
-			t.Errorf("%s: link %q, want %q", o.Key, o.Link, l)
+		got := ""
+		if o.Open != nil {
+			got = o.Open.URL("/")
+		}
+		if l, ok := want[o.Key]; !ok || l != got {
+			t.Errorf("%s: open %q, want %q", o.Key, got, l)
 		}
 	}
 	if o := v.Ops[len(v.Ops)-1]; o.Key != "grafana" || o.Instance != "grafana" || o.Index != 2 || o.Total != 3 || o.Step != "Start" || !o.Stoppable || o.Actor != "root" || o.Name == "" {

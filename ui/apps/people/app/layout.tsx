@@ -5,6 +5,15 @@ import { PeopleShell } from './people-shell';
 export const metadata: Metadata = {
   title: 'Portcullis People',
   description: 'Self-hosted YubiKey authentication gateway - People',
+  // The logo set in public/ (ui/scripts/branding.mjs pins each file), as the old pages linked it.
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/site.webmanifest',
 };
 
 export default function RootLayout({

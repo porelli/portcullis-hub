@@ -17,7 +17,7 @@
 import * as React from 'react';
 import { AppShell, type NavItem } from '../shell/app-shell';
 import { useChrome } from '../shell/chrome-context';
-import { UserMenu } from './user-menu';
+import { UserDrawerFooter, UserMenu } from '../shell/user-menu';
 
 export interface PeopleChromeProps {
   nav: NavItem[];
@@ -46,14 +46,7 @@ export function PeopleChrome({ nav, banner, signOut, header, navFooter, linkBase
           title={header ?? ''}
           navFooter={navFooter}
           userMenu={<UserMenu user={user} signOut={signOut('menuitem')} linkBase={linkBase} />}
-          drawerFooter={
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
-              <p className="truncate text-sm text-text-muted">
-                Signed in as <strong className="text-text">{user}</strong>
-              </p>
-              {signOut('button')}
-            </div>
-          }
+          drawerFooter={<UserDrawerFooter user={user} signOut={signOut('button')} />}
         >
           {children}
         </AppShell>

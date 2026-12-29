@@ -67,7 +67,7 @@ import type {
 import { fixtureInstance } from '../apps/hub/test/fixtures/apps';
 import { pageView } from '../apps/hub/test/fixtures/usage-page';
 import type { Sent } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect } from './helpers';
 import { SETTINGS_BASE } from './hub-settings-fixtures';
 
@@ -130,7 +130,6 @@ const diskFull: DoctorFinding = {
   link: {
     instance: '',
     option: '',
-    hash: '#usage/storage',
     open: { route: '/usage/', params: { view: 'storage' }, label: 'Open Usage → Storage' },
   },
   token: 't-disk-1',
@@ -165,7 +164,6 @@ const hostNet: DoctorFinding = {
     instance: 'immich',
     option: '',
     tab: 'settings',
-    hash: '#apps/immich/settings',
     open: { route: '/apps/instance/', params: { id: 'immich', tab: 'settings' }, label: 'Open Settings tab' },
   },
   token: 't-hostnet-1',
@@ -221,7 +219,6 @@ const leaver: DoctorFinding = {
     instance: 'gitea',
     option: '',
     tab: 'ai',
-    hash: '#apps/gitea/ai',
     open: { route: '/apps/instance/', params: { id: 'gitea', tab: 'ai' }, label: 'Open AI tab' },
   },
   token: 't-leaver-1',
@@ -450,7 +447,7 @@ export const RECLAIM = ['docker image prune -a', 'docker builder prune'];
 // ── Live ────────────────────────────────────────────────────────────
 
 function liveOp(o: Partial<LiveOp> & Pick<LiveOp, 'key' | 'op' | 'op_id' | 'target_label' | 'target_kind' | 'actor_label'>): LiveOp {
-  return { step: '', index: 0, total: 0, at: before(60), actor: '', stoppable: false, stopping: false, link: '', ...o };
+  return { step: '', index: 0, total: 0, at: before(60), actor: '', stoppable: false, stopping: false, ...o };
 }
 
 export const NC_UPDATE_OP_ID = 'op-nc-update';
@@ -469,7 +466,6 @@ const scanOp = liveOp({
   target_label: 'the doctor’s scan',
   target_kind: 'doctor',
   actor_label: 'admin@example.org',
-  link: '#doctor',
   open: { route: '/doctor/', label: 'Open' },
 });
 
@@ -600,7 +596,6 @@ export const e2eLive: LiveView = {
       total: 11,
       at: before(65),
       stoppable: true,
-      link: '#usage/storage',
       target_label: 'storage',
       target_kind: 'usage',
       actor_label: 'schedule',
@@ -929,7 +924,7 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up and the page's heading is drawn. */
 export async function openPage(page: Page, path: string, root: string, title: string) {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator(`${root} h1`)).toHaveText(title);
 }
 

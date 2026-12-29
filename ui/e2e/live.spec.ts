@@ -11,7 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   FP_DISK,
@@ -114,10 +114,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoA11yViolations(page);
       allowFailedLoad(pageErrors, 502);
 
-      // The old #live lands on /live/.
+      // The old #live, loaded at the Hub's root, lands on /live/.
       await next('idle');
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#live`);
       await page.waitForURL(`${HUB_URL}live/`);

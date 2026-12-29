@@ -15,7 +15,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { MAIL_REASON, isPhone, openSettings } from './hub-settings-fixtures';
 import {
@@ -446,10 +446,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hash #settings/mail lands here', async ({ page }) => {
       await routeMail(page, 'wired');
-      // The Hub's root first, its link prefetches done, then the old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // The old link loaded at the Hub's root (/ itself opens Apps).
       await page.goto(`${HUB_URL}#settings/mail`);
       await page.waitForURL(`${HUB_URL}settings/?section=mail`);
       expect(new URL(page.url()).hash).toBe('');

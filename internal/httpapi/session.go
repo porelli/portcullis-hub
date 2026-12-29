@@ -12,8 +12,8 @@ import (
 // static Next.js pages get from the Hub instead of Go template data, on
 // both listeners. It holds no token or secret of any kind.
 
-// pageValues are the runtime values every page gets: index.html's and
-// people.html's template data and GET /api/session's base (one source).
+// pageValues are the runtime values every page gets: GET /api/session's
+// base (the static exports read them from there).
 type pageValues struct {
 	// Domain is the configured main domain ("" without a Hub).
 	Domain string
@@ -45,8 +45,8 @@ func (s *Server) pageValues(r *http.Request) pageValues {
 	return v
 }
 
-// sessionURL is override, else https://<sub>.<domain>/ (what the shared
-// navigation derives from the template data: web/directory.js).
+// sessionURL is override, else https://<sub>.<domain>/: the hub_url and
+// people_url the UI's links between the sites are built from.
 func sessionURL(override, sub, domain string) string {
 	if override != "" {
 		return override
@@ -93,9 +93,11 @@ type sessionRoles struct {
 func (s *Server) sessionImpersonationOf(r *http.Request, user string) *sessionImpersonation {
 	if s.Hub != nil {
 		if iv := s.Hub.ImpersonationOf(strings.ToLower(user), r.Header.Get(ImpersonationHeader)); iv != nil {
-			return &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
+			return &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, StartedAt: iv.Started.UTC().Format(time.RFC3339),
+				ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
 		}
 	}
+	// An ended one has no start either (started_at ""): the banner shows no "since".
 	if impersonatedRequest(r) {
 		return &sessionImpersonation{Target: user, ExpiresAt: time.Now().UTC().Format(time.RFC3339)}
 	}
@@ -105,8 +107,11 @@ func (s *Server) sessionImpersonationOf(r *http.Request, user string) *sessionIm
 // sessionImpersonation is the impersonation of this browser
 // (Hub.ImpersonationOf, as GET /api/me/impersonation): never its id.
 type sessionImpersonation struct {
-	Admin     string `json:"admin"`
-	Target    string `json:"target"`
+	Admin  string `json:"admin"`
+	Target string `json:"target"`
+	// StartedAt is the running record's start, RFC 3339 UTC; "" for an
+	// ended impersonation (no record left).
+	StartedAt string `json:"started_at"`
 	ExpiresAt string `json:"expires_at"` // RFC 3339, UTC
 	// Reason is the administrator's reason, as text (as GET
 	// /api/me/impersonation's).
@@ -114,8 +119,9 @@ type sessionImpersonation struct {
 }
 
 // sessionFreshAuth is the listener's fresh-auth client: only the static
-// values web/freshauth.js starts the popup with (its state, nonce and
-// PKCE verifier are made in the browser per flow).
+// values the UI's fresh sign-in (ui/packages/ui/src/freshauth) starts the
+// popup with (its state, nonce and PKCE verifier are made in the browser
+// per flow).
 type sessionFreshAuth struct {
 	AuthorizeURL string `json:"authorize_url"`
 	ClientID     string `json:"client_id"`

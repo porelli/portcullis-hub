@@ -12,7 +12,20 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { AppProviders, AppShell, ImpersonationBanner, isFocusedPath, type NavItem } from '@portcullis/ui';
+import {
+  AppProviders,
+  AppShell,
+  ImpersonationBanner,
+  OtherSites,
+  SignOutForm,
+  UserDrawerFooter,
+  UserMenu,
+  isFocusedPath,
+  safeURL,
+  useSession,
+  type NavItem,
+} from '@portcullis/ui';
+import { RuntimeBadge } from '../components/shell/runtime-badge';
 import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
 import { useUpdatesList } from '../lib/updates/queries';
 import { appsNavBadges, attentionIds } from '../lib/apps/attention';
@@ -70,7 +83,7 @@ function useHubNav(): NavItem[] {
     },
     { href: '/usage/', label: 'Usage', icon: BarChart3, id: 'usage-tab' },
     { href: '/live/', label: 'Live', icon: Activity, id: 'live-tab' },
-    { href: '/access/', label: 'Access', icon: KeyRound },
+    { href: '/access/', label: 'Access', icon: KeyRound, id: 'access-tab' },
     {
       href: '/settings/',
       label: 'Settings',
@@ -78,7 +91,7 @@ function useHubNav(): NavItem[] {
       id: 'settings-tab',
       badges: () => settingsNavBadges(navCounts),
     },
-    { href: '/audit/', label: 'Audit', icon: ScrollText },
+    { href: '/audit/', label: 'Audit', icon: ScrollText, id: 'audit-tab' },
   ];
 }
 
@@ -96,14 +109,43 @@ function HubShellInner({ children }: { children: React.ReactNode }) {
   return <HubNavShell>{children}</HubNavShell>;
 }
 
+const signOut = (variant: 'menuitem' | 'button') => <SignOutForm variant={variant} />;
+
+/**
+ * The Hub's chrome (the Plan 11 Task 4 mockup), as people.<domain>'s:
+ * #site-nav around it (the old site bar's root id: core's e2e reads
+ * `#site-nav #who`), the title "Hub · <domain>" with the engine pill, the
+ * user menu (#who) with Sign out, the Sites group under the 9 sections
+ * and, on the phone, the drawer ending with who is signed in and Sign out.
+ */
 function HubNavShell({ children }: { children: React.ReactNode }) {
   const nav = useHubNav();
+  const session = useSession();
+  const title = session.domain ? `Hub · ${session.domain}` : 'Hub';
+  const linkBase = peopleBase(session.people_url);
   return (
     <>
       <ImpersonationBanner />
-      <AppShell nav={nav}>{children}</AppShell>
+      <div id="site-nav">
+        <AppShell
+          nav={nav}
+          title={<span title={title}>{title}</span>}
+          titleAside={<RuntimeBadge />}
+          userMenu={<UserMenu user={session.user} signOut={signOut('menuitem')} linkBase={linkBase} />}
+          navFooter={<OtherSites current="hub" />}
+          drawerFooter={<UserDrawerFooter user={session.user} signOut={signOut('button')} />}
+        >
+          {children}
+        </AppShell>
+      </div>
     </>
   );
+}
+
+/** The people app's base URL with its trailing slash (the user menu's links), or '' when unusable. */
+function peopleBase(peopleURL: string): string {
+  const u = safeURL(peopleURL);
+  return u ? u.replace(/\/*$/, '/') : '';
 }
 
 export function HubShell({ children }: { children: React.ReactNode }) {
