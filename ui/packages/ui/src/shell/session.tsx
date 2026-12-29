@@ -11,7 +11,7 @@
  */
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap, isReloading, ReloadRefusedError, type Session } from '@portcullis/api';
+import { api, unwrap, isReloading, ReloadRefusedError, serializeTabReturn, type Session } from '@portcullis/api';
 import { Button } from '../button';
 import { Skeleton } from '../skeleton';
 import { SessionContext } from './session-context';
@@ -72,6 +72,9 @@ export interface SessionProviderProps {
 
 export function SessionProvider({ children, ungated = false }: SessionProviderProps) {
   const query = useSessionQuery();
+  // A tab back after a long hide reads the session alone first (the token
+  // refresh happens once; serializeTabReturn in the API client).
+  React.useEffect(() => serializeTabReturn('/api/session'), []);
   const queryClient = useQueryClient();
   const data = query.data;
   // The chrome's facts (ChromeContext) from the same session.

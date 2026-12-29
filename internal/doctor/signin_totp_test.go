@@ -3,6 +3,7 @@ package doctor
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestDoctorTOTPDrift (T12): a realm OTP setting that differs is a
@@ -77,5 +78,40 @@ func TestDoctorTOTPCapped(t *testing.T) {
 	}
 	if got := of(t, KindSignInLoginErrorsCapped, &Inputs{}); len(got) != 0 {
 		t.Errorf("no input: %+v", got)
+	}
+}
+
+// TestDoctorTOTPGuessingStaleAndUnresolvedWords (#149 re-review): a stale
+// run says people added since are named by their own lookup (or by id);
+// an unresolved id says why: its lookup failed, or it wasn't looked up
+// (over the per-run cap).
+func TestDoctorTOTPGuessingStaleAndUnresolvedWords(t *testing.T) {
+	in := &Inputs{SignInTOTP: &SignInTOTPIn{Day: "2026-12-28", NamesStale: true, NamesAt: time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC),
+		Wrong:           map[string]int{"alice": TOTPGuessingThreshold},
+		WrongUnresolved: map[string]int{"id-failed": TOTPGuessingThreshold, "id-capped": TOTPGuessingThreshold},
+		NotLookedUp:     map[string]bool{"id-capped": true}}}
+	got := of(t, KindSignInTOTPGuessing, in)
+	if len(got) != 3 {
+		t.Fatalf("findings = %+v", got)
+	}
+	why := map[string]string{}
+	for _, f := range got {
+		switch {
+		case strings.Contains(f.Title, "id-failed"):
+			why["failed"] = f.Why
+		case strings.Contains(f.Title, "id-capped"):
+			why["capped"] = f.Why
+		default:
+			why["alice"] = f.Why
+		}
+	}
+	if !strings.Contains(why["alice"], "people added since are named by their own Keycloak lookup, or by their Keycloak id") || strings.Contains(why["alice"], "sign-in events") {
+		t.Errorf("stale words: %q", why["alice"])
+	}
+	if !strings.Contains(why["failed"], "Keycloak couldn't be asked") || strings.Contains(why["failed"], "not looked up") {
+		t.Errorf("failed: %q", why["failed"])
+	}
+	if !strings.Contains(why["capped"], "not looked up (over 20 in one run)") || strings.Contains(why["capped"], "couldn't be asked") {
+		t.Errorf("capped: %q", why["capped"])
 	}
 }

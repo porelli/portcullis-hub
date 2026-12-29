@@ -41,6 +41,12 @@ export interface UpdateFlow {
    * refusal leaves it enabled (the next click reads a fresh preview).
    */
   blocked: Record<string, boolean | undefined>;
+  /**
+   * true while an Update click reads its fresh preview (the button says
+   * Checking…, disabled, aria-busy; a second click does nothing). The
+   * confirm opens only with that preview and its plan_hash.
+   */
+  checking: Record<string, boolean | undefined>;
 }
 
 /** A pending database upgrade (structured data, never the refusal's text). */
@@ -163,14 +169,23 @@ export function useUpdateFlow(): UpdateFlow {
     });
   }, [list, listAt, records, watches, queryClient]);
 
+  const [checking, setChecking] = React.useState<Record<string, boolean | undefined>>({});
+  const checkingRef = React.useRef(new Set<string>());
+
   const start = React.useCallback(
     async (id: string) => {
+      if (checkingRef.current.has(id)) return; // one fresh preview per click
+      checkingRef.current.add(id);
+      setChecking((c) => ({ ...c, [id]: true }));
       let p: UpdatePreview;
       try {
         p = await queryClient.fetchQuery({ queryKey: ['update', id], queryFn: () => fetchUpdatePreview(id), staleTime: 0 });
       } catch (err) {
         setFor(id, { text: (err as Error).message || 'Failed', blocked: false });
         return;
+      } finally {
+        checkingRef.current.delete(id);
+        setChecking((c) => ({ ...c, [id]: undefined }));
       }
       if ((p.refusals || []).length) {
         setFor(id, { text: p.refusals.join('; '), blocked: dbUpgradePending(p) });
@@ -194,5 +209,5 @@ export function useUpdateFlow(): UpdateFlow {
     [queryClient, startUpdate, progress, setFor]
   );
 
-  return { start, refusal, blocked };
+  return { start, refusal, blocked, checking };
 }

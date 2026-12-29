@@ -3,7 +3,7 @@ import { cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import DoctorRoute from '../../app/doctor/page';
-import { AXE_RULES } from '../../test/test-render';
+import { AXE_RULES, linkHref } from '../../test/test-render';
 import { renderPage } from '../../test/instance-render';
 import { ALL, NOW, diskFull, hostNet, mutedHA, report, serveDoctor } from './test-fixtures';
 
@@ -163,5 +163,30 @@ describe('<DoctorPage>', () => {
     expect(root().querySelector('[data-dr-empty]')).toHaveTextContent('The doctor found nothing');
     expect(root().querySelector('[data-dr-empty]')).not.toHaveTextContent('muted');
     expect(sections()).toEqual([]);
+  });
+
+  it('says how many operations run and notes the findings they touch', async () => {
+    const updating = {
+      ...diskFull,
+      op_in_progress: { id: 'op-up', kind: 'update', key: 'immich', instance: 'immich', target: 'Immich' },
+    };
+    serveDoctor(report([updating, hostNet], { ops_running: 2 }));
+    const { container } = renderPage(<DoctorRoute />);
+    await loaded();
+    const line = root().querySelector<HTMLElement>('[data-dr-ops-running]')!;
+    const link = within(line).getByRole('link', { name: '2 operations running' });
+    expect(linkHref(link)).toBe('/live/');
+    const c = root().querySelector<HTMLElement>(`[data-dr-fp="${diskFull.fp}"]`)!;
+    expect(c.querySelector('[data-dr-op]')).toHaveTextContent('An update is in progress for Immich');
+    // The finding keeps its group and the counts are the report's.
+    expect(c.closest('section[data-dr-sev]')?.getAttribute('data-dr-sev')).toBe('problem');
+    expect(root().querySelector(`[data-dr-fp="${hostNet.fp}"] [data-dr-op]`)).toBeNull();
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+    cleanup();
+    // Nothing running: no line.
+    serveDoctor(report([diskFull]));
+    renderPage(<DoctorRoute />);
+    await loaded();
+    expect(root().querySelector('[data-dr-ops-running]')).toBeNull();
   });
 });

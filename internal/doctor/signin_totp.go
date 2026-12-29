@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Authenticator-app checks (contract §14.5, authenticator codes): the
@@ -17,12 +18,26 @@ import (
 // pc_method totp in the last 24 h (nil = unknown); Day is today
 // (yyyy-mm-dd, UTC), the guessing findings' fingerprint subject. Capped:
 // the read stopped at its 1,000-event cap (review M1): the counts are
-// lower bounds, still judged.
+// lower bounds, still judged. NamesStale: Keycloak's users weren't listed
+// for this run (an instance operation runs, or the last listing timed
+// out within a minute): Wrong's usernames come from the last good
+// listing of NamesAt, and an id it doesn't map from that user's own
+// lookup (never the event's typed username), judged the same; the
+// guessing findings' Why says how old the names are (outside Inputs: a
+// mute holds). WrongUnresolved counts, by Keycloak user id, an id whose
+// lookup failed (or past the lookup cap): still judged, its finding named
+// by the id, marked unresolved.
 type SignInTOTPIn struct {
-	PolicyDrift []string
-	Wrong       map[string]int
+	PolicyDrift     []string
+	Wrong           map[string]int
+	WrongUnresolved map[string]int
+	// NotLookedUp: the WrongUnresolved ids that were never looked up (over
+	// the per-run cap); the others' lookups failed.
+	NotLookedUp map[string]bool
 	Capped      bool
 	Day         string
+	NamesStale  bool
+	NamesAt     time.Time
 }
 
 // The authenticator-app kinds.
@@ -36,6 +51,10 @@ const (
 
 // TOTPGuessingThreshold is how many wrong codes in 24 h make a finding.
 const TOTPGuessingThreshold = 20
+
+// TOTPLookupMax is how many unmapped accounts one guessing check looks up
+// on their own (the rest stay unresolved, named by id).
+const TOTPLookupMax = 20
 
 func init() {
 	Register(signInTOTPDriftCheck{})
@@ -102,17 +121,45 @@ func (signInTOTPGuessingCheck) Run(in *Inputs) []Finding {
 		}
 	}
 	sort.Strings(users)
+	stale := ""
+	if t.NamesStale {
+		stale = " User names are from Keycloak's listing of " + t.NamesAt.UTC().Format("2 Jan 2006 15:04 UTC") +
+			" (not listed again for this check); people added since are named by their own Keycloak lookup, or by their Keycloak id."
+	}
 	var out []Finding
 	for _, u := range users {
 		n := t.Wrong[u]
 		out = append(out, Finding{
 			FP: Fingerprint(KindSignInTOTPGuessing, u, t.Day), Kind: KindSignInTOTPGuessing, Severity: Warning,
 			Title:   fmt.Sprintf("Someone is guessing %s's authenticator codes.", u),
-			Why:     fmt.Sprintf("In the last 24 hours %s's password was accepted and then the authenticator code was wrong %d times. Someone may know the password.", u, n),
+			Why:     fmt.Sprintf("In the last 24 hours %s's password was accepted and then the authenticator code was wrong %d times. Someone may know the password.", u, n) + stale,
 			Persons: []string{u},
 			Class:   FixExplain,
 			Steps:   []string{fmt.Sprintf("change %s's password; the password was right and the code was wrong %d times", u, n)},
 			Inputs:  Digest([]any{u, n, t.Day}),
+		})
+	}
+	ids := make([]string, 0, len(t.WrongUnresolved))
+	for id, n := range t.WrongUnresolved {
+		if n >= TOTPGuessingThreshold {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		n := t.WrongUnresolved[id]
+		why := "Keycloak couldn't be asked for the account's username right now."
+		if t.NotLookedUp[id] {
+			why = fmt.Sprintf("Its username was not looked up (over %d in one run).", TOTPLookupMax)
+		}
+		out = append(out, Finding{
+			FP: Fingerprint(KindSignInTOTPGuessing, "keycloak-id:"+id, t.Day), Kind: KindSignInTOTPGuessing, Severity: Warning,
+			Title: fmt.Sprintf("Someone is guessing the authenticator codes of Keycloak user %s (name unresolved).", id),
+			Why: fmt.Sprintf("In the last 24 hours this account's password was accepted and then the authenticator code was wrong %d times. Someone may know the password. "+
+				"%s", n, why) + stale,
+			Class:  FixExplain,
+			Steps:  []string{fmt.Sprintf("In Keycloak (Users), open the user with id %s and change that person's password; the password was right and the code was wrong %d times", id, n)},
+			Inputs: Digest([]any{"keycloak-id:" + id, n, t.Day}),
 		})
 	}
 	return out

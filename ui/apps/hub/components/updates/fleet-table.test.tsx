@@ -186,6 +186,45 @@ describe('<FleetTable>', () => {
     expect(q('[data-upd-one="immich"]')).toBeEnabled();
   });
 
+  it('Update… says Checking… (disabled, aria-busy) until the fresh preview is in; the confirm then has its plan_hash', async () => {
+    const list = fleetList();
+    let release!: () => void;
+    const starts: unknown[] = [];
+    let previews = 0;
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json(list),
+      'GET /api/instances/immich/update': async () => {
+        previews += 1;
+        await new Promise<void>((r) => (release = r));
+        return json(heldMajor({ instance: 'immich', kind: 'minor', plan_hash: 'fresh-hash' }));
+      },
+      'POST /api/instances/immich/update': async (req) => {
+        starts.push(await req.json());
+        return json({ op_id: 'op1', op: 'update', instance: 'immich', poll: '/api/instances/immich/op?op_id=op1' }, 202);
+      },
+      'GET /api/instances/immich/op': () => json(running()),
+    });
+    renderFleet(list);
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    const one = () => q<HTMLButtonElement>('[data-upd-one="immich"]')!;
+    await userEvent.click(one());
+    await waitFor(() => expect(one()).toHaveTextContent('Checking…'));
+    expect(one()).toBeDisabled();
+    expect(one()).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // A second click while checking reads no second preview.
+    await userEvent.click(one());
+    expect(previews).toBe(1);
+
+    release();
+    const dialog = await screen.findByRole('dialog');
+    expect(one()).toHaveTextContent('Update…');
+    expect(one()).not.toHaveAttribute('aria-busy');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update immich' }));
+    await waitFor(() => expect(starts).toEqual([{ plan_hash: 'fresh-hash' }]));
+  });
+
   it('status is text; at most two badges per row', async () => {
     serve(fleetList());
     renderFleet(fleetList());

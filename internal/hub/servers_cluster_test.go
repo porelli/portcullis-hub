@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/portcullis/hub/internal/jsonstrict"
+	"github.com/portcullis/hub/internal/mailprovider"
 	"github.com/portcullis/hub/internal/nodeadm"
 	"github.com/portcullis/hub/internal/nodeagent"
 	"github.com/portcullis/hub/internal/runtime"
@@ -840,6 +841,43 @@ func TestNodeadmStatusesMapped(t *testing.T) {
 	}
 	if err := nodeadmErr(&nodeadm.APIError{Status: 503, Kind: "not_leader", Text: "this nodeadm isn't the leader: retry"}); errStatus(err) != 503 || err.Error() != "nodeadm: this nodeadm isn't the leader: retry" {
 		t.Errorf("503: %v", err)
+	}
+	// Review #149: an upstream 401 never reaches the browser (the UI
+	// reads an /api/ 401 as a lost session).
+	if err := nodeadmErr(&nodeadm.APIError{Status: 401, Text: "unauthorized"}); errStatus(err) != 502 || err.Error() != "nodeadm refused the Hub's credentials" {
+		t.Errorf("401: %v", err)
+	}
+	if err := nodeadmErr(&nodeadm.APIError{Status: 409, Text: "busy"}); errStatus(err) != 409 {
+		t.Errorf("409: %v", err)
+	}
+}
+
+// TestMailTestErrMapped (review #149): the provider's 401 is a 502 (never
+// the browser's lost-session 401); its other 4xx pass through; the rest
+// is a 503.
+func TestMailTestErrMapped(t *testing.T) {
+	if err := mailTestErr(&mailprovider.APIError{Status: 401, Msg: "bad token"}); errStatus(err) != 502 || !strings.Contains(err.Error(), "refused the Hub's credentials") {
+		t.Errorf("401: %v", err)
+	}
+	if err := mailTestErr(&mailprovider.APIError{Status: 400, Msg: "bad address"}); errStatus(err) != 400 || err.Error() != "bad address" {
+		t.Errorf("400: %v", err)
+	}
+	if err := mailTestErr(errors.New("dial tcp: refused")); errStatus(err) != 503 {
+		t.Errorf("down: %v", err)
+	}
+}
+
+// TestMyUserOddNameIs403 (review #149): a forwarded name that isn't a
+// username is a refusal (403), not a lost session; no name at all is 401.
+func TestMyUserOddNameIs403(t *testing.T) {
+	if _, err := myUser("bob@example.org"); errStatus(err) != 403 {
+		t.Errorf("odd name: %v", err)
+	}
+	if _, err := myUser("  "); errStatus(err) != 401 {
+		t.Errorf("no name: %v", err)
+	}
+	if u, err := myUser(" Bob "); err != nil || u != "bob" {
+		t.Errorf("bob: %q %v", u, err)
 	}
 }
 
