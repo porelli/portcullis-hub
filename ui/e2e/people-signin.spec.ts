@@ -238,8 +238,12 @@ for (const theme of ['dark', 'light'] as const) {
         const p = new URL(r.url()).pathname;
         if ((STEP_UP_REFUSED as readonly string[]).includes(p)) refused.push(`${p} ${r.status()}`);
       });
+      // An aborted API call (the lost-session abort, Traefik's 499).
       const failed: string[] = [];
-      page.on('requestfailed', (r) => failed.push(new URL(r.url()).pathname));
+      page.on('requestfailed', (r) => {
+        const p = new URL(r.url()).pathname;
+        if (/^(?:\/vpn)?\/api\//.test(p)) failed.push(p);
+      });
 
       const routes = await openSignIn(page, 'weak');
       // The refusals arrive and show as refusals, never as success.
