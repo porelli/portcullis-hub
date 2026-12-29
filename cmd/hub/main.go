@@ -638,6 +638,8 @@ func main() {
 	// VPN providers' oidc_sub owners (contract §3.3).
 	h.SetVPNKeycloak(kc)
 	h.SetTOTPKeycloak(kc)
+	// Keycloak-local accounts outside the directory (doctor, §14.5).
+	h.SetKeycloakAccounts(kc)
 	// The Live page's reads (contract §11.13).
 	h.SetLiveKeycloak(kc)
 	h.SetFreshAuthClient(func(ctx context.Context) error {

@@ -349,8 +349,8 @@ func TestPasswordRules(t *testing.T) {
 	if counts[signin.Password] != 1 {
 		t.Errorf("password count = %d", counts[signin.Password])
 	}
-	if total != len(inv.People) {
-		t.Errorf("people total = %d, want %d (the inventory's)", total, len(inv.People))
+	if total != 3 {
+		t.Errorf("people total = %d, want 3 (the directory's: admin, ann, bob; never portcullis-hub)", total)
 	}
 
 	// The lockout guard, driven by real saves: the Hub on a password-only

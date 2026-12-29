@@ -28,7 +28,10 @@ The exact formats are in
 | **YubiKey certificate** | 4.0 | The certificate stored on a YubiKey ([Certificates](../setup/certificates.md)) | on |
 
 Settings → Sign-in shows each method with its strength and how many people
-have it set up. A method that is off is never offered and never accepted, and
+have it set up, out of the people on the People page. An account only
+Keycloak has (one made in Keycloak's admin console, a client's service
+account) never counts; the doctor's `signin_keycloak_local_account` warning
+names each account made in Keycloak that the directory doesn't have. A method that is off is never offered and never accepted, and
 people can't set it up. You can't switch off a method an enabled template
 needs, i.e. one without which the template would have no way in left: the
 dialog lists the templates and what uses them (the default, apps, core
