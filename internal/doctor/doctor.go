@@ -328,6 +328,10 @@ type Inputs struct {
 	// SignInTOTP: the authenticator-app kinds' inputs (signin_totp.go;
 	// nil = they couldn't be gathered: none fire).
 	SignInTOTP *SignInTOTPIn
+	// SignInAccounts: the Keycloak-local accounts and the directory's
+	// people (signin_accounts.go; nil = they couldn't be gathered: none
+	// fire).
+	SignInAccounts *SignInAccountsIn
 	// Mail: the mail kinds' inputs (mail.go; nil = PORTCULLIS_MAIL off:
 	// none fire; Unavailable: mailctl couldn't be read, no mail findings
 	// and Report.MailUnavailable).

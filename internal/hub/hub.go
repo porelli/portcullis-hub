@@ -675,6 +675,8 @@ type Hub struct {
 	freshRecheckT refreshThrottle
 	// totpDoc wires the authenticator-app doctor kinds (doctor_totp.go).
 	totpDoc totpDoctor
+	// kcAccountsDoc: the Keycloak-local accounts check (doctor_kcaccounts.go).
+	kcAccountsDoc kcAccountsDoctor
 	// totpNames: the doctor's Keycloak user listing, shared and paused
 	// (doctor_totp.go).
 	totpNames totpNamesCache

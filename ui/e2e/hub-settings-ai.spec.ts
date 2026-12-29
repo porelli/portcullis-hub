@@ -274,7 +274,12 @@ for (const theme of ['dark', 'light'] as const) {
       await expectKeyOnlyIn(page, routes, AZURE_KEY, '/api/ai/providers/azure-eu/secrets/key');
       await expect(status(page)).toHaveText('AI support is on · 2 of 3 clients offered · 3 model providers');
 
-      // The new provider, unused: deleted after its dialog.
+      // The new provider, unused: deleted after its dialog. On a phone the
+      // saved toast can sit over the row's Delete, and a pointer left on it
+      // (where the sheet's Add provider was) pauses its timer: the click
+      // would wait on it forever. Move off it and let it go first.
+      await page.mouse.move(0, 0);
+      await expect(toast(page, 'Model provider azure-eu saved.')).toBeHidden({ timeout: 15_000 });
       await (await deleteControl(page, 'azure-eu')).click();
       const del = dialog(page, 'Delete the model provider Azure EU (azure-eu)?');
       await expect(del).toContainText('Its secrets are removed.');
