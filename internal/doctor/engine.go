@@ -45,6 +45,11 @@ type engineCheck struct{ kind string }
 
 func (c engineCheck) Kind() string { return c.kind }
 
+// FromScan: unmapped_owner and selinux_label_missing judge the disk scans.
+func (c engineCheck) FromScan() bool {
+	return c.kind == KindUnmappedOwner || c.kind == KindSELinuxLabelMissing
+}
+
 func (c engineCheck) Run(in *Inputs) []Finding {
 	if in.Engine == nil || in.Engine.Runtime != "podman" {
 		return nil
