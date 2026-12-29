@@ -791,16 +791,15 @@ function isSessionLost(request: Request, response: Response): boolean {
   // /api/ as API routes (OAUTH2_PROXY_API_ROUTES: 401, not a 302), and the
   // Hub's own 401 is only "no signed-in user". Refusals are 403.
   if (API_PATH.test(pathname) && response.status === 401) return true;
-  if (API_PATH.test(pathname) && response.status !== 204) {
+  // Otherwise only a 2xx can be oauth2-proxy's sign-in page (its 200). Any
+  // other answer is the server's own: a 403 of any content type is a
+  // refusal (group-gate's "needs a stronger sign-in" page on a weak session
+  // included), never a lost session, and unwrap still throws it as refused;
+  // HTML 4xx is an error and HTML 5xx unavailable.
+  if (API_PATH.test(pathname) && response.ok && response.status !== 204) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-    if (mediaType(contentType) === 'text/html') {
-      // HTML 5xx is not a session loss: the Hub is unavailable, not signed out.
-      if (response.status >= 500 && response.status <= 599) return false;
-      return true;
-    }
-    if (response.ok && contentType && !contentType.includes('application/json')) {
-      return true;
-    }
+    if (mediaType(contentType) === 'text/html') return true;
+    if (contentType && !contentType.includes('application/json')) return true;
   }
 
   return false;
