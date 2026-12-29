@@ -228,11 +228,10 @@ for (const theme of ['dark', 'light'] as const) {
     });
 
     test('weak session: step-up 403 pages are refusals, the page stays usable', async ({ page, pageErrors }) => {
-      // Every main-frame navigation and every reply to the refused reads.
-      const navigations: string[] = [];
-      page.on('framenavigated', (f) => {
-        if (f === page.mainFrame()) navigations.push(f.url());
-      });
+      // Every document load (a reload is another; the router's same-document
+      // history updates are not) and every reply to the refused reads.
+      let loads = 0;
+      page.on('load', () => loads++);
       const refused: string[] = [];
       page.on('response', (r) => {
         const p = new URL(r.url()).pathname;
@@ -246,6 +245,8 @@ for (const theme of ['dark', 'light'] as const) {
       });
 
       const routes = await openSignIn(page, 'weak');
+      // A reload would drop this.
+      await page.evaluate(() => ((window as unknown as { pcWeakMark?: number }).pcWeakMark = 1));
       // The refusals arrive and show as refusals, never as success.
       await expect(page.locator('[data-msi-mail]')).toContainText(
         'Mail passwords aren’t available: Request failed (HTTP 403)'
@@ -254,7 +255,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect.poll(() => refused.some((x) => x === '/vpn/api/devices 403')).toBe(true);
       // Not a lost session: no reload, no read aborted, the page goes on.
       await page.waitForTimeout(500);
-      expect(navigations).toHaveLength(1);
       expect(failed).toEqual([]);
       await expect(page.locator('[data-msi-method]')).toHaveCount(7);
       await page.locator('[data-msi-act="pw-change"]').click();
@@ -262,7 +262,15 @@ for (const theme of ['dark', 'light'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Change your password' })).toHaveCount(0);
       expect(routes.viewReads.length).toBeGreaterThan(0);
-      expect(navigations).toHaveLength(1);
+      // No reload: one document load, the mark kept, and the client never
+      // stamped a lost-session reload.
+      expect(loads).toBe(1);
+      expect(
+        await page.evaluate(() => ({
+          mark: (window as unknown as { pcWeakMark?: number }).pcWeakMark,
+          stamp: window.sessionStorage.getItem('pc-session-lost-reload'),
+        }))
+      ).toEqual({ mark: 1, stamp: null });
       await checks(page);
       allowFailedLoad(pageErrors, 403);
     });
