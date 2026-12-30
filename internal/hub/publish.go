@@ -94,6 +94,9 @@ func (h *Hub) publishWith(parent context.Context, d publish.Doc, data []byte) er
 func (h *Hub) publishLocked(parent context.Context, d publish.Doc, data []byte) error {
 	ctx, cancel := publishContext(parent)
 	defer cancel()
+	// Unknown until this publish succeeds: a failed or timed-out update
+	// may or may not have reached the object (publishedLocked).
+	h.setKnown(d, "")
 	if err := h.pub.Precheck(d, data); err != nil {
 		if errors.Is(err, publish.ErrTooLarge) {
 			log.Printf("publish: %s is %d bytes, over %d: not published, readers keep the last good one", d, len(data), publish.MaxDoc)
@@ -109,15 +112,33 @@ func (h *Hub) publishLocked(parent context.Context, d publish.Doc, data []byte) 
 		return err
 	}
 	h.synced(d)
+	h.setKnown(d, publish.Rev(data))
 	return nil
 }
 
+// setKnown records the bytes (their Rev; "" = unknown) this process last
+// published as d with a confirmed success. Caller holds d's lock.
+func (h *Hub) setKnown(d publish.Doc, rev string) {
+	h.pubSync.mu.Lock()
+	defer h.pubSync.mu.Unlock()
+	if rev == "" {
+		delete(h.pubSync.known, d)
+		return
+	}
+	if h.pubSync.known == nil {
+		h.pubSync.known = map[publish.Doc]string{}
+	}
+	h.pubSync.known[d] = rev
+}
+
 // publishIfChanged is publish, skipped when d is already published with
-// exactly data: the Hub's own copy (Docker and Podman: the file readers
-// read; Kubernetes: the mirror the object follows) holds these bytes as
-// a regular file with mode, and no retry of d is owed (the object may
-// differ from the copy). Anything else — no copy, another mode, a read
-// error, a sink without files — publishes.
+// exactly data: this process's last publish of d succeeded with these
+// bytes (nothing failed, timed out or was withdrawn since — an update
+// that errored may still have reached the object), the Hub's own copy
+// (Docker and Podman: the file readers read; Kubernetes: the mirror the
+// object follows) holds them as a regular file with mode, and no retry
+// of d is owed. Anything else — no copy, another mode, a read error, a
+// sink without files, a fresh start — publishes.
 func (h *Hub) publishIfChanged(d publish.Doc, data []byte, mode os.FileMode) error {
 	mu := h.docLock(d)
 	mu.Lock()
@@ -133,8 +154,9 @@ func (h *Hub) publishIfChanged(d publish.Doc, data []byte, mode os.FileMode) err
 func (h *Hub) publishedLocked(d publish.Doc, data []byte, mode os.FileMode) bool {
 	h.pubSync.mu.Lock()
 	_, owed := h.pubSync.owed[d]
+	known := h.pubSync.known[d]
 	h.pubSync.mu.Unlock()
-	if owed || len(data) == 0 {
+	if owed || len(data) == 0 || known != publish.Rev(data) {
 		return false
 	}
 	p := h.ownCopyPath(d)
@@ -211,6 +233,7 @@ func (h *Hub) unpublish(d publish.Doc) error {
 	defer mu.Unlock()
 	ctx, cancel := publishContext(context.Background())
 	defer cancel()
+	h.setKnown(d, "")
 	restore, err := h.copyFirst(d, func() error { return h.pubMirror.Remove(context.Background(), d) })
 	if err != nil {
 		return err
@@ -230,6 +253,9 @@ type pubSync struct {
 	mu    sync.Mutex
 	locks map[publish.Doc]*sync.Mutex
 	owed  map[publish.Doc]func() error
+	// known: Rev of the bytes last published with a confirmed success
+	// (setKnown; absent = unknown).
+	known map[publish.Doc]string
 }
 
 func (h *Hub) docLock(d publish.Doc) *sync.Mutex {

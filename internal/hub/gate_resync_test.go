@@ -13,6 +13,7 @@ import (
 
 	"github.com/portcullis/hub/internal/aigate"
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/publish"
 )
 
 // Directory changes made straight in LLDAP fire no Hub trigger: the
@@ -250,11 +251,21 @@ func TestGateResyncWriteReadFailsKeepsFile(t *testing.T) {
 		}
 		return DirectorySnapshot{Membership: m}, nil
 	}, nil)
+	// No kick queued from the set-up: after the start write the only
+	// directory reads are the resync checks'.
+	select {
+	case <-g.h.dirKick:
+	default:
+	}
 	runDirSync(t, g.h)
 	waitFor(t, 5*time.Second, "the first gate file", func() bool {
 		return slices.Equal(g.population(t, resyncGiteaURL), []string{"alice", "bob"})
 	})
+	waitFor(t, 5*time.Second, "the start write recorded", func() bool { return g.h.gateBuiltFrom.Load() != nil })
 	g.h.policyWriteMu.Lock()
+	if len(g.h.dirKick) != 0 {
+		t.Fatal("a policy write is queued")
+	}
 	before := g.gateBytes(t)
 	// The next read (a check) sees carol; every read after it fails.
 	g.people.addGroup("users_gitea", "carol")
@@ -271,5 +282,77 @@ func TestGateResyncWriteReadFailsKeepsFile(t *testing.T) {
 	time.Sleep(10 * resyncTick)
 	if d := reads.Load() - n; d != 0 {
 		t.Errorf("checks read the directory %d times while the stale retry is pending", d)
+	}
+}
+
+// A name deleted and created again within one tick, back in the same
+// groups: only the account uuid differs, and that alone is a change — a
+// policy write runs (the gate file's bytes may be the same; the policy
+// file is rewritten and the new membership recorded).
+func TestGateResyncUUIDOnlyChange(t *testing.T) {
+	withResyncTick(t)
+	g := newGateFixture(t, nil)
+	runDirSync(t, g.h)
+	waitFor(t, 5*time.Second, "the first gate file", func() bool { return g.h.gateBuiltFrom.Load() != nil })
+	g.h.policyWriteMu.Lock()
+	first := *g.h.gateBuiltFrom.Load()
+	pol0, err := os.Stat(g.h.policyPath())
+	g.h.policyWriteMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.people.set(func(p *fakePeople) {
+		if p.uuids == nil {
+			p.uuids = map[string]string{}
+		}
+		p.uuids["bob"] = "uuid-bob-recreated"
+	})
+	waitFor(t, withinTicks, "a write for the new account", func() bool {
+		g.h.policyWriteMu.Lock()
+		defer g.h.policyWriteMu.Unlock()
+		pol1, err := os.Stat(g.h.policyPath())
+		fp := g.h.gateBuiltFrom.Load()
+		return err == nil && !os.SameFile(pol0, pol1) && fp != nil && *fp != first
+	})
+}
+
+// After a publish that failed (on Kubernetes an update that errored may
+// still have reached the object), equal bytes on disk aren't trusted: the
+// next write publishes again.
+func TestPublishIfChangedAfterFailedPublish(t *testing.T) {
+	g := newGateFixture(t, nil)
+	if err := g.h.WritePolicy(); err != nil {
+		t.Fatal(err)
+	}
+	gatePath := filepath.Join(g.data, aigate.GateFileName)
+	data := mustRead(t, gatePath)
+	fs, ok := g.h.pub.Sink.(publish.FileSink)
+	if !ok {
+		t.Fatalf("sink %T", g.h.pub.Sink)
+	}
+	dir := fs.Dirs[publish.MCPGate]
+	fs.Dirs[publish.MCPGate] = filepath.Join(g.data, "missing", "dir")
+	other := append(bytes.TrimRight(slices.Clone(data), "\n"), ' ', '\n')
+	if err := g.h.publishIfChanged(publish.MCPGate, other, aigate.FileMode); err == nil {
+		t.Fatal("the publish into a missing directory succeeded")
+	}
+	fs.Dirs[publish.MCPGate] = dir
+	st0, err := os.Stat(gatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.h.publishIfChanged(publish.MCPGate, data, aigate.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	st1, err := os.Stat(gatePath)
+	if err != nil || os.SameFile(st0, st1) {
+		t.Errorf("equal bytes after a failed publish weren't published again (%v)", err)
+	}
+	// Published with success now: the next equal write is skipped.
+	if err := g.h.publishIfChanged(publish.MCPGate, data, aigate.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	if st2, err := os.Stat(gatePath); err != nil || !os.SameFile(st1, st2) {
+		t.Errorf("equal bytes after a successful publish were written again (%v)", err)
 	}
 }
