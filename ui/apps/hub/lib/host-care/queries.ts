@@ -39,6 +39,16 @@ export function useSaveHostSettings(serverId: string) {
 }
 
 /**
+ * PUT /api/servers/{id}/hostcare/node {"enabled": false}: a Kubernetes
+ * node's host care off (§21.16). There is no "on" (U2).
+ */
+export async function turnOffHostCare(serverId: string): Promise<void> {
+  await unwrap<void>(
+    await api.PUT('/api/servers/{id}/hostcare/node', { params: { path: { id: serverId } }, body: { enabled: false } })
+  );
+}
+
+/**
  * POST /api/servers/{id}/hostcare/reboot, always with a fresh sign-in. Call
  * the returned function from the click itself: the sign-in popup opens before
  * any await (so this is no useMutation, which starts its function later).

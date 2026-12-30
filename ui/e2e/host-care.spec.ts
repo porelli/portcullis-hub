@@ -16,7 +16,11 @@
  *   sign-in (one POST with the proof);
  *   a cancelled sign-in shows nothing and sends nothing;
  * - read only while impersonating; the kernel groups (5, then Show all);
- *   no sideways scroll; no axe violations in either theme.
+ *   no sideways scroll; no axe violations in either theme;
+ * - Kubernetes (plan 05): one card per cluster node, "Turn host care off"
+ *   with a confirm and no "turn on" anywhere, the off text with the
+ *   on-node commands and "Turned off by", the node's own windows, the
+ *   pinned zone and the maintenance state, "Settings apply to every node".
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
@@ -29,8 +33,11 @@ import {
   POSTPONED_TEXT,
   REFUSED_GRACE,
   routeHostCare,
+  routeKubeHostCare,
   type HostCareRoutes,
   type HostCareScenario,
+  type KubeHostCareRoutes,
+  type KubeHostCareScenario,
 } from './host-care-fixtures';
 import { expectReadOnly, openPage } from './plan5-fixtures';
 
@@ -302,6 +309,103 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('dialog')).toBeHidden();
     const dlg = await rebootDialog(page, 'Reboot now');
     await expect(dlg).toContainText(NOW_TEXT);
+    await expectNoA11yViolations(page);
+  });
+}
+
+// ── Kubernetes (plan 05): every cluster node through nodeadm ──
+
+const KUBE_OFF_LINE = (name: string) =>
+  `Host care is off on ${name}. To turn it on, run sudo nodeagent hostcare enable on that node ` +
+  '(or ./portcullis host enable on the install host, or join it with --hostcare).';
+
+async function openKube(page: Page, scenario: KubeHostCareScenario): Promise<KubeHostCareRoutes> {
+  const routes = await routeKubeHostCare(page, scenario);
+  await openPage(page, 'doctor/', '#doctor-root', 'Doctor');
+  await expect(section(page).getByRole('heading', { name: 'Host care' })).toBeVisible();
+  await expect(card(page, 'n1')).toBeVisible();
+  return routes;
+}
+
+test('kube node turn off (no turn on control)', async ({ page }) => {
+  const routes = await openKube(page, 'kube_nodes');
+  // One card per cluster node; the primary is no host here, the enrolling node has none.
+  for (const id of ['n1', 'n2', 'n3']) await expect(card(page, id)).toBeVisible();
+  await expect(section(page).locator('[data-hc-card]')).toHaveCount(3);
+  expect(routes.reads('/api/servers/primary/hostcare')).toBe(0);
+  expect(routes.reads('/api/servers/n4/hostcare')).toBe(0);
+  await expect(section(page).getByRole('button', { name: /turn (host care )?on|enable/i })).toHaveCount(0);
+
+  await card(page, 'n2').getByRole('button', { name: 'Turn host care off' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Turn host care off on NUC 2?' });
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('It can only be turned on again on the node itself.');
+  expect(routes.offs).toHaveLength(0);
+  await dlg.getByRole('button', { name: 'Turn off' }).click();
+  await expect(dlg).toBeHidden();
+  expect(routes.offs).toEqual([{ id: 'n2', body: { enabled: false } }]);
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Host care is being turned off on NUC 2.' })).toBeVisible();
+  // Read again: off, and still no way to turn it on from here.
+  await expect(card(page, 'n2').locator('[data-hc-state="off"]')).toHaveText(KUBE_OFF_LINE('NUC 2'));
+  await expect(card(page, 'n2').getByRole('button')).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});
+
+test('off node shows turned off by and the on-node command', async ({ page }) => {
+  await openKube(page, 'kube_node_turned_off_by');
+  const off = card(page, 'n2');
+  await expect(off.locator('[data-hc-state="off"]')).toHaveText(KUBE_OFF_LINE('NUC 2'));
+  await expect(off.locator('code')).toHaveText(['sudo nodeagent hostcare enable', './portcullis host enable']);
+  await expect(off.locator('[data-hc-off-by]')).toHaveText('Turned off by alice at 21 Dec 2026, 09:30 UTC');
+  await expect(off.getByRole('button')).toHaveCount(0);
+  await expect(off.locator('[data-hc-badge]')).toHaveCount(0);
+});
+
+test('a node turned off on itself shows no turned off by', async ({ page }) => {
+  await openKube(page, 'kube_node_off');
+  await expect(card(page, 'n2').locator('[data-hc-state="off"]')).toHaveText(KUBE_OFF_LINE('NUC 2'));
+  await expect(card(page, 'n2').locator('[data-hc-off-by]')).toHaveCount(0);
+});
+
+test('windows show self-entries', async ({ page }) => {
+  await openKube(page, 'kube_windows');
+  const rows = card(page, 'n1').locator('[data-hc-windows] li');
+  await expect(rows).toHaveText([
+    '20 Dec 2026, 03:00 CET – 20 Dec 2026, 03:25 CET, in its window',
+    '22 Dec 2026, 11:50 CET – still open, for a reboot request',
+  ]);
+  await expect(card(page, 'n1').locator('[data-hc-window="open"]')).toHaveCount(1);
+  await expect(card(page, 'n2').locator('[data-hc-windows] li')).toHaveText(['13 Dec 2026, 03:00 CET – 13 Dec 2026, 03:30 CET, in its window']);
+  await expect(card(page, 'n3').locator('[data-hc-windows]')).toHaveCount(0);
+});
+
+test('zone shown next to the window', async ({ page }) => {
+  await openKube(page, 'kube_maintenance_wanted');
+  await expect(card(page, 'n1').locator('[data-hc-zone]')).toHaveText("Window times in Europe/Rome (from the node's first report)");
+  await expect(card(page, 'n1').locator('[data-hc-maintenance]')).toHaveText("Maintenance: waiting for nodeadm's window");
+  await expect(card(page, 'n2').locator('[data-hc-maintenance]')).toHaveCount(0);
+});
+
+test('settings sheet says every node', async ({ page }) => {
+  const routes = await openKube(page, 'kube_nodes');
+  await card(page, 'n3').getByRole('button', { name: 'Change settings' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Host care on Hetzner' });
+  await expect(sheet.locator('[data-hc-sheet-cluster]')).toHaveText(
+    "Settings apply to every node. Nodes reboot one at a time, in nodeadm's maintenance window."
+  );
+  await expect(sheet).toContainText('In the server’s time zone (Europe/Rome).');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  expect(routes.puts).toHaveLength(1);
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`kube cards have no a11y violations (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => window.localStorage.setItem('pc-theme', t), theme);
+    await openKube(page, 'kube_windows');
+    await expectNoA11yViolations(page);
+    await card(page, 'n2').getByRole('button', { name: 'Turn host care off' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoA11yViolations(page);
   });
 }

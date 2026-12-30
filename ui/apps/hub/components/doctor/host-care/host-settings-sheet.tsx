@@ -36,7 +36,7 @@ import {
   useCanWrite,
   useMediaQuery,
 } from '@portcullis/ui';
-import type { HostCareModel, HostCareView } from '../../../lib/host-care/model';
+import { KUBE_SETTINGS_LINE, type HostCareModel, type HostCareView } from '../../../lib/host-care/model';
 import { useSaveHostSettings } from '../../../lib/host-care/queries';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
 import { staleWarning } from './reboot-dialog';
@@ -66,6 +66,8 @@ export interface HostSettingsSheetProps {
   name: string;
   view: HostCareView;
   model: HostCareModel;
+  /** A Kubernetes node: the settings are the cluster's (§21.16). */
+  kube?: boolean;
   /** The last read failed: what the card shows is old. */
   failed?: boolean;
   onClose: () => void;
@@ -91,7 +93,7 @@ export function settingsRefusal(err: unknown): string | null {
   return r.text;
 }
 
-export function HostSettingsSheet({ server, name, view, model, failed = false, onClose }: HostSettingsSheetProps) {
+export function HostSettingsSheet({ server, name, view, model, kube = false, failed = false, onClose }: HostSettingsSheetProps) {
   const warning = sheetWarning(view, model, failed);
   const wide = useMediaQuery('(min-width: 768px)');
   const canWrite = useCanWrite();
@@ -110,7 +112,8 @@ export function HostSettingsSheet({ server, name, view, model, failed = false, o
   };
   const ro = !canWrite;
   const problem = formProblem(form);
-  const tz = view.status?.tz;
+  // Kubernetes: the zone nodeadm pinned for this node's window (P6).
+  const tz = (kube && view.zone) || view.status?.tz;
   const lengths = LENGTHS.includes(form.minutes) ? LENGTHS : [...LENGTHS, form.minutes].sort((a, b) => a - b);
 
   const set = (patch: Partial<SettingsForm>) => {
@@ -144,6 +147,11 @@ export function HostSettingsSheet({ server, name, view, model, failed = false, o
           <SheetDescription>
             How host care updates and reboots this server. The host applies new settings on its next run.
           </SheetDescription>
+          {kube ? (
+            <p data-hc-sheet-cluster="" className="text-sm font-medium">
+              {KUBE_SETTINGS_LINE} Nodes reboot one at a time, in nodeadm&apos;s maintenance window.
+            </p>
+          ) : null}
         </SheetHeader>
         {warning ? (
           <p data-hc-sheet-stale="" className="rounded border border-warn/40 bg-warn/10 px-3 py-2 text-sm [overflow-wrap:anywhere]">
