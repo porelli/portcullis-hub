@@ -563,11 +563,14 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 			m.Upgraded, m.Superusers = map[string]bool{}, map[string]string{}
 		}
 		if dbupgrade.Rebuilt(s.Engine) {
+			// Touched from here: the new server writes its own index
+			// format, which the old one refuses, so a rollback empties
+			// the index again (rollbackDBUpgrade).
+			m.Upgraded[s.Service] = true
+			_ = h.writeDBMarker(id, m)
 			if key, err := h.rebuildService(ctx, id, s, owners[s.Service], p); err != nil {
 				return fail(key, err)
 			}
-			m.Upgraded[s.Service] = true
-			_ = h.writeDBMarker(id, m)
 			continue
 		}
 		if s.Engine != templates.EnginePostgres {
@@ -1156,6 +1159,23 @@ func (h *Hub) rollbackDBUpgrade(id string, p *Progress, why string) error {
 			return held(fmt.Errorf("reading %s: %w", s.Service, err))
 		}
 		pr, perr := dbupgrade.ReadProbeFor(s.Engine, files)
+		if dbupgrade.Rebuilt(s.Engine) {
+			// A derived index (no backup copy): once the op touched it,
+			// the new server may have written its own format into it
+			// (the final check ran it), which the old server refuses to
+			// start on. It is emptied again, in the old image as its
+			// owner, and the old server rebuilds it.
+			if !m.Upgraded[s.Service] {
+				continue
+			}
+			if perr != nil {
+				return held(fmt.Errorf("reading %s: %w", s.Service, perr))
+			}
+			if err := h.emptyIndex(ctx, id, s, pr.UID, pr.GID); err != nil {
+				return held(fmt.Errorf("emptying the index of %s for the old server: %w", s.Service, err))
+			}
+			continue
+		}
 		switch {
 		case perr == nil && pr.Journal == "" && (pr.Major == s.From || !dbupgrade.VersionRecorded(s.Engine)):
 			continue // untouched, or reversed

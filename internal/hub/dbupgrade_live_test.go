@@ -374,3 +374,43 @@ func TestDBUpgradeFinalCheckRedacts(t *testing.T) {
 		})
 	}
 }
+
+// Elasticsearch's rollback: the new server ran on the emptied index
+// during the check and wrote its own format into it, which the old
+// server refuses to start on (the real-Docker rollback test found
+// that). The rollback empties the index again, in the old image as its
+// owner, before the old server starts.
+func TestDBUpgradeElasticsearchRollbackEmptiesAgain(t *testing.T) {
+	const es9 = "elasticsearch:9.5.7@sha256:9595959595959595959595959595959595959595959595959595959595959595"
+	d := newMyOpFixture(t, gqFiles("elasticsearch", "9", es9, "[8, 9]", "[8]"), "8", "elasticsearch:8.19.3")
+	var once sync.Once
+	var mu sync.Mutex
+	n := 0
+	d.engine.mu.Lock()
+	d.engine.stateHook = func(id string, st docker.State) docker.State {
+		if id == "gq-db1" && len(d.jobCmds()) == 1 {
+			// ES 9 runs: it writes its index and crash-loops.
+			once.Do(func() { d.engine.setVolumeFile(gqVol, "node.lock", "", 1000) })
+			mu.Lock()
+			n++
+			d.engine.setInspect(id, docker.ContainerInfo{ID: id, RestartCount: n})
+			mu.Unlock()
+		}
+		return st
+	}
+	d.engine.mu.Unlock()
+	rec, _ := d.start()
+	if rec.OK || !rec.RolledBack || !strings.Contains(rec.Error, "it restarted") {
+		t.Fatalf("record %+v", rec)
+	}
+	cmds := d.jobCmds()
+	if len(cmds) != 2 || cmds[0] != "rebuild "+es9+" "+gqVol+" -" || cmds[1] != "rebuild elasticsearch:8.19.3 "+gqVol+" -" {
+		t.Fatalf("jobs %v", cmds)
+	}
+	if s := d.engine.jobCalls()[1].Spec; s.User != "1000:1000" {
+		t.Fatalf("job %+v", s)
+	}
+	if v := d.record(); v.Major != templates.PG(8) {
+		t.Fatalf("record %+v", v)
+	}
+}
