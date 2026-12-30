@@ -74,7 +74,17 @@ func volTar(t *testing.T) []byte {
 // backend reaches the worker's engine through its route, end to end
 // (pinned mTLS, the agent's scope checks, the wire types).
 func TestAgentBackendAgainstFakeAgent(t *testing.T) {
-	w := newWorker(t)
+	// The fixer's folder root is the test's own directory, never the
+	// host's /srv: the agent refuses a root it can't see (macOS has no
+	// /srv) and one with a symlink in its path (macOS's /var is one).
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "photos"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w := workertest.NewWorker(t, workertest.Opts{BindRoots: []string{root}})
 	// A route-coverage walk: the down keeps c1 for the calls after it.
 	w.Engine.DownRemovesUnits = false
 	b, d := w.Backend(nil)
@@ -155,7 +165,7 @@ func TestAgentBackendAgainstFakeAgent(t *testing.T) {
 	check("VolumeIn", b.VolumeIn(ctx, "app", "portcullis-app_data", "/data", bytes.NewReader(volTar(t))))
 	check("CreateVolume", b.CreateVolume(ctx, runtime.Volume{Name: "portcullis-app_data", Labels: map[string]string{docker.LabelProject: "portcullis-app"}}))
 	check("RemoveVolume", b.RemoveVolume(ctx, "portcullis-app_data"))
-	spec := fixerspec.Run{Mode: "scan", Source: "/srv/photos"}.Spec("sha256:hub", wagent.AgentBinary)
+	spec := fixerspec.Run{Mode: "scan", Source: filepath.Join(root, "photos")}.Spec("sha256:hub", wagent.AgentBinary)
 	_, err = b.RunFixer(ctx, spec, nil)
 	check("RunFixer", err)
 	if err := b.RemoveHelper(ctx, "nope"); err == nil || !docker.IsNotFound(err) {
