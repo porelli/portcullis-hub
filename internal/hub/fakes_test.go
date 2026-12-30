@@ -1516,6 +1516,29 @@ func (p *fakePeople) recreate(user string) {
 	}
 }
 
+// deleteUser deletes user's account (and so every membership); a later
+// addGroup or createUser creates the name again with a new uuid.
+func (p *fakePeople) deleteUser(user string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.users, user)
+	for _, ms := range p.members {
+		delete(ms, user)
+	}
+	if p.uuids == nil {
+		p.uuids = map[string]string{}
+	}
+	p.nextID++
+	p.uuids[user] = fmt.Sprintf("uuid-%s-%d", user, p.nextID)
+}
+
+// createUser creates user (no groups).
+func (p *fakePeople) createUser(user string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.users[user] = true
+}
+
 // removeMember takes user out of group.
 func (p *fakePeople) removeMember(group, user string) {
 	p.mu.Lock()

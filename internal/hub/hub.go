@@ -865,8 +865,13 @@ type Hub struct {
 	// unknown: none listed); gateStale = the last gate write failed (the
 	// directory sync loop retries); callerDigests = sha256 of each caller
 	// secret last encrypted (under policyWriteMu); aiCreds the store.
+	// gateBuiltFrom = the fingerprint of the directory membership the
+	// published mcp-gate.json was built from (nil: none, or the last
+	// write didn't publish; the sync loop's resync check compares it,
+	// gate_resync.go).
 	aiHealth      map[string]bool
 	gateStale     atomic.Bool
+	gateBuiltFrom atomic.Pointer[string]
 	callerDigests map[string]string
 	credsOnce     sync.Once
 	aiCreds       *aiCredStore
