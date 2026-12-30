@@ -65,14 +65,17 @@ func (n hubNodeadm) PutRunningOps(ctx context.Context, o hostcare.RunningOps) er
 }
 
 // HostCareOnNodeText is the only answer to turning host care on from the
-// Hub or the Hub's CLI (§21.16, U2).
+// Hub or the Hub's CLI (§21.16, U2). It names nodeagent's full path
+// (R47): join.sh installs only /usr/local/lib/portcullis/nodeagent, which
+// isn't on sudo's secure_path.
 const HostCareOnNodeText = "host care is turned on on the node itself: ./portcullis host enable on the install host, " +
-	"sudo nodeagent hostcare enable on another node, or the join command's --hostcare"
+	"sudo /usr/local/lib/portcullis/nodeagent hostcare enable on another node, or the join command's --hostcare"
 
-// HostCareSeqExhaustedText is the 409 (exit 1 from `hub hostcare
-// settings`) once the cluster's settings seq is at its bound (R30,
-// seq_exhausted; the reset path is NodeadmAnswer.NextSeq's).
-const HostCareSeqExhaustedText = "host-care settings seq is exhausted: see the reset path"
+// HostCareSeqExhaustedText is the plain-text 409 (exit 1 from `hub
+// hostcare settings`) once the cluster's settings seq is at its bound
+// (R30; the reset path is NodeadmAnswer.NextSeq's, documented on the docs
+// site, R48 m5).
+const HostCareSeqExhaustedText = "host-care settings seq is exhausted: see the Host care page, section 'Settings seq exhausted', on the docs site"
 
 // hostCareKubeErr is a nodeadm host-care error as the routes answer it.
 func hostCareKubeErr(node string, err error) error {
@@ -212,8 +215,6 @@ type HostCareNode struct {
 	Enabled bool                `json:"enabled"`
 	Status  *hostcare.Status    `json:"status"`
 	LastOff *hostcare.OffRecord `json:"last_off"`
-	// State is the Hub's reading of the node (§21.16), for the text form.
-	State hostcare.State `json:"-"`
 }
 
 // HostCareCluster is `hub hostcare status --json` (§21.16, ruling R34):
@@ -223,13 +224,6 @@ type HostCareNode struct {
 type HostCareCluster struct {
 	Nodes    []HostCareNode  `json:"nodes"`
 	Settings json.RawMessage `json:"settings"`
-}
-
-// HostCareNodes is every cluster node's host care, by name (one nodeadm
-// read).
-func (h *Hub) HostCareNodes(ctx context.Context) ([]HostCareNode, error) {
-	c, err := h.HostCareStatus(ctx)
-	return c.Nodes, err
 }
 
 // HostCareStatus is every cluster node's host care, by name, and the
@@ -260,7 +254,7 @@ func (h *Hub) HostCareStatus(ctx context.Context) (HostCareCluster, error) {
 		if err != nil {
 			return HostCareCluster{}, err
 		}
-		out.Nodes = append(out.Nodes, HostCareNode{Node: n.Node, Enabled: n.Enabled, Status: v.Status, LastOff: v.LastOff, State: v.State})
+		out.Nodes = append(out.Nodes, HostCareNode{Node: n.Node, Enabled: n.Enabled, Status: v.Status, LastOff: v.LastOff})
 	}
 	slices.SortFunc(out.Nodes, func(x, y HostCareNode) int { return strings.Compare(x.Node, y.Node) })
 	return out, nil

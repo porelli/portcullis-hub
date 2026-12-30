@@ -273,7 +273,7 @@ describe('host care model on Kubernetes (plan 05)', () => {
   const kube = (over: Partial<HostCareView> = {}, nodes = 3) =>
     toHostCareModel(view({ server: 'n2', status: kubeStatus(), ...over }), NOW, 'n2', { kube: true, nodes });
   const OFF =
-    'Host care is off on n2. To turn it on, run `sudo nodeagent hostcare enable` on that node ' +
+    'Host care is off on n2. To turn it on, run `sudo /usr/local/lib/portcullis/nodeagent hostcare enable` on that node ' +
     '(or `./portcullis host enable` on the install host, or join it with --hostcare).';
 
   it('kube wording', () => {

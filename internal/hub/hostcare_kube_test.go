@@ -409,7 +409,8 @@ func TestHostCareKubePushRunningOpsOnlyWhileANodeIsOn(t *testing.T) {
 // Every node's host care at once, for `hub hostcare status`.
 func TestHostCareKubeNodes(t *testing.T) {
 	f := newKubeHostCareFixture(t)
-	nodes, err := f.h.HostCareNodes(context.Background())
+	c, err := f.h.HostCareStatus(context.Background())
+	nodes := c.Nodes
 	if err != nil || len(nodes) != 3 {
 		t.Fatalf("%+v %v", nodes, err)
 	}

@@ -145,20 +145,26 @@ func TestNodeadmSourceDecodesNodeStatus(t *testing.T) {
 	}
 }
 
-// nodeadm_source_settings_cluster_wide: a save on any node is the cluster's
-// one settings document; pending until the node's report shows its seq.
+// R48 m4: a node's source never writes settings nor reads a seq (fail
+// closed): the cluster's settings go through the Hub's
+// writeClusterHostCareSettings, and nodeadm is never called.
+func TestNodeadmSourceSettingsCallsFailClosed(t *testing.T) {
+	f := nodeadmFixture(t)
+	if err := nodeSource(f, "n1").WriteSettings(context.Background(), *kubeSettings(8)); !errors.Is(err, ErrKubeSettingsPath) {
+		t.Fatalf("WriteSettings: %v", err)
+	}
+	if seq, err := nodeSource(f, "n1").SettingsSeq(context.Background()); !errors.Is(err, ErrKubeSettingsPath) || seq != 0 {
+		t.Fatalf("SettingsSeq: %d %v", seq, err)
+	}
+	if f.calls != nil {
+		t.Fatalf("nodeadm called: %v", f.calls)
+	}
+}
+
+// nodeadm_source_settings_cluster_wide: the cluster's one settings
+// document is pending on every on node until its report shows its seq.
 func TestNodeadmSourceSettingsClusterWide(t *testing.T) {
 	f := nodeadmFixture(t)
-	s := *kubeSettings(8)
-	if err := nodeSource(f, "n1").WriteSettings(context.Background(), s); err != nil {
-		t.Fatal(err)
-	}
-	if err := nodeSource(f, "n3").WriteSettings(context.Background(), s); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.calls, []string{"put", "put"}) || f.set[0].Seq != 8 || f.set[1].Seq != 8 {
-		t.Fatalf("calls %v %+v", f.calls, f.set)
-	}
 	f.ans.Settings = kubeSettings(8)
 	v, err := nodeSource(f, "n1").Status(context.Background())
 	if err != nil {
@@ -171,41 +177,33 @@ func TestNodeadmSourceSettingsClusterWide(t *testing.T) {
 	if v, _ := nodeSource(f, "n2").Status(context.Background()); v.PendingSettings != nil {
 		t.Fatalf("off pending = %+v", v.PendingSettings)
 	}
-	f.refuse = ErrSeqNotNewer
-	if err := nodeSource(f, "n1").WriteSettings(context.Background(), s); !errors.Is(err, ErrSeqNotNewer) {
-		t.Fatalf("refused: %v", err)
-	}
 }
 
 // nodeadm_source_seq_from_stored_plus_one (FR9, §21.3): the last seq is
-// nodeadm's stored one (cluster-wide), or a node's applied or refused seq
-// above it (a node's own enable wrote seq 1 itself).
-func TestNodeadmSourceSeqFromStoredPlusOne(t *testing.T) {
+// nodeadm's stored one (cluster-wide), or after a reset a node's applied
+// or refused seq (a node's own enable wrote seq 1 itself); NextSeq is one
+// above it.
+func TestNodeadmAnswerSeqFromStoredPlusOne(t *testing.T) {
 	f := nodeadmFixture(t)
-	for _, node := range []string{"n1", "n2", "n3"} {
-		if seq, err := nodeSource(f, node).SettingsSeq(context.Background()); err != nil || seq != 7 {
-			t.Fatalf("%s: %d %v", node, seq, err)
+	last := func(want uint64, what string) {
+		t.Helper()
+		if got := f.ans.lastSeq(0); got != want {
+			t.Fatalf("%s: last %d", what, got)
+		}
+		if got, err := f.ans.NextSeq(0); err != nil || got != want+1 {
+			t.Fatalf("%s: next %d %v", what, got, err)
 		}
 	}
+	last(7, "stored 7")
 	f.ans.Settings = nil
-	if seq, err := nodeSource(f, "n2").SettingsSeq(context.Background()); err != nil || seq != 7 {
-		t.Fatalf("no stored settings, n1 applied 7: %d %v", seq, err)
-	}
+	last(7, "no stored settings, n1 applied 7")
 	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 1, func(s *Status) {
 		r := uint64(9)
 		s.Settings.Refused = &Refused{Seq: &r, Why: "seq_not_newer"}
 	})
-	if seq, err := nodeSource(f, "n2").SettingsSeq(context.Background()); err != nil || seq != 9 {
-		t.Fatalf("n1 refused 9: %d %v", seq, err)
-	}
+	last(9, "n1 refused 9")
 	f.ans.Nodes[0].Enabled, f.ans.Nodes[0].Status = false, nil
-	if seq, err := nodeSource(f, "n1").SettingsSeq(context.Background()); err != nil || seq != 0 {
-		t.Fatalf("nothing stored: %d %v", seq, err)
-	}
-	f.err = errors.New("nodeadm: down")
-	if _, err := nodeSource(f, "n1").SettingsSeq(context.Background()); err == nil {
-		t.Fatal("nodeadm down: no error")
-	}
+	last(0, "nothing stored")
 }
 
 // NextSeq (R23, R27, R30): max(stored, the Hub's last) + 1 while nodeadm
@@ -304,10 +302,10 @@ func TestNodeadmAnswerNextSeqExhausted(t *testing.T) {
 	if got, err := f.ans.NextSeq(MaxSeq); !errors.Is(err, ErrSeqExhausted) || got != 0 {
 		t.Fatalf("reset, the Hub's last at MaxSeq: %d %v", got, err)
 	}
-	// SettingsSeq (the last seq) never overflows either.
+	// The last seq never overflows either.
 	f.ans.Settings = kubeSettings(MaxSeq)
-	if seq, err := nodeSource(f, "n1").SettingsSeq(context.Background()); err != nil || seq != MaxSeq {
-		t.Fatalf("SettingsSeq at the bound: %d %v", seq, err)
+	if seq := f.ans.lastSeq(0); seq != MaxSeq {
+		t.Fatalf("lastSeq at the bound: %d", seq)
 	}
 }
 

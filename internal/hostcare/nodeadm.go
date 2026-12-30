@@ -198,19 +198,20 @@ func (s *NodeadmSource) Status(ctx context.Context) (View, error) {
 	return a.View(s.node, s.now())
 }
 
-// SettingsSeq is the cluster's last seq (NextSeq's, R27): the next save is
-// one above it, or ErrSeqExhausted at the bound (R30).
-func (s *NodeadmSource) SettingsSeq(ctx context.Context) (uint64, error) {
-	a, err := s.api.HostCare(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return a.lastSeq(0), nil
+// ErrKubeSettingsPath refuses a per-node settings call on a Kubernetes
+// node: the cluster's settings are saved only through the Hub's
+// writeClusterHostCareSettings (NextSeq under the Hub's lock, R30).
+var ErrKubeSettingsPath = errors.New("kubernetes host-care settings go through writeClusterHostCareSettings, not a node's source")
+
+// SettingsSeq always fails (R48 m4, fail closed): the cluster's seq is
+// NodeadmAnswer.NextSeq's, read where the settings are written.
+func (s *NodeadmSource) SettingsSeq(context.Context) (uint64, error) {
+	return 0, ErrKubeSettingsPath
 }
 
-// WriteSettings stores the cluster's settings in nodeadm.
-func (s *NodeadmSource) WriteSettings(ctx context.Context, set Settings) error {
-	return s.api.PutHostCareSettings(ctx, set)
+// WriteSettings always fails, nothing written (R48 m4, fail closed).
+func (s *NodeadmSource) WriteSettings(context.Context, Settings) error {
+	return ErrKubeSettingsPath
 }
 
 // WriteRequest hands nodeadm a reboot request for the node.

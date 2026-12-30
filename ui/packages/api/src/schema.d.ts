@@ -3356,7 +3356,7 @@ export interface paths {
         get?: never;
         /**
          * Turn a Kubernetes node's host care off
-         * @description Contract §21.16 (U2): {"enabled": false} turns host care off on a Kubernetes node through nodeadm (POST /v1/hostcare/off); the node removes it at its next poll. {"enabled": true} is 400: host care is turned on on the node itself (./portcullis host enable on the install host, sudo nodeagent hostcare enable on another node, or the join command's --hostcare). 409 on Docker or Podman. Admins only; audited host.node_disabled (a refused on too); no-store.
+         * @description Contract §21.16 (U2): {"enabled": false} turns host care off on a Kubernetes node through nodeadm (POST /v1/hostcare/off); the node removes it at its next poll. {"enabled": true} is 400: host care is turned on on the node itself (./portcullis host enable on the install host, sudo /usr/local/lib/portcullis/nodeagent hostcare enable on another node, or the join command's --hostcare). 409 on Docker or Podman. Admins only; audited host.node_disabled (a refused on too); no-store.
          */
         put: operations["putServersByIdHostcareNode"];
         post?: never;

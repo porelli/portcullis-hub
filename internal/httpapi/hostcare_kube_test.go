@@ -92,7 +92,7 @@ func TestHostCareNodeRouteOffOnly(t *testing.T) {
 	if c := e.na.hostCareCalls(); len(c) != 0 {
 		t.Fatalf("on asked nodeadm: %v", c)
 	}
-	if hub.HostCareOnNodeText != "host care is turned on on the node itself: ./portcullis host enable on the install host, sudo nodeagent hostcare enable on another node, or the join command's --hostcare" {
+	if hub.HostCareOnNodeText != "host care is turned on on the node itself: ./portcullis host enable on the install host, sudo /usr/local/lib/portcullis/nodeagent hostcare enable on another node, or the join command's --hostcare" {
 		t.Fatalf("text %q", hub.HostCareOnNodeText)
 	}
 	for _, body := range []string{`{}`, `{"enabled": false, "node": "n3"}`, `{"enabled": "false"}`, `{"enabled": null}`, `{"enabled": false}{}`} {

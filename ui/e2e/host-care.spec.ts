@@ -316,7 +316,7 @@ for (const theme of ['dark', 'light'] as const) {
 // ── Kubernetes (plan 05): every cluster node through nodeadm ──
 
 const KUBE_OFF_LINE = (name: string) =>
-  `Host care is off on ${name}. To turn it on, run sudo nodeagent hostcare enable on that node ` +
+  `Host care is off on ${name}. To turn it on, run sudo /usr/local/lib/portcullis/nodeagent hostcare enable on that node ` +
   '(or ./portcullis host enable on the install host, or join it with --hostcare).';
 
 async function openKube(page: Page, scenario: KubeHostCareScenario): Promise<KubeHostCareRoutes> {
@@ -355,7 +355,7 @@ test('off node shows turned off by and the on-node command', async ({ page }) =>
   await openKube(page, 'kube_node_turned_off_by');
   const off = card(page, 'n2');
   await expect(off.locator('[data-hc-state="off"]')).toHaveText(KUBE_OFF_LINE('NUC 2'));
-  await expect(off.locator('code')).toHaveText(['sudo nodeagent hostcare enable', './portcullis host enable']);
+  await expect(off.locator('code')).toHaveText(['sudo /usr/local/lib/portcullis/nodeagent hostcare enable', './portcullis host enable']);
   await expect(off.locator('[data-hc-off-by]')).toHaveText('Turned off by alice at 21 Dec 2026, 09:30 UTC');
   await expect(off.getByRole('button')).toHaveCount(0);
   await expect(off.locator('[data-hc-badge]')).toHaveCount(0);

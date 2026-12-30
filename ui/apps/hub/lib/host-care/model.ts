@@ -122,7 +122,7 @@ export const KUBE_SETTINGS_LINE = 'Settings apply to every node.';
 /** The on-node commands for a Kubernetes node that is off (U2: the Hub never turns it on). */
 export function kubeOffLine(name: string): string {
   return (
-    `Host care is off on ${name}. To turn it on, run \`sudo nodeagent hostcare enable\` on that node ` +
+    `Host care is off on ${name}. To turn it on, run \`sudo /usr/local/lib/portcullis/nodeagent hostcare enable\` on that node ` +
     '(or `./portcullis host enable` on the install host, or join it with --hostcare).'
   );
 }
