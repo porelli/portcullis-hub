@@ -284,10 +284,13 @@ func (h *Hub) notifyHostCareOps() {
 func (h *Hub) RunHostCareOps(ctx context.Context) {
 	t := time.NewTicker(hostCareOpsEvery)
 	defer t.Stop()
-	h.runHostCareOps(ctx, t.C)
+	h.runHostCareOps(ctx, t.C, h.hostcareOpsChanged, nil)
 }
 
-func (h *Hub) runHostCareOps(ctx context.Context, tick <-chan time.Time) {
+// runHostCareOps is RunHostCareOps' loop: a pass at the start, then one per
+// tick and per changed. passed, when not nil, is called after every pass,
+// before the loop waits again (the tests' sign that no pass is running).
+func (h *Hub) runHostCareOps(ctx context.Context, tick <-chan time.Time, changed <-chan struct{}, passed func()) {
 	src := h.hostCarePrimary()
 	logged := map[string]bool{} // error classes logged since the last write
 	for {
@@ -301,11 +304,14 @@ func (h *Hub) runHostCareOps(ctx context.Context, tick <-chan time.Time) {
 				log.Printf("host care: cannot write the running operations: %s", c)
 			}
 		}
+		if passed != nil {
+			passed()
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick:
-		case <-h.hostcareOpsChanged:
+		case <-changed:
 		}
 	}
 }
