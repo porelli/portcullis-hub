@@ -282,6 +282,18 @@ func TestEnrolProofAndSwap(t *testing.T) {
 	l := newLink(t, "10.214.0.1")
 	ca := newCA(t, "example.org Node CA")
 	a, code, data := enrolling(t, l, ca, time.Now)
+	// The key switch timings as the Hub relies on them (flaky-tests #26):
+	// the agent switches SwitchDelay after its answer, and the test moves
+	// link's peer to the new key only once it has that answer. With
+	// enrolling's 50 ms the agent's first handshake on the new key often
+	// reached link before the move and was dropped (link didn't know the
+	// key yet), and WireGuard sends the next initiation only REKEY_TIMEOUT
+	// (5 s) later, after enrolling's 3 s SwitchTimeout: the agent went back
+	// to the bootstrap key and never got ready (4 in 4 with a 200 ms pause
+	// before the move). The production delay (2 s) orders the move first;
+	// a SwitchTimeout past REKEY_TIMEOUT keeps a dropped first initiation
+	// a retry, not a fallback, as the production 120 s does.
+	a.cfg.SwitchDelay, a.cfg.SwitchTimeout = 2*time.Second, 15*time.Second
 	boot, _ := ParseKey(code.BootstrapKey)
 	tun := upTunnel(t, l, boot, netip.Addr{})
 	a.AttachTunnel(tun)
