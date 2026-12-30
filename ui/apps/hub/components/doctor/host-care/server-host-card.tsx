@@ -5,7 +5,8 @@
  * §21.16), from useHostCare(id) (every 60 s), as toHostCareModel says it.
  *
  * - Nothing (no card) while the first read runs, and for a 404: a server
- *   the Hub has no host care for yet (workers until plans 04/05).
+ *   the Hub has no host care for (a Docker or Podman worker until plan
+ *   04, a name nodeadm doesn't list).
  * - Off: the one line "Host care is off on <name>. To turn it on, run
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
  *   never offers an "on").
@@ -163,7 +164,10 @@ function Body({
     });
   };
   const status = view.status;
-  const windowStart = status?.reboot.window_next ? zonedTime(status.tz, status.reboot.window_next.start) : null;
+  // Kubernetes: the window is nodeadm's, in the zone it pinned for the node (P6).
+  const windowZone = (kube && view.zone) || status?.tz;
+  const windowStart =
+    status?.reboot.window_next && windowZone ? zonedTime(windowZone, status.reboot.window_next.start) : null;
   // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog).
   const actions = (
     <>

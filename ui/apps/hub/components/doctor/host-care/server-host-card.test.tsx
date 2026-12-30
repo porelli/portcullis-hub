@@ -13,6 +13,7 @@ import { READ_ONLY_REASON, Toaster } from '@portcullis/ui';
 import { stubWide } from '../../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../../packages/ui/test/session-fixture';
 import { status, view } from '../../../test/fixtures/host-care';
+import { zonedTime } from '../../../lib/host-care/model';
 import { ServerHostCard } from './server-host-card';
 
 const PATH = '/api/servers/primary/hostcare';
@@ -144,6 +145,27 @@ describe('<ServerHostCard>', () => {
       "A boot-loop hold is set: this request won't run until you clear it with sudo ./portcullis host clear-hold on This server."
     );
     expect(hold?.querySelector('code')?.textContent).toBe('sudo ./portcullis host clear-hold');
+  });
+
+  it('Kubernetes: the reboot dialog draws the window start in the pinned zone, not the report’s', async () => {
+    const user = userEvent.setup();
+    const start = '2026-04-26T07:00:00Z';
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/servers/n2/hostcare': () =>
+        json(
+          view({
+            server: 'n2',
+            zone: 'America/New_York',
+            status: status({ server: 'n2', carrier: 'kubernetes', reboot: { window_next: { start, end: '2026-04-26T09:00:00Z' } } }),
+          })
+        ),
+    });
+    renderWithSession(<ServerHostCard id="n2" name="n2" kube nodes={3} />, new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await user.click(await screen.findByRole('button', { name: 'Reboot in the next window' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg.textContent).toContain(`(${zonedTime('America/New_York', start)})`);
+    expect(dlg.textContent).not.toContain(zonedTime('Europe/Rome', start));
   });
 
   it('no settings yet reads without a double colon', async () => {

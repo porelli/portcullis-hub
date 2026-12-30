@@ -6,9 +6,9 @@
  * server of GET /api/servers that has host care: the primary on Docker or
  * Podman (workers come with plan 04), every cluster node on Kubernetes,
  * where the primary is no host (the install host is one of the nodes) and
- * a node still enrolling gets no card yet. A 404 still shows no card, and the section (data-hc-section) is hidden
- * while no card shows. If the server list can't be read, the primary's
- * card still shows.
+ * a node still enrolling gets no card yet. A 404 still shows no card, and
+ * the section (data-hc-section) is hidden while no card shows. If the
+ * server list can't be read, the primary's card still shows.
  */
 import * as React from 'react';
 import { useServers } from '../../../lib/hub-settings/servers/queries';

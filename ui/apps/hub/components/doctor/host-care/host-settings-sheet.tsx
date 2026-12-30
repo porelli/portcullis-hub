@@ -97,7 +97,8 @@ export function HostSettingsSheet({ server, name, view, model, kube = false, fai
   const warning = sheetWarning(view, model, failed);
   const wide = useMediaQuery('(min-width: 768px)');
   const canWrite = useCanWrite();
-  const save = useSaveHostSettings(server);
+  // Kubernetes: the settings are the cluster's, so every node's card reloads.
+  const save = useSaveHostSettings(server, kube);
   const [form, setForm] = React.useState<SettingsForm>(() => formOf(view));
   const [error, setError] = React.useState('');
   const ids = {
