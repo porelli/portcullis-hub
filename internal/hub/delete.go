@@ -814,15 +814,19 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 		h.vpnrt.mu.Unlock()
 		h.vpnChanged()
 	}
-	if saveErr != nil {
-		return fmt.Errorf("saving state.yaml: %w", saveErr)
-	}
+	// The instance is gone from memory whatever the save did: the
+	// published files narrow first (a failed save never keeps its hosts,
+	// gate resources or relay token published).
 	if err := h.WritePolicy(); err != nil {
 		res.Warnings = append(res.Warnings, "the policy file write failed (it is retried with the next change): "+err.Error())
 	}
 	// Its relay token is gone: link.json drops it (review B2-M5).
-	if err := h.publishLink(); err != nil {
-		return err
+	linkErr := h.publishLink()
+	if saveErr != nil {
+		return errors.Join(fmt.Errorf("saving state.yaml: %w", saveErr), linkErr)
+	}
+	if linkErr != nil {
+		return linkErr
 	}
 	p.Done(StepFiles)
 	h.TriggerReconcile()
