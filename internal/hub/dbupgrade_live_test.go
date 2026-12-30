@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -334,4 +335,42 @@ func dkLiveWindows(t *testing.T) {
 	w, p, r, a, y := dbSettleWindow, dbSettlePoll, dbRunWait, dbAnswerWait, dbRetry
 	dbSettleWindow, dbSettlePoll, dbRunWait, dbAnswerWait, dbRetry = 12*time.Second, time.Second, 30*time.Second, 90*time.Second, 2*time.Second
 	t.Cleanup(func() { dbSettleWindow, dbSettlePoll, dbRunWait, dbAnswerWait, dbRetry = w, p, r, a, y })
+}
+
+// Every path that quotes the client's output in the error redacts it
+// first: a refused login, no app user (exit 64), an answer that isn't
+// one, an unreadable version, and an exec error. The DB password is in
+// the instance's env (the redaction set) and in each output.
+func TestDBUpgradeFinalCheckRedacts(t *testing.T) {
+	const pw = "Sekr3t-db-pw-4242"
+	for _, c := range []struct {
+		name string
+		res  *docker.ExecResult
+		err  error
+		want string
+	}{
+		{"refused", &docker.ExecResult{ExitCode: 1, Output: []byte("ERROR 1045: Access denied (password " + pw + ")\n")}, nil, "it doesn't answer (exit 1)"},
+		{"no user", &docker.ExecResult{ExitCode: exitNoUser, Output: []byte("no app user in the container's environment; saw " + pw + "\n")}, nil, "no app user"},
+		{"no answer", &docker.ExecResult{Output: []byte("hello " + pw + " there\n")}, nil, "it gave no answer to the query"},
+		{"bad version", &docker.ExecResult{Output: []byte("1 " + pw + "\n")}, nil, "is unreadable"},
+		{"exec error", nil, errors.New("exec failed near " + pw), "the query couldn't run"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := newMyOpFixture(t, nil, "", "")
+			if err := os.WriteFile(d.h.envPath("gq"), []byte("GQ_DB_PASSWORD="+pw+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			d.live = func(string, docker.ExecInput) (*docker.ExecResult, error) { return c.res, c.err }
+			rec, _ := d.start()
+			if rec.OK || !strings.Contains(rec.Error, c.want) {
+				t.Fatalf("record %+v", rec)
+			}
+			if strings.Contains(rec.Error, pw) {
+				t.Fatalf("the password reached the error: %s", rec.Error)
+			}
+			if !strings.Contains(rec.Error, "[redacted]") {
+				t.Fatalf("nothing redacted: %s", rec.Error)
+			}
+		})
+	}
 }

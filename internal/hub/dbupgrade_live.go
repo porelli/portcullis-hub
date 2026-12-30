@@ -114,7 +114,8 @@ func dbLiveExec(s dbupgrade.ServicePlan, m *dbMarker) (*runtime.ExecInput, error
 }
 
 // parseLiveAnswer reads "1 <version>" (the last such line: a client may
-// print a warning first) as the engine's major.
+// print a warning first) as the engine's major. out must be redacted
+// already: its errors quote it.
 func parseLiveAnswer(engine string, out []byte) (templates.Major, error) {
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -243,15 +244,21 @@ func (h *Hub) verifyServiceLive(ctx context.Context, id string, s dbupgrade.Serv
 		var last string
 		for start := time.Now(); ; {
 			res, err := rt.Exec(ctx, cid, *q)
+			// The client's output is redacted before any use: every
+			// message below may quote it.
+			var out string
+			if err == nil {
+				out = h.dbRedact(id, string(res.Output))
+			}
 			switch {
 			case err != nil:
-				last = "the query couldn't run: " + err.Error()
+				last = "the query couldn't run: " + h.dbRedact(id, err.Error())
 			case res.ExitCode == exitNoUser:
-				return clip(oneLineText(string(res.Output)), 300)
+				return clip(oneLineText(out), 300)
 			case res.ExitCode != 0:
-				last = fmt.Sprintf("it doesn't answer (exit %d): %s", res.ExitCode, clip(oneLineText(h.dbRedact(id, string(res.Output))), 300))
+				last = fmt.Sprintf("it doesn't answer (exit %d): %s", res.ExitCode, clip(oneLineText(out), 300))
 			default:
-				got, perr := parseLiveAnswer(s.Engine, res.Output)
+				got, perr := parseLiveAnswer(s.Engine, []byte(out))
 				if perr != nil {
 					last = perr.Error()
 					break
