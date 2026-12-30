@@ -357,6 +357,10 @@ describe('hub shell nav', () => {
             core_stale: true,
             core_overdue: false,
             skipped_schedules: 1,
+            items: [
+              { key: 'core_backup', tone: 'warn', title: 'The last core backup is more than 26 hours old.', action: 'a', href: '', link: '', at: null },
+              { key: 'schedule_skipped:nas', tone: 'warn', title: "NAS's scheduled instance backups are skipped.", action: 'a', href: '', link: '', at: null },
+            ],
           },
           doctor: null,
         }),
@@ -377,7 +381,7 @@ describe('hub shell nav', () => {
     expect(badge).toHaveTextContent('2');
     expect(badge).toHaveClass('bg-warn');
     expect(badge).toHaveClass('text-warn-fg');
-    expect(backups).toHaveTextContent('the core backup is stale; 1 scheduled run skipped');
+    expect(backups).toHaveTextContent("The last core backup is more than 26 hours old. NAS's scheduled instance backups are skipped.");
   });
 
   it('nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages', async () => {
@@ -457,8 +461,15 @@ describe('hub shell nav', () => {
     expect(doctor.querySelector('[data-badge]')).toBeNull();
   });
 
-  const none = { count: 0, tone: '', reasons: [] };
-  const settingsCounts = (tabs: Record<string, { count: number; tone: string; reasons: string[] }>) => {
+  const none = { count: 0, tone: '', reasons: [], items: [] };
+  const settingsCounts = (tabs0: Record<string, { count: number; tone: string; reasons: string[] }>) => {
+    // As the Hub sends them: one item per thing counted.
+    const tabs = Object.fromEntries(
+      Object.entries(tabs0).map(([id, t]) => [
+        id,
+        { ...t, items: Array.from({ length: t.count }, (_, i) => ({ key: `${id}:${i}`, tone: 'warn', title: 't', action: 'a', href: '', link: '', at: null })) },
+      ])
+    );
     const all = {
       signin: none,
       network: none,

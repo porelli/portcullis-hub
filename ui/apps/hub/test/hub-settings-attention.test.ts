@@ -1,13 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { NavCounts, SettingsAttention, SettingsTabAttention } from '@portcullis/api';
+import type { AttentionItem, NavCounts, SettingsAttention, SettingsTabAttention } from '@portcullis/api';
 import type { QueryClient } from '@tanstack/react-query';
-import { invalidateSettingsCounts, settingsNavBadges, tabBadge } from '../lib/hub-settings/attention';
+import { invalidateSettingsCounts, settingsItems, settingsNavBadges, tabBadge } from '../lib/hub-settings/attention';
 import { SECTIONS } from '../lib/hub-settings/sections';
 
-const none: SettingsTabAttention = { count: 0, tone: '', reasons: [] };
+const none: SettingsTabAttention = { count: 0, tone: '', reasons: [], items: [] };
 
-function settings(tabs: Partial<SettingsAttention['tabs']>): SettingsAttention {
-  const all = Object.fromEntries(SECTIONS.map(([id]) => [id, tabs[id] ?? none])) as SettingsAttention['tabs'];
+const item = (key: string): AttentionItem => ({ key, tone: 'warn', title: key, action: 'a', href: '', link: '', at: null });
+
+/** A tab as the Hub sends it: as many items as its count (unless given). */
+type TabIn = Omit<SettingsTabAttention, 'items'> & { items?: AttentionItem[] };
+const withItems = (id: string, t: TabIn): SettingsTabAttention => ({
+  ...t,
+  items: t.items ?? Array.from({ length: t.count }, (_, i) => item(`${id}:${i}`)),
+});
+
+function settings(tabs: Partial<Record<keyof SettingsAttention['tabs'], TabIn>>): SettingsAttention {
+  const all = Object.fromEntries(
+    SECTIONS.map(([id]) => [id, tabs[id] ? withItems(id, tabs[id]!) : none])
+  ) as SettingsAttention['tabs'];
   const list = Object.values(all);
   const count = list.reduce((s, t) => s + t.count, 0);
   const tone = list.some((t) => t.tone === 'danger') ? 'danger' : count > 0 ? 'warn' : '';
@@ -98,6 +109,21 @@ describe('hub settings attention', () => {
     // A non-numeric count is unknown too.
     const bad = settings({ mail: { count: NaN, tone: 'warn', reasons: [] } });
     expect(tabBadge(counts(bad), 'mail')).toBeUndefined();
+    // A count with no item the page could list is never a badge (the badge counts the page's items).
+    const listless = settings({ mail: { count: 1, tone: 'warn', reasons: ['r'], items: [] } });
+    expect(tabBadge(counts(listless), 'mail')).toBeUndefined();
+    expect(settingsNavBadges(counts(listless))).toBeUndefined();
+  });
+
+  it('settingsItems: every tab\'s items in SECTIONS order, with the tab', () => {
+    const s = settings({ sources: { count: 1, tone: 'danger', reasons: ['z'] }, mail: { count: 2, tone: 'warn', reasons: ['m'] } });
+    expect(settingsItems(counts(s)).map((x) => [x.tab, x.label, x.item.key])).toEqual([
+      ['mail', 'Mail', 'mail:0'],
+      ['mail', 'Mail', 'mail:1'],
+      ['sources', 'Template sources', 'sources:0'],
+    ]);
+    expect(only(counts(s)).count).toBe(settingsItems(counts(s)).length);
+    expect(settingsItems(undefined)).toEqual([]);
   });
 
   it('invalidates the nav counts', async () => {

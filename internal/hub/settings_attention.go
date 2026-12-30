@@ -4,9 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Settings attention (contract §11.7, Plan 7.0): per Settings tab, how
@@ -25,6 +29,9 @@ type SettingsTabAttention struct {
 	Count   int      `json:"count"`
 	Tone    string   `json:"tone"`    // "" (count 0) | warn | danger
 	Reasons []string `json:"reasons"` // [] when count is 0; plain text, the Hub's own words
+	// Items: every thing Count counts (Count == len(Items)); the Settings
+	// page lists each with what to do.
+	Items []AttentionItem `json:"items"`
 }
 
 // SettingsAttention is every Settings tab's attention.
@@ -45,18 +52,27 @@ const (
 // SettingsSections are the Settings page's tabs, in their order.
 var SettingsSections = []string{"signin", "network", "storage", "mail", "ai", "servers", "ssh", "sources"}
 
-// settingsRow is one rule's outcome: n things (0 = nothing to say), the
-// reason and its tone.
+// settingsRow is one rule's outcome: its items (none = nothing to
+// say), the reason the tab's badge words use and its tone.
 type settingsRow struct {
-	n      int
+	items  []AttentionItem
 	reason string
 	tone   string
 }
 
-// warnRow / dangerRow: n things with one reason.
-func warnRow(n int, reason string) settingsRow { return settingsRow{n, reason, SettingsToneWarn} }
-func dangerRow(n int, reason string) settingsRow {
-	return settingsRow{n, reason, SettingsToneDanger}
+// n is how many things the row counts: always its items.
+func (r settingsRow) n() int { return len(r.items) }
+
+// attentionRow is a rule's row: the items get tone, and tab's address when
+// they name no other.
+func attentionRow(tab, tone, reason string, items []AttentionItem) settingsRow {
+	for i := range items {
+		items[i].Tone = tone
+		if items[i].Href == "" {
+			items[i].Href, items[i].Link = settingsHref(tab), "Open this tab"
+		}
+	}
+	return settingsRow{items: items, reason: reason, tone: tone}
 }
 
 // countReason is "<n> <one>" for 1, else "<n> <many>" ("1 domain needs
@@ -68,12 +84,12 @@ func countReason(n int, one, many string) string {
 	return strconv.Itoa(n) + " " + many
 }
 
-// boolCount is 1 when b, else 0.
-func boolCount(b bool) int {
-	if b {
-		return 1
+// one is a single item when b, else none.
+func one(b bool, it AttentionItem) []AttentionItem {
+	if !b {
+		return nil
 	}
-	return 0
+	return []AttentionItem{it}
 }
 
 // SettingsAttention reads cached state only: no call to core, Keycloak, a
@@ -86,17 +102,19 @@ func (h *Hub) SettingsAttention(ctx context.Context) SettingsAttention {
 			log.Printf("settings attention: the %s tab couldn't be read: %v", tab, err)
 			rows = nil
 		}
-		a := SettingsTabAttention{Reasons: []string{}}
+		a := SettingsTabAttention{Reasons: []string{}, Items: []AttentionItem{}}
+		a.Items = []AttentionItem{}
 		for _, r := range rows {
-			if r.n <= 0 {
+			if r.n() == 0 {
 				continue
 			}
-			a.Count += r.n
+			a.Items = append(a.Items, r.items...)
 			a.Reasons = append(a.Reasons, r.reason)
 			if r.tone == SettingsToneDanger {
 				a.Tone = SettingsToneDanger
 			}
 		}
+		a.Count = len(a.Items)
 		if a.Count > 0 && a.Tone == "" {
 			a.Tone = SettingsToneWarn
 		}
@@ -160,54 +178,93 @@ func (h *Hub) settingsTabRows(tab string) (rows []settingsRow, err error) {
 // settingsSignIn: the core pages with a weak sign-in (SignInView's
 // core_warnings) and a stale or unavailable FIDO list (its mds_warning).
 func (h *Hub) settingsSignIn() []settingsRow {
-	weak := func() int {
+	weak := func() []string {
 		h.mu.RLock()
 		defer h.mu.RUnlock()
-		return len(h.weakCoreKeysLocked())
+		return h.weakCoreKeysLocked()
 	}()
-	return []settingsRow{
-		warnRow(weak, countReason(weak, "core page opens with a weak sign-in", "core pages open with a weak sign-in")),
-		warnRow(boolCount(h.mdsWarning(h.mdsStatus()) != ""), "the FIDO list is stale"),
+	var pages []AttentionItem
+	for _, k := range weak {
+		pages = append(pages, AttentionItem{
+			Key:    "weak_core:" + k,
+			Title:  "The " + corePageName(k) + " opens with a password and a code: both can be phished.",
+			Action: "Pick a sign-in with a passkey or a certificate for it under Core pages.",
+		})
 	}
+	mds := h.mdsWarning(h.mdsStatus())
+	return []settingsRow{
+		attentionRow("signin", SettingsToneWarn, countReason(len(weak), "core page opens with a weak sign-in", "core pages open with a weak sign-in"), pages),
+		attentionRow("signin", SettingsToneWarn, "the FIDO list is stale", one(mds != "", AttentionItem{
+			Key: "fido_list", Title: mds, Action: "Check that the Hub can reach the FIDO list; it is fetched again every day.",
+		})),
+	}
+}
+
+// corePageName is a core page's name in a sentence.
+func corePageName(k string) string {
+	switch k {
+	case "hub":
+		return "Hub"
+	case "people":
+		return "people page"
+	}
+	return k + " page"
 }
 
 // settingsNetwork: the enrolled domains (the last known list) that
 // aren't ready.
 func (h *Hub) settingsNetwork() []settingsRow {
-	n := 0
+	var items []AttentionItem
 	for _, d := range h.KnownDomains() {
 		if d.State != DomainReady {
-			n++
+			items = append(items, AttentionItem{
+				Key:    "domain:" + d.Name,
+				Title:  d.Name + " isn't ready (" + strings.ReplaceAll(d.State, "_", " ") + ").",
+				Action: "Open it under Domains to see what it waits for.",
+			})
 		}
 	}
-	return []settingsRow{warnRow(n, countReason(n, "domain needs attention", "domains need attention"))}
+	return []settingsRow{attentionRow("network", SettingsToneWarn, countReason(len(items), "domain needs attention", "domains need attention"), items)}
 }
 
 // settingsStorage: the shared folders whose last op record ended in an
 // error (OpRecord.Failed: a running one hasn't ended, a stopped one is no
 // failure, contract §11.7). mu and opsMu are never held together.
 func (h *Hub) settingsStorage() []settingsRow {
-	ids := func() []string {
+	names := func() map[string]string {
 		h.mu.RLock()
 		defer h.mu.RUnlock()
-		ids := make([]string, 0, len(h.st.Folders))
-		for id := range h.st.Folders {
-			ids = append(ids, id)
+		out := make(map[string]string, len(h.st.Folders))
+		for id, f := range h.st.Folders {
+			out[id] = f.Name
+		}
+		return out
+	}()
+	failed := func() []string {
+		h.opsMu.Lock()
+		defer h.opsMu.Unlock()
+		var ids []string
+		for id := range names {
+			if r, ok := h.ops[opKeyFolder(id)]; ok && r.Failed() {
+				ids = append(ids, id)
+			}
 		}
 		return ids
 	}()
-	n := func() int {
-		h.opsMu.Lock()
-		defer h.opsMu.Unlock()
-		n := 0
-		for _, id := range ids {
-			if r, ok := h.ops[opKeyFolder(id)]; ok && r.Failed() {
-				n++
-			}
+	slices.SortFunc(failed, func(a, b string) int { return strings.Compare(names[a]+"\x00"+a, names[b]+"\x00"+b) })
+	var items []AttentionItem
+	for _, id := range failed {
+		name := names[id]
+		if name == "" {
+			name = id
 		}
-		return n
-	}()
-	return []settingsRow{warnRow(n, countReason(n, "shared folder with a failed apply", "shared folders with a failed apply"))}
+		items = append(items, AttentionItem{
+			Key:    "folder_failed:" + id,
+			Title:  "The last change to the shared folder " + name + " failed.",
+			Action: "Open the folder below to see the error, then apply it again.",
+		})
+	}
+	return []settingsRow{attentionRow("storage", SettingsToneWarn, countReason(len(items), "shared folder with a failed apply", "shared folders with a failed apply"), items)}
 }
 
 // settingsMail: a void owed, a mass removal not yet confirmed and a held
@@ -217,10 +274,25 @@ func (h *Hub) settingsMail() []settingsRow {
 	defer h.mu.RUnlock()
 	m := h.st.Mail
 	pending := m.PendingRemoval != nil && (m.PendingRemoval.ConfirmedHash == "" || m.PendingRemoval.ConfirmedHash != pendingHash(m.PendingRemoval))
+	held := AttentionItem{
+		Key:    "mail_held",
+		Title:  "The mail server's template changed since it was wired: mail runs held (no new passwords) until you confirm the change.",
+		Action: "Review the updated template and confirm it on the mail server's Mail tab.",
+	}
+	if m.Held != nil {
+		held.At = timePtr(m.Held.Since)
+		if m.Provider != nil && m.Provider.Instance != "" {
+			held.Href, held.Link = instanceHref(m.Provider.Instance, "mail"), "Review and confirm on its Mail tab"
+		}
+	}
 	return []settingsRow{
-		warnRow(boolCount(m.VoidOwed != nil), "a void of the mail passwords is owed"),
-		warnRow(boolCount(pending), "a mailbox removal waits for your confirmation"),
-		warnRow(boolCount(m.Held != nil), "the mail server's template change waits for confirmation"),
+		attentionRow("mail", SettingsToneWarn, "a void of the mail passwords is owed", one(m.VoidOwed != nil, AttentionItem{
+			Key: "mail_void", Title: "A void of every mail password is owed.", Action: "Press Retry on the Mail server card below.",
+		})),
+		attentionRow("mail", SettingsToneWarn, "a mailbox removal waits for your confirmation", one(pending, AttentionItem{
+			Key: "mail_removal", Title: "A mailbox removal waits for your confirmation.", Action: "Review the mailboxes below and confirm the removal, or keep them.",
+		})),
+		attentionRow("mail", SettingsToneWarn, "the mail server's template change waits for confirmation", one(m.Held != nil, held)),
 	}
 }
 
@@ -232,34 +304,64 @@ func (h *Hub) settingsAI() []settingsRow {
 		defer h.mu.RUnlock()
 		return h.st.AI.Enabled
 	}()
-	return []settingsRow{warnRow(boolCount(on && !h.gatePresent()), "AI support is on, but core's mcp-gate isn't installed")}
+	return []settingsRow{attentionRow("ai", SettingsToneWarn, "AI support is on, but core's mcp-gate isn't installed", one(on && !h.gatePresent(), AttentionItem{
+		Key: "ai_gate", Title: "AI support is on, but core's mcp-gate isn't installed.", Action: "Install core's mcp-gate on the server, or switch AI support off.",
+	}))}
 }
 
 // settingsServers: the servers last known offline (state.yaml servers).
 func (h *Hub) settingsServers() []settingsRow {
-	n := func() int {
+	items := func() []AttentionItem {
 		h.mu.RLock()
 		defer h.mu.RUnlock()
-		n := 0
-		for _, s := range h.st.Servers {
-			if s.State == ServerOffline {
-				n++
+		var out []AttentionItem
+		for _, id := range slices.Sorted(maps.Keys(h.st.Servers)) {
+			s := h.st.Servers[id]
+			if s.State != ServerOffline {
+				continue
 			}
+			name := s.Name
+			if name == "" {
+				name = "Server " + id
+			}
+			out = append(out, AttentionItem{
+				Key:    "server_offline:" + id,
+				Title:  name + " is offline.",
+				Action: "Check that the server is up and its agent runs (./portcullis worker status on it).",
+			})
 		}
-		return n
+		return out
 	}()
-	return []settingsRow{dangerRow(n, countReason(n, "server offline", "servers offline"))}
+	return []settingsRow{attentionRow("servers", SettingsToneDanger, countReason(len(items), "server offline", "servers offline"), items)}
 }
 
 // settingsSSH: SSHSettings' problems (the CA problems the last compile
 // found).
 func (h *Hub) settingsSSH() []settingsRow {
-	n := func() int {
+	probs := func() []string {
 		h.sshrt.mu.Lock()
 		defer h.sshrt.mu.Unlock()
-		return len(h.sshrt.caProblems)
+		return slices.Clone(h.sshrt.caProblems)
 	}()
-	return []settingsRow{warnRow(n, countReason(n, "SSH problem", "SSH problems"))}
+	var items []AttentionItem
+	for i, p := range probs {
+		items = append(items, AttentionItem{Key: "ssh:" + strconv.Itoa(i), Title: sentenceOf(p), Action: "See the SSH tab's problems below."})
+	}
+	return []settingsRow{attentionRow("ssh", SettingsToneWarn, countReason(len(items), "SSH problem", "SSH problems"), items)}
+}
+
+// sentenceOf is s with a capital first letter and a full stop.
+func sentenceOf(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	s = string(unicode.ToUpper(r)) + s[n:]
+	if !strings.HasSuffix(s, ".") {
+		s += "."
+	}
+	return s
 }
 
 // settingsSources: the last source sync failed (once it finished), and
@@ -272,9 +374,20 @@ func (h *Hub) settingsSources() []settingsRow {
 	// A running sync publishes a fresh status with no MissingTemplates
 	// (syncSources fills them at its end), so this counts the finished
 	// sync's only.
-	n := len(slices.Compact(slices.Sorted(slices.Values(st.MissingTemplates))))
+	var missing []AttentionItem
+	for _, id := range slices.Compact(slices.Sorted(slices.Values(st.MissingTemplates))) {
+		missing = append(missing, AttentionItem{
+			Key:    "no_template:" + id,
+			Title:  "The app " + id + " has no template in any source.",
+			Action: "Add the source that has its template back, or delete the app.",
+			Href:   instanceHref(id, ""),
+			Link:   "Open the app",
+		})
+	}
 	return []settingsRow{
-		warnRow(boolCount(!st.Running && !st.OK), "the last template source sync failed"),
-		dangerRow(n, countReason(n, "app has no template", "apps have no template")),
+		attentionRow("sources", SettingsToneWarn, "the last template source sync failed", one(!st.Running && !st.OK, AttentionItem{
+			Key: "source_sync", Title: "The last template source sync failed.", Action: "See the error below, fix the source and sync again.",
+		})),
+		attentionRow("sources", SettingsToneDanger, countReason(len(missing), "app has no template", "apps have no template"), missing),
 	}
 }

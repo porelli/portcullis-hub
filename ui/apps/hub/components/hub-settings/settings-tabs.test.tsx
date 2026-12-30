@@ -22,7 +22,10 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const none = { count: 0, tone: '', reasons: [] as string[] };
+const none = { count: 0, tone: '' as const, reasons: [] as string[], items: [] };
+
+/** One attention item (the badge counts the items). */
+const ITEM = (key: string) => ({ key, tone: 'warn' as const, title: key, action: 'a', href: '', link: '', at: null });
 
 // The mockup's counts: Network 1 and Mail 1, both amber.
 const MOCKUP: NavCounts = {
@@ -32,9 +35,9 @@ const MOCKUP: NavCounts = {
     count: 2,
     tone: 'warn',
     tabs: {
-      ...(Object.fromEntries(SECTIONS.map(([id]) => [id, none])) as SettingsAttention['tabs']),
-      network: { count: 1, tone: 'warn', reasons: ['1 domain needs attention'] },
-      mail: { count: 1, tone: 'warn', reasons: ['a void of the mail passwords is owed'] },
+      ...(Object.fromEntries(SECTIONS.map(([id]) => [id, none])) as unknown as SettingsAttention['tabs']),
+      network: { count: 1, tone: 'warn', reasons: ['1 domain needs attention'], items: [ITEM('domain:team-b.example.org')] },
+      mail: { count: 1, tone: 'warn', reasons: ['a void of the mail passwords is owed'], items: [ITEM('mail_void')] },
     },
   },
 };
@@ -216,7 +219,7 @@ describe('<SettingsTabs>', () => {
       ...MOCKUP,
       settings: {
         ...MOCKUP.settings!,
-        tabs: { ...MOCKUP.settings!.tabs, servers: { count: 2, tone: 'danger', reasons: [] } },
+        tabs: { ...MOCKUP.settings!.tabs, servers: { count: 2, tone: 'danger', reasons: [], items: [ITEM('server_offline:a'), ITEM('server_offline:b')] } },
       },
     });
     await show(<Harness />);
