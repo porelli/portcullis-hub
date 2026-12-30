@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -83,11 +84,16 @@ func (h *Hub) publish(d publish.Doc, data []byte) error {
 // publishes nothing, and a failed publish puts the copy back, so what
 // the Hub reads back and what readers enforce never diverge.
 func (h *Hub) publishWith(parent context.Context, d publish.Doc, data []byte) error {
-	ctx, cancel := publishContext(parent)
-	defer cancel()
 	mu := h.docLock(d)
 	mu.Lock()
 	defer mu.Unlock()
+	return h.publishLocked(parent, d, data)
+}
+
+// publishLocked is publishWith; caller holds d's lock.
+func (h *Hub) publishLocked(parent context.Context, d publish.Doc, data []byte) error {
+	ctx, cancel := publishContext(parent)
+	defer cancel()
 	if err := h.pub.Precheck(d, data); err != nil {
 		if errors.Is(err, publish.ErrTooLarge) {
 			log.Printf("publish: %s is %d bytes, over %d: not published, readers keep the last good one", d, len(data), publish.MaxDoc)
@@ -104,6 +110,61 @@ func (h *Hub) publishWith(parent context.Context, d publish.Doc, data []byte) er
 	}
 	h.synced(d)
 	return nil
+}
+
+// publishIfChanged is publish, skipped when d is already published with
+// exactly data: the Hub's own copy (Docker and Podman: the file readers
+// read; Kubernetes: the mirror the object follows) holds these bytes as
+// a regular file with mode, and no retry of d is owed (the object may
+// differ from the copy). Anything else — no copy, another mode, a read
+// error, a sink without files — publishes.
+func (h *Hub) publishIfChanged(d publish.Doc, data []byte, mode os.FileMode) error {
+	mu := h.docLock(d)
+	mu.Lock()
+	defer mu.Unlock()
+	if h.publishedLocked(d, data, mode) {
+		return nil
+	}
+	return h.publishLocked(context.Background(), d, data)
+}
+
+// publishedLocked: d's own copy is data with mode and nothing is owed.
+// Caller holds d's lock.
+func (h *Hub) publishedLocked(d publish.Doc, data []byte, mode os.FileMode) bool {
+	h.pubSync.mu.Lock()
+	_, owed := h.pubSync.owed[d]
+	h.pubSync.mu.Unlock()
+	if owed || len(data) == 0 {
+		return false
+	}
+	p := h.ownCopyPath(d)
+	if p == "" {
+		return false
+	}
+	info, err := os.Lstat(p)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != mode.Perm() {
+		return false
+	}
+	cur, err := os.ReadFile(p)
+	return err == nil && bytes.Equal(cur, data)
+}
+
+// ownCopyPath is the file holding d's published bytes ("" when there is
+// none: a sink that isn't files).
+func (h *Hub) ownCopyPath(d publish.Doc) string {
+	if h.pubMirror != nil {
+		if !h.pubMirror.Has(d) {
+			return ""
+		}
+		return filepath.Join(h.pubMirror.Dirs[d], publish.Spec(d).Key)
+	}
+	if h.pub == nil {
+		return ""
+	}
+	if fs, ok := h.pub.Sink.(publish.FileSink); ok && fs.Has(d) {
+		return filepath.Join(fs.Dirs[d], publish.Spec(d).Key)
+	}
+	return ""
 }
 
 // copyFirst writes the Hub's own copy of d (Kubernetes; a no-op

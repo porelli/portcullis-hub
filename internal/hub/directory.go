@@ -185,8 +185,10 @@ const (
 	accessSyncInterval    = 10 * time.Minute
 )
 
-// RunDirectorySync writes the policy once at start and after each
-// TriggerDirectorySync (debounced), until ctx is done; each write queues
+// RunDirectorySync writes the policy once at start, after each
+// TriggerDirectorySync (debounced) and when the gate resync check finds
+// the directory's membership changed behind the Hub (every
+// gateResyncInterval, gate_resync.go), until ctx is done; each write queues
 // the membership deliveries (TriggerMembershipDelivery) and is
 // followed by an attribute-mapper sync (and the fresh-auth client, the
 // events config and the access roles) in a separate loop, so a slow
@@ -205,6 +207,10 @@ func (h *Hub) RunDirectorySync(ctx context.Context) {
 		h.runInventorySync(ctx)
 	}()
 	defer func() { <-done; <-invDone }()
+	// Directory changes made outside the Hub (gate_resync.go).
+	resync := time.NewTicker(gateResyncInterval)
+	defer resync.Stop()
+	lastResyncErr := ""
 	for {
 		h.writePolicyLogged()
 		// Who has which sign-in method follows the directory (D16; its
@@ -224,19 +230,40 @@ func (h *Hub) RunDirectorySync(ctx context.Context) {
 		if h.gateStale.Load() {
 			retry = time.After(directorySyncRetry)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-retry:
-		case <-h.dirKick:
+	wait:
+		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(directorySyncDebounce):
-			}
-			select {
+			case <-retry:
+				break wait
+			case <-resync.C:
+				// The published gate file's membership against a fresh
+				// read: written only when they differ.
+				due, err := h.gateResyncDue(ctx)
+				if err != nil && ctx.Err() == nil {
+					if msg := err.Error(); msg != lastResyncErr {
+						log.Printf("mcp-gate: directory unavailable for the membership check, mcp-gate.json kept as published (checked again every %s): %v", gateResyncInterval, err)
+						lastResyncErr = msg
+					}
+				} else if err == nil {
+					lastResyncErr = ""
+				}
+				if due {
+					log.Printf("mcp-gate: the directory's membership changed outside the Hub — rewriting the policy and gate files")
+					break wait
+				}
 			case <-h.dirKick:
-			default:
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(directorySyncDebounce):
+				}
+				select {
+				case <-h.dirKick:
+				default:
+				}
+				break wait
 			}
 		}
 	}

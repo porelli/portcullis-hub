@@ -98,13 +98,15 @@ func (h *Hub) prevResources() map[string]*aigate.Resource {
 }
 
 // publishGateFile publishes mcp-gate.json, checked with the gate's own
-// rules first (a refused file is never published).
+// rules first (a refused file is never published). Bytes equal to the
+// published ones aren't written again (publishIfChanged: no ConfigMap
+// update, no rename for the gate's file watcher).
 func (h *Hub) publishGateFile(f *aigate.File) error {
 	b, err := aigate.EncodeChecked(f)
 	if err != nil {
 		return err
 	}
-	return h.publish(publish.MCPGate, b)
+	return h.publishIfChanged(publish.MCPGate, b, aigate.FileMode)
 }
 
 func (h *Hub) gatePath() string  { return filepath.Join(h.cfg.DataDir, aigate.GateFileName) }
@@ -594,14 +596,18 @@ func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) error {
 		prev = h.prevResources()
 	}
 	h.gateStale.Store(mErr != nil)
+	// What the published file is built from, recorded only once it is
+	// published (gate_resync.go): until then the resync check writes.
+	h.setGateBuiltFrom(nil)
 	f, secrets, err := h.gateFile(m, h.aiClientHealth(), prev)
 	if err != nil {
 		// Nothing valid can be built (the main domain): no gate file at
 		// all is "AI support is off".
 		log.Printf("mcp-gate: %v — removing %s", err, aigate.GateFileName)
 		if rerr := h.unpublish(publish.MCPGate); rerr != nil {
-			err = errors.Join(err, rerr)
+			return errors.Join(err, rerr)
 		}
+		h.setGateBuiltFrom(m)
 		return err
 	}
 	if err := h.publishGateFile(f); err != nil {
@@ -615,8 +621,10 @@ func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) error {
 			}
 			return errors.Join(err, werr)
 		}
+		h.setGateBuiltFrom(m)
 		return err
 	}
+	h.setGateBuiltFrom(m)
 	if serr := h.syncCallerSecrets(f, secrets); serr != nil {
 		mErr = errors.Join(mErr, serr)
 		if m != nil {
