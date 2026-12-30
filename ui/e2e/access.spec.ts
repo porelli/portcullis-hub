@@ -398,9 +398,14 @@ for (const theme of ['dark', 'light'] as const) {
       await settle(page);
       await off.getByRole('link', { name: 'Open Settings → SSH' }).click();
       await page.waitForURL(`${HUB_URL}settings/?section=ssh`);
-      // Wait for the Settings → SSH card to finish loading before the test ends.
       const settings = page.locator('#ssh-settings-root');
       await expect(settings.getByText('SSH access is off')).toBeVisible();
+      // The card shows the read cached on the Access page, and a read of
+      // GET /api/ssh/settings starts right after (CI traces: 12 ms after
+      // this check). The test must not end while the 'off' route handler
+      // awaits its fetch: closing the context disposes the response
+      // ("apiResponse.json: Response has been disposed").
+      await settle(page);
     });
 
     test('long ids on the phone', async ({ page }) => {
