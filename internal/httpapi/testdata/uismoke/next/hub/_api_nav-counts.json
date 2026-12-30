@@ -47,9 +47,9 @@
             "key": "domain:team-b.example.org",
             "tone": "warn",
             "title": "team-b.example.org isn't ready (dns pending).",
-            "action": "Open it under Domains to see what it waits for.",
+            "action": "Open it under Domains on the Network tab to see what it waits for.",
             "href": "/settings/?section=network",
-            "link": "Open this tab",
+            "link": "Open Settings → Network",
             "at": null
           }
         ]
@@ -71,9 +71,9 @@
             "key": "mail_void",
             "tone": "warn",
             "title": "A void of every mail password is owed.",
-            "action": "Press Retry on the Mail server card below.",
+            "action": "Press Retry on the Mail tab's Mail server card.",
             "href": "/settings/?section=mail",
-            "link": "Open this tab",
+            "link": "Open Settings → Mail",
             "at": null
           }
         ]

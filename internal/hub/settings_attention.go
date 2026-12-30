@@ -63,13 +63,19 @@ type settingsRow struct {
 // n is how many things the row counts: always its items.
 func (r settingsRow) n() int { return len(r.items) }
 
-// attentionRow is a rule's row: the items get tone, and tab's address when
-// they name no other.
+// settingsTabLabels are the Settings tabs' names, as the page shows them.
+var settingsTabLabels = map[string]string{
+	"signin": "Sign-in", "network": "Network", "storage": "Storage", "mail": "Mail",
+	"ai": "AI", "servers": "Servers", "ssh": "SSH", "sources": "Template sources",
+}
+
+// attentionRow is a rule's row: the items get tone, and tab's address
+// ("Open Settings → <tab>") when they name no other.
 func attentionRow(tab, tone, reason string, items []AttentionItem) settingsRow {
 	for i := range items {
 		items[i].Tone = tone
 		if items[i].Href == "" {
-			items[i].Href, items[i].Link = settingsHref(tab), "Open this tab"
+			items[i].Href, items[i].Link = settingsHref(tab), "Open Settings → "+settingsTabLabels[tab]
 		}
 	}
 	return settingsRow{items: items, reason: reason, tone: tone}
@@ -103,7 +109,6 @@ func (h *Hub) SettingsAttention(ctx context.Context) SettingsAttention {
 			rows = nil
 		}
 		a := SettingsTabAttention{Reasons: []string{}, Items: []AttentionItem{}}
-		a.Items = []AttentionItem{}
 		for _, r := range rows {
 			if r.n() == 0 {
 				continue
@@ -188,7 +193,7 @@ func (h *Hub) settingsSignIn() []settingsRow {
 		pages = append(pages, AttentionItem{
 			Key:    "weak_core:" + k,
 			Title:  "The " + corePageName(k) + " opens with a password and a code: both can be phished.",
-			Action: "Pick a sign-in with a passkey or a certificate for it under Core pages.",
+			Action: "Pick a sign-in with a passkey or a certificate for it under Core pages on the Sign-in tab.",
 		})
 	}
 	mds := h.mdsWarning(h.mdsStatus())
@@ -220,7 +225,7 @@ func (h *Hub) settingsNetwork() []settingsRow {
 			items = append(items, AttentionItem{
 				Key:    "domain:" + d.Name,
 				Title:  d.Name + " isn't ready (" + strings.ReplaceAll(d.State, "_", " ") + ").",
-				Action: "Open it under Domains to see what it waits for.",
+				Action: "Open it under Domains on the Network tab to see what it waits for.",
 			})
 		}
 	}
@@ -261,7 +266,7 @@ func (h *Hub) settingsStorage() []settingsRow {
 		items = append(items, AttentionItem{
 			Key:    "folder_failed:" + id,
 			Title:  "The last change to the shared folder " + name + " failed.",
-			Action: "Open the folder below to see the error, then apply it again.",
+			Action: "Open the folder on the Storage tab to see the error, then apply it again.",
 		})
 	}
 	return []settingsRow{attentionRow("storage", SettingsToneWarn, countReason(len(items), "shared folder with a failed apply", "shared folders with a failed apply"), items)}
@@ -287,10 +292,10 @@ func (h *Hub) settingsMail() []settingsRow {
 	}
 	return []settingsRow{
 		attentionRow("mail", SettingsToneWarn, "a void of the mail passwords is owed", one(m.VoidOwed != nil, AttentionItem{
-			Key: "mail_void", Title: "A void of every mail password is owed.", Action: "Press Retry on the Mail server card below.",
+			Key: "mail_void", Title: "A void of every mail password is owed.", Action: "Press Retry on the Mail tab's Mail server card.",
 		})),
 		attentionRow("mail", SettingsToneWarn, "a mailbox removal waits for your confirmation", one(pending, AttentionItem{
-			Key: "mail_removal", Title: "A mailbox removal waits for your confirmation.", Action: "Review the mailboxes below and confirm the removal, or keep them.",
+			Key: "mail_removal", Title: "A mailbox removal waits for your confirmation.", Action: "Review the mailboxes on the Mail tab and confirm the removal, or keep them.",
 		})),
 		attentionRow("mail", SettingsToneWarn, "the mail server's template change waits for confirmation", one(m.Held != nil, held)),
 	}
@@ -345,7 +350,7 @@ func (h *Hub) settingsSSH() []settingsRow {
 	}()
 	var items []AttentionItem
 	for i, p := range probs {
-		items = append(items, AttentionItem{Key: "ssh:" + strconv.Itoa(i), Title: sentenceOf(p), Action: "See the SSH tab's problems below."})
+		items = append(items, AttentionItem{Key: "ssh:" + strconv.Itoa(i), Title: sentenceOf(p), Action: "See the problems on the SSH tab."})
 	}
 	return []settingsRow{attentionRow("ssh", SettingsToneWarn, countReason(len(items), "SSH problem", "SSH problems"), items)}
 }
@@ -386,7 +391,7 @@ func (h *Hub) settingsSources() []settingsRow {
 	}
 	return []settingsRow{
 		attentionRow("sources", SettingsToneWarn, "the last template source sync failed", one(!st.Running && !st.OK, AttentionItem{
-			Key: "source_sync", Title: "The last template source sync failed.", Action: "See the error below, fix the source and sync again.",
+			Key: "source_sync", Title: "The last template source sync failed.", Action: "See the error on the Template sources tab, fix the source and sync again.",
 		})),
 		attentionRow("sources", SettingsToneDanger, countReason(len(missing), "app has no template", "apps have no template"), missing),
 	}
