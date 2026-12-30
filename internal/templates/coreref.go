@@ -904,10 +904,12 @@ var (
 			"mail-wellknown",
 			// SSH access (contract §18.3): the CLI's router.
 			"people-cli",
+			// auth.<domain>/ → hub.<domain>/ (not Keycloak's master-realm console login).
+			"keycloak-root",
 			// HA Task 36 (Kubernetes only): Keycloak's machine endpoints and
 			// the forwardAuth loopback routers (the templates' mirror).
 			"keycloak-machine", "authloop-forward-auth", "authloop-forward-auth-ext", "authloop-group-gate"),
-		"middlewares": set("vpn-required-path", "portcullis-groups-vpn", "portcullis-public-guard-vpn", "portal-vpn-path", "directory-redirect", "hub-proxy-secret", "hub-cli-proxy-secret", "portal-path", "portcullis-auth", "portcullis-auth-console",
+		"middlewares": set("vpn-required-path", "portcullis-groups-vpn", "portcullis-public-guard-vpn", "portal-vpn-path", "directory-redirect", "auth-root-redirect", "hub-proxy-secret", "hub-cli-proxy-secret", "portal-path", "portcullis-auth", "portcullis-auth-console",
 			"portcullis-auth-ext", "portcullis-groups", "portcullis-public-guard", "portcullis-self",
 			// Sign out (contract §5 "Sign out"): the guard in front of /oauth2/sign_out.
 			"portcullis-signout-guard"),

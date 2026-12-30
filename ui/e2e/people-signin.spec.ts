@@ -30,6 +30,7 @@ import {
   MAIL_SECRET,
   P12_PASSWORD,
   routeSignIn,
+  STEP_UP_REFUSED,
   type SignInScenario,
 } from './people-signin-fixtures';
 
@@ -224,6 +225,54 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-msi-mail]')).toContainText(`Mail passwords aren’t available: ${MAIL_DOWN}`);
       await checks(page);
       allowFailedLoad(pageErrors, 502);
+    });
+
+    test('weak session: step-up 403 pages are refusals, the page stays usable', async ({ page, pageErrors }) => {
+      // Every document load (a reload is another; the router's same-document
+      // history updates are not) and every reply to the refused reads.
+      let loads = 0;
+      page.on('load', () => loads++);
+      const refused: string[] = [];
+      page.on('response', (r) => {
+        const p = new URL(r.url()).pathname;
+        if ((STEP_UP_REFUSED as readonly string[]).includes(p)) refused.push(`${p} ${r.status()}`);
+      });
+      // An aborted API call (the lost-session abort, Traefik's 499).
+      const failed: string[] = [];
+      page.on('requestfailed', (r) => {
+        const p = new URL(r.url()).pathname;
+        if (/^(?:\/vpn)?\/api\//.test(p)) failed.push(p);
+      });
+
+      const routes = await openSignIn(page, 'weak');
+      // A reload would drop this.
+      await page.evaluate(() => ((window as unknown as { pcWeakMark?: number }).pcWeakMark = 1));
+      // The refusals arrive and show as refusals, never as success.
+      await expect(page.locator('[data-msi-mail]')).toContainText(
+        'Mail passwords aren’t available: Request failed (HTTP 403)'
+      );
+      await expect.poll(() => refused.some((x) => x === '/api/me/mail 403')).toBe(true);
+      await expect.poll(() => refused.some((x) => x === '/vpn/api/devices 403')).toBe(true);
+      // Not a lost session: no reload, no read aborted, the page goes on.
+      await page.waitForTimeout(500);
+      expect(failed).toEqual([]);
+      await expect(page.locator('[data-msi-method]')).toHaveCount(7);
+      await page.locator('[data-msi-act="pw-change"]').click();
+      await expect(page.getByRole('dialog', { name: 'Change your password' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Change your password' })).toHaveCount(0);
+      expect(routes.viewReads.length).toBeGreaterThan(0);
+      // No reload: one document load, the mark kept, and the client never
+      // stamped a lost-session reload.
+      expect(loads).toBe(1);
+      expect(
+        await page.evaluate(() => ({
+          mark: (window as unknown as { pcWeakMark?: number }).pcWeakMark,
+          stamp: window.sessionStorage.getItem('pc-session-lost-reload'),
+        }))
+      ).toEqual({ mark: 1, stamp: null });
+      await checks(page);
+      allowFailedLoad(pageErrors, 403);
     });
 
     test('impersonating: the banner, read-only, the history still pages', async ({ page }) => {

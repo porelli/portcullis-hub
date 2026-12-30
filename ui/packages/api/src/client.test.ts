@@ -11,10 +11,11 @@ let ApiError: typeof Client.ApiError;
 let SessionLostError: typeof Client.SessionLostError;
 let unwrap: typeof Client.unwrap;
 let onSessionLost: typeof Client.onSessionLost;
+let sessionIsLost: typeof Client.sessionIsLost;
 
 beforeEach(async () => {
   vi.resetModules();
-  ({ api, ApiError, SessionLostError, unwrap, onSessionLost } = await import('./client'));
+  ({ api, ApiError, SessionLostError, unwrap, onSessionLost, sessionIsLost } = await import('./client'));
   server.listen({ onUnhandledRequest: 'error' });
 });
 
@@ -533,18 +534,27 @@ describe('API client', () => {
     });
   });
 
-  // I3 (final review): an HTML answer to an /api/ call is never shown as text.
-  describe('HTML error answers are a lost session', () => {
+  // I3 (final review): an HTML answer to an /api/ call is never shown as
+  // text. Only 401 and oauth2-proxy's sign-in answer (its 302, its 200 page)
+  // are a lost session: an HTML 4xx is the server's own refusal or error.
+  describe('HTML 4xx answers are refusals, not a lost session', () => {
     it.each([
+      [
+        403,
+        'group-gate\'s "needs a stronger sign-in" page',
+        '<!doctype html><html><body><h1>people.example.com needs a stronger sign-in</h1></body></html>',
+      ],
       [403, 'group-gate\'s "ended" page', '<!doctype html><html><body><h1>This session has ended</h1></body></html>'],
       [
         404,
         "the Next export's 404 page",
         '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>',
       ],
-    ])('a %i text/html answer (%s): one reload, then SessionLostError', async (status, _label, body) => {
+    ])('a %i text/html answer (%s): refused, no reload, later calls still sent', async (status, _label, body) => {
       const reload = vi.fn();
       vi.spyOn(location, 'reload').mockImplementation(reload);
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
       server.use(
         http.get(
           '/api/test',
@@ -553,21 +563,67 @@ describe('API client', () => {
         http.post(
           '/api/test',
           () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
-        )
+        ),
+        http.get('/api/me/signin', () => HttpResponse.json({ ok: true }))
       );
 
-      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
-      await expect(api.POST('/api/test', { body: {} })).rejects.toBeInstanceOf(SessionLostError);
-      expect(reload).toHaveBeenCalledOnce();
+      // Fail-closed: a refusal, never success, never the page's HTML as text.
+      const got = await api.GET('/api/test', {});
+      const err = await unwrap(got).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).not.toBeInstanceOf(SessionLostError);
+      expect((err as ApiError).status).toBe(status);
+      expect((err as ApiError).message).toBe(`Request failed (HTTP ${status})`);
+      const posted = await api.POST('/api/test', { body: {} });
+      await expect(unwrap(posted)).rejects.toThrow(`Request failed (HTTP ${status})`);
+
+      // The page goes on: another call is sent and answers.
+      const other = await api.GET('/api/me/signin' as any, {});
+      expect(await unwrap(other)).toEqual({ ok: true });
+      expect(sessionIsLost()).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionLostCallback).not.toHaveBeenCalled();
     });
 
-    it('a 403 text/html answer runs the registered callback once', async () => {
+    it.each(['application/json', 'text/plain', 'TEXT/HTML'])(
+      'a 403 %s answer is a refusal, not a lost session',
+      async (type) => {
+        const sessionLostCallback = vi.fn();
+        onSessionLost(sessionLostCallback);
+        const body = type === 'application/json' ? '{"error":"not allowed"}' : 'not allowed';
+        server.use(
+          http.get('/api/test', () => new HttpResponse(body, { status: 403, headers: { 'Content-Type': type } }))
+        );
+        const got = await api.GET('/api/test', {});
+        const err = await unwrap(got).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).not.toBeInstanceOf(SessionLostError);
+        expect((err as ApiError).status).toBe(403);
+        expect(sessionLostCallback).not.toHaveBeenCalled();
+      }
+    );
+
+    it('a 403 text/html on /vpn/api/ is a refusal too', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+      server.use(
+        http.get(
+          '/vpn/api/devices',
+          () => new HttpResponse('<html>needs a stronger sign-in</html>', { status: 403, headers: { 'Content-Type': 'text/html' } })
+        )
+      );
+      const got = await api.GET('/vpn/api/devices' as any, {});
+      await expect(unwrap(got)).rejects.toThrow('Request failed (HTTP 403)');
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it('a 401 text/html answer is still a lost session', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
       server.use(
         http.get(
           '/api/test',
-          () => new HttpResponse('<html>ended</html>', { status: 403, headers: { 'Content-Type': 'TEXT/HTML' } })
+          () => new HttpResponse('<html>Sign in</html>', { status: 401, headers: { 'Content-Type': 'text/html' } })
         )
       );
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
@@ -644,7 +700,7 @@ describe('API client', () => {
       expect(sessionLostCallback).not.toHaveBeenCalled();
     });
 
-    it('HTML 403 still is session lost', async () => {
+    it('HTML 403 is a refusal, not unavailable and not session lost', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
 
@@ -657,8 +713,10 @@ describe('API client', () => {
         })
       );
 
-      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
-      expect(sessionLostCallback).toHaveBeenCalledOnce();
+      const err = await unwrap(await api.GET('/api/test', {})).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).kind).not.toBe('unavailable');
+      expect(sessionLostCallback).not.toHaveBeenCalled();
     });
   });
 

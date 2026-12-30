@@ -323,7 +323,11 @@ export async function routeSetup(page: Page, scenario: Scenario): Promise<SetupR
   for (const id of ['kanboard', TEAM]) {
     await page.route(on(`/api/instances/${id}/op`), (route) => {
       const r = route.request();
-      if (r.method() !== 'GET' || new URL(r.url()).searchParams.get('op_id') !== SETUP_OP_ID) return route.fallback();
+      // ?op_id= is the sheet's poll; no op_id is OpThen's read of the current
+      // record THEN_MS after the end: the same operation, so no "then" line
+      // (unanswered, a slow run met the fixture Hub's 404).
+      const opId = new URL(r.url()).searchParams.get('op_id');
+      if (r.method() !== 'GET' || (opId !== null && opId !== SETUP_OP_ID)) return route.fallback();
       return answer(route, createRecord(id, state, long));
     });
   }
