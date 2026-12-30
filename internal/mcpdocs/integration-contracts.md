@@ -8969,7 +8969,7 @@ The decision is a pure function `decide(state, settings, facts, now) → Plan`, 
 - **B:** never scheduled. `reboot_pending` turns warning once `since + grace_days` has passed.
 - **A request:** `scheduled.kind` `requested`. A `reboot_now` is due at once; a `reboot_window` at the next window start.
 
-**Runtime packages** (`docker-ce`, `docker-ce-cli`, `containerd`, `containerd.io`, `podman`, `runc`, `crun`, `conmon`, `k3s`, `k3s-selinux`, `docker-buildx-plugin`, `docker-compose-plugin`; the moby family `moby-engine`, `moby-cli`, `moby-containerd`, `moby-runc`, `moby-buildx`, `moby-compose`, `moby-tini`; the distributions' own Docker packages `docker.io`, `docker-compose-v2`, `docker-buildx`, `docker-compose`; and the rest of rootless Podman's runtime `netavark`, `aardvark-dns`, `containers-common`, `passt`, `slirp4netns`):
+**Runtime packages** (`docker-ce`, `docker-ce-cli`, `containerd`, `containerd.io`, `podman`, `runc`, `crun`, `conmon`, `k3s`, `k3s-selinux`, `docker-buildx-plugin`, `docker-compose-plugin`; the moby family `moby-engine`, `moby-cli`, `moby-containerd`, `moby-runc`, `moby-buildx`, `moby-compose`, `moby-tini`; the distributions' own Docker packages `docker.io`, `docker-compose-v2`, `docker-buildx`, `docker-compose`; and the rest of rootless Podman's runtime `netavark`, `aardvark-dns`, `containers-common` (Debian / Ubuntu: `golang-github-containers-common`), `passt`, `slirp4netns`):
 
 - The distro's automatic tool never installs them.
 - When any of them is pending, the reason `runtime_packages` counts as reboot-pending: it is scheduled and announced exactly like a reboot.
