@@ -99,6 +99,7 @@ func TestSSHAccessHolderOwnGroup403(t *testing.T) {
 		t.Fatalf("ssh_web = %d %v", id, err)
 	}
 	e.ll.AddUser("sam2", "sam2@example.org", "Sam2", "", "ssh_mgrs", "ssh_web")
+	e.svc.Invalidate() // an edit straight in LLDAP: read after the recent read's window
 	if _, err := e.svc.CheckSSHGrantGroup(ctx, callerFor(t, e, "sam2"), "ssh_web"); status(err) != 403 || err.Error() != directory.TextSSHOwnGroup {
 		t.Errorf("own group = %v", err)
 	}

@@ -497,7 +497,11 @@ func vpnUserOK(m *directory.Membership, group, user string) bool {
 	return !m.Expired[user][group]
 }
 
-// vpnMembership reads the directory (never under mu).
+// vpnMembership reads the whole directory (never under mu): the
+// decisions that need more than the owner check (a group's existence,
+// why a device is revoked). It never replaces vpn.json's owner snapshot
+// (vpnrt.members): only the publish's own read does (TriggerVPNPublish),
+// so a shared read up to 5 s old never overwrites a newer one.
 func (h *Hub) vpnMembership(ctx context.Context) (*directory.Membership, error) {
 	h.mu.RLock()
 	p := h.people
@@ -505,13 +509,53 @@ func (h *Hub) vpnMembership(ctx context.Context) (*directory.Membership, error) 
 	if p == nil {
 		return nil, errors.New("the directory isn't connected")
 	}
-	m, err := p.Membership(ctx, h.vpnrt.now())
-	if err == nil {
-		h.vpnrt.mu.Lock()
-		h.vpnrt.members = m
-		h.vpnrt.mu.Unlock()
+	return p.Membership(ctx, h.vpnrt.now())
+}
+
+// groupPeople is the directory's narrow read (directory.Service).
+type groupPeople interface {
+	GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error)
+}
+
+// vpnOwners reads what the owner check needs for VPN users group group
+// (vpnUserOK and the uuid; never under mu): only that group — every LLDAP
+// user's id and uuid for "" — read now, never a shared recent read
+// (directory.GroupMembership: exactly Membership's answer for that
+// group). A directory without the narrow read gives its Membership.
+func (h *Hub) vpnOwners(ctx context.Context, group string) (*directory.Membership, error) {
+	h.mu.RLock()
+	p := h.people
+	h.mu.RUnlock()
+	if p == nil {
+		return nil, errors.New("the directory isn't connected")
 	}
-	return m, err
+	if gp, ok := p.(groupPeople); ok {
+		return gp.GroupMembership(ctx, group, h.vpnrt.now())
+	}
+	return p.Membership(ctx, h.vpnrt.now())
+}
+
+// vpnHasDevices: any device the owner check guards — a built-in device,
+// a static assignment or a hook provider's mapped device. None: nothing
+// to cut off, the directory isn't read for vpn.json.
+func (h *Hub) vpnHasDevices() bool {
+	h.mu.RLock()
+	has := len(h.st.VPN.Devices) > 0
+	for _, s := range h.st.VPN.Static {
+		has = has || len(s) > 0
+	}
+	h.mu.RUnlock()
+	if has {
+		return true
+	}
+	h.vpnrt.mu.Lock()
+	defer h.vpnrt.mu.Unlock()
+	for _, pm := range h.vpnrt.maps {
+		if pm != nil && len(pm.devices) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // validDeviceName: one line of 1–64 characters.

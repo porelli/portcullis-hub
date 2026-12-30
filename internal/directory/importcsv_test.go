@@ -783,6 +783,7 @@ func TestImportReviewDelegateProblems(t *testing.T) {
 		if err := env.svc.LLDAP.SetUserAttributes(ctx, "alice", map[string][]string{"secret": {"value"}}, nil); err != nil {
 			t.Fatal(err)
 		}
+		env.svc.Invalidate() // an edit straight in LLDAP: read after the recent read's window
 
 		hera, _ := env.svc.CallerFor(ctx, "hera")
 
@@ -1407,6 +1408,7 @@ func TestImportReviewDelegateProblemsImproved(t *testing.T) {
 	t.Run("permission_group_member_exact_message", func(t *testing.T) {
 		// eddie (delegate) trying to edit another hr_edit member
 		env.ll.AddUser("edna", "edna@example.org", "Edna", "pass-123456", "hr_edit")
+		env.svc.Invalidate() // an edit straight in LLDAP: read after the recent read's window
 
 		csv := "username,city\nedna,Rome"
 		header, rows, err := directory.ParseCSV(strings.NewReader(csv))

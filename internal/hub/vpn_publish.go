@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/publish"
 	"github.com/portcullis/hub/internal/templates"
 	"github.com/portcullis/hub/internal/vpn"
@@ -46,12 +47,38 @@ func (h *Hub) TriggerVPNPublish() {
 		hasPeople := h.people != nil
 		h.mu.RUnlock()
 		if hasPeople {
-			if _, err := h.vpnMembership(context.Background()); err != nil {
-				log.Printf("vpn: the directory is unavailable (%v): the last snapshot is used", err)
-			}
+			h.refreshVPNOwners(context.Background())
 		}
 		h.publishVPNRetrying()
 	})
+}
+
+// refreshVPNOwners renews the owner snapshot vpn.json is filtered with
+// (vpnrt.members) before a publish (caller holds pubMu). No device of
+// any kind: nothing to cut off, so LLDAP isn't read and the snapshot is
+// an empty one — a device that appears without a read of its own is
+// left out until the next publish reads (every tick: ≤ 5 s). Devices:
+// the VPN users group only, read now (vpnOwners), so a removal made
+// straight in LLDAP is cut off at the next tick. A failed read keeps the
+// last snapshot (never wider than what is published).
+func (h *Hub) refreshVPNOwners(ctx context.Context) {
+	if !h.vpnHasDevices() {
+		h.vpnrt.mu.Lock()
+		h.vpnrt.members = &directory.Membership{Users: map[string]map[string]int{}, Groups: map[string]directory.MemberGroup{}, Expired: map[string]map[string]bool{}, UUIDs: map[string]string{}}
+		h.vpnrt.mu.Unlock()
+		return
+	}
+	h.mu.RLock()
+	group := h.st.VPN.UsersGroup
+	h.mu.RUnlock()
+	m, err := h.vpnOwners(ctx, group)
+	if err != nil {
+		log.Printf("vpn: the directory is unavailable (%v): the last snapshot is used", err)
+		return
+	}
+	h.vpnrt.mu.Lock()
+	h.vpnrt.members = m
+	h.vpnrt.mu.Unlock()
 }
 
 // Publish retries (I3): a failed write is tried again with backoff (each

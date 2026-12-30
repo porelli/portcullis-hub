@@ -63,6 +63,8 @@ func TestMyAppsNoCaller(t *testing.T) {
 func TestMyAppsDirectoryDown(t *testing.T) {
 	e := myAppsEnv(t)
 	e.ll.HTTP.Close()
+	// LLDAP down: read again now, not the shared recent read (5 s).
+	e.s.Directory.Invalidate()
 	r, b := doAs(t, e.ppl, "bob", "GET", "/api/me/apps", "")
 	if r.StatusCode != 503 || strings.TrimSpace(b) != directory.GenericUnavailable {
 		t.Errorf("directory down = %d %q, want 503 %q", r.StatusCode, b, directory.GenericUnavailable)

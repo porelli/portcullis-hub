@@ -308,6 +308,8 @@ func TestPersonAppsRoute(t *testing.T) {
 	}
 	// The directory down: 503 on both listeners.
 	e.ll.HTTP.Close()
+	// LLDAP down: read again now, not the shared recent read (5 s).
+	e.s.Directory.Invalidate()
 	for _, srv := range []*httptest.Server{e.hub, e.ppl} {
 		if r, b := doAs(t, srv, "root", "GET", "/api/directory/users/bob/apps", ""); r.StatusCode != 503 {
 			t.Errorf("directory down = %d %s", r.StatusCode, b)
