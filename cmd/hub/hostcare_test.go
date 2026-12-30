@@ -48,7 +48,7 @@ func hostCareSocket(t *testing.T, answer func(w http.ResponseWriter, r *http.Req
 
 // hub_hostcare_cli_cluster_off: `cluster off` is the Hub's off for "*",
 // `node <id> off` for that node, with the operator's actor; a refusal is
-// its text and 1, a Hub error 3.
+// its text and 1, a Hub error 3. --actor cli:<user> is required (R24).
 func TestHubHostCareCLIClusterOff(t *testing.T) {
 	refuse := 0
 	sock, got := hostCareSocket(t, func(w http.ResponseWriter, r *http.Request, _ string) {
@@ -62,30 +62,31 @@ func TestHubHostCareCLIClusterOff(t *testing.T) {
 		}
 	})
 	var stdout, stderr bytes.Buffer
-	if code := hostCareMain([]string{"cluster", "off"}, nil, &stdout, &stderr, sock); code != 0 || stdout.Len() != 0 {
+	if code := hostCareMain([]string{"cluster", "off", "--actor", "cli:pc"}, nil, &stdout, &stderr, sock); code != 0 || stdout.Len() != 0 {
 		t.Fatalf("cluster off: %d %q %q", code, stdout.String(), stderr.String())
 	}
-	if code := hostCareMain([]string{"node", "n2", "off", "--actor", "cli:pc"}, nil, &stdout, &stderr, sock); code != 0 {
+	if code := hostCareMain([]string{"node", "n2", "off", "--actor", "cli:ops"}, nil, &stdout, &stderr, sock); code != 0 {
 		t.Fatalf("node off: %d %q", code, stderr.String())
 	}
 	refuse = 404
-	if code := hostCareMain([]string{"node", "n9", "off"}, nil, &stdout, &stderr, sock); code != 1 || !strings.Contains(stderr.String(), "unknown server") {
+	if code := hostCareMain([]string{"node", "n9", "off", "--actor", "cli:pc"}, nil, &stdout, &stderr, sock); code != 1 || !strings.Contains(stderr.String(), "unknown server") {
 		t.Fatalf("unknown: %d %q", code, stderr.String())
 	}
 	refuse = 502
-	if code := hostCareMain([]string{"cluster", "off"}, nil, &stdout, &stderr, sock); code != 3 {
+	if code := hostCareMain([]string{"cluster", "off", "--actor", "cli:pc"}, nil, &stdout, &stderr, sock); code != 3 {
 		t.Fatalf("502: %d", code)
 	}
 	want := []string{
-		`POST /host/hostcare/off {"actor":"cli:host","node":"*"}`,
-		`POST /host/hostcare/off {"actor":"cli:pc","node":"n2"}`,
-		`POST /host/hostcare/off {"actor":"cli:host","node":"n9"}`,
-		`POST /host/hostcare/off {"actor":"cli:host","node":"*"}`,
+		`POST /host/hostcare/off {"actor":"cli:pc","node":"*"}`,
+		`POST /host/hostcare/off {"actor":"cli:ops","node":"n2"}`,
+		`POST /host/hostcare/off {"actor":"cli:pc","node":"n9"}`,
+		`POST /host/hostcare/off {"actor":"cli:pc","node":"*"}`,
 	}
 	if g := got(); strings.Join(g, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("requests:\n%s", strings.Join(g, "\n"))
 	}
 	for _, bad := range [][]string{nil, {"cluster"}, {"cluster", "off", "x"}, {"node", "off"}, {"node", "N2", "off"}, {"node", "n2"},
+		{"cluster", "off"}, {"node", "n2", "off"}, {"cluster", "off", "--actor", "cli:host", "x"},
 		{"cluster", "off", "--actor", "alice"}, {"cluster", "off", "--actor"}, {"status", "--yaml"}, {"settings", "x"}, {"enable"}} {
 		if code := hostCareMain(bad, nil, &stdout, &stderr, sock); code != 2 {
 			t.Errorf("%v: %d", bad, code)
@@ -95,7 +96,7 @@ func TestHubHostCareCLIClusterOff(t *testing.T) {
 		t.Errorf("usage errors reached the Hub: %v", got())
 	}
 	os.Remove(sock)
-	if code := hostCareMain([]string{"cluster", "off"}, nil, &stdout, &stderr, sock); code != 3 || !strings.Contains(stderr.String(), "the Hub isn't running") {
+	if code := hostCareMain([]string{"cluster", "off", "--actor", "cli:pc"}, nil, &stdout, &stderr, sock); code != 3 || !strings.Contains(stderr.String(), "the Hub isn't running") {
 		t.Fatalf("no socket: %d %q", code, stderr.String())
 	}
 }

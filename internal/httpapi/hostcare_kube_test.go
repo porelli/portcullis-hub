@@ -143,12 +143,19 @@ func TestHostCareNodeOffAuditedHostNodeDisabled(t *testing.T) {
 }
 
 // On Docker the node switch doesn't exist (the host's own CLI turns host
-// care off there).
+// care off there): 409 for both bodies, the runtime checked first (R25),
+// never the Kubernetes on-node text; both audited refused.
 func TestHostCareNodeRouteDocker409(t *testing.T) {
 	e := newHostCareEnv(t)
 	e.on(t, 0)
-	if r, b := doAs(t, e.hub, "root", "PUT", "/api/servers/primary/hostcare/node", `{"enabled": false}`); r.StatusCode != 409 {
-		t.Fatalf("docker = %d %s", r.StatusCode, b)
+	for _, body := range []string{`{"enabled": false}`, `{"enabled": true}`} {
+		r, b := doAs(t, e.hub, "root", "PUT", "/api/servers/primary/hostcare/node", body)
+		if r.StatusCode != 409 || strings.Contains(b, "nodeagent") || !strings.Contains(b, "./portcullis host") {
+			t.Fatalf("docker %s = %d %s", body, r.StatusCode, b)
+		}
+	}
+	if got := e.auditActions(t, "host.node_disabled"); !slices.Equal(got, []string{"host.node_disabled:refused:root:primary", "host.node_disabled:refused:root:primary"}) {
+		t.Fatalf("audit %v", got)
 	}
 }
 

@@ -221,6 +221,11 @@ func TestHostCareKubeSettingsClusterWide(t *testing.T) {
 	if seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); err != nil || seq != 31 {
 		t.Fatalf("above memory: %d %v", seq, err)
 	}
+	// R23: a node reporting a seq at the bound can't lock settings out.
+	f.na.setEnabled("n1", true, f.kubeStatusDoc(t, "n1", hostcare.MaxSeq))
+	if seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); err != nil || seq != 32 || f.na.hcAns.Settings.Seq != 32 {
+		t.Fatalf("huge node seq: %d %v", seq, err)
+	}
 }
 
 // hub hostcare settings: the CLI's document keeps its content and actor;
@@ -287,6 +292,10 @@ func TestHostCareKubeTurnOff(t *testing.T) {
 	f.h.cfg.Runtime = runtime.KindDocker
 	if err := f.h.TurnOffHostCare(ctx, hostCareAdmin, "n1"); statusOf(err) != 409 {
 		t.Fatalf("docker: %v", err)
+	}
+	// R25: on is the same 409 there, audited refused.
+	if err := f.h.RefuseHostCareOn(hostCareAdmin, "n1"); statusOf(err) != 409 || err.Error() == HostCareOnNodeText || a.last().Result != "refused" {
+		t.Fatalf("docker on: %v %+v", err, a.last())
 	}
 }
 

@@ -22,13 +22,10 @@ import (
 // `./portcullis host …` on the Kubernetes install host, run with `kubectl
 // exec -i`. There is no `on` (U2): host care is turned on on the node.
 
-const hostCareUsage = `usage: hub hostcare cluster off [--actor cli:<user>]
-       hub hostcare node <id> off [--actor cli:<user>]
+const hostCareUsage = `usage: hub hostcare cluster off --actor cli:<user>
+       hub hostcare node <id> off --actor cli:<user>
        hub hostcare settings < settings.json
        hub hostcare status [--json]`
-
-// hostCareDefaultActor is the actor when the CLI names none.
-const hostCareDefaultActor = "cli:" + hub.HostActor
 
 // hostCareTimeout bounds a call (2 min, as the other twins).
 var hostCareTimeout = 2 * time.Minute
@@ -63,15 +60,11 @@ func hostCareMain(args []string, stdin io.Reader, stdout, stderr io.Writer, sock
 		if len(rest) == 0 || rest[0] != "off" {
 			return usage()
 		}
-		actor := hostCareDefaultActor
-		switch {
-		case len(rest) == 1:
-		case len(rest) == 3 && rest[1] == "--actor" && hostcare.ValidCLIActor(rest[2]):
-			actor = rest[2]
-		default:
+		// The actor is required (R24): an audit actor is a person.
+		if len(rest) != 3 || rest[1] != "--actor" || !hostcare.ValidCLIActor(rest[2]) {
 			return usage()
 		}
-		body, _ := json.Marshal(map[string]string{"node": node, "actor": actor})
+		body, _ := json.Marshal(map[string]string{"node": node, "actor": rest[2]})
 		code, _ := hostCareCall(http.MethodPost, "/host/hostcare/off", body, stderr, sock)
 		return code
 	case "settings":

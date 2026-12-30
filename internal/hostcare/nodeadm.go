@@ -118,10 +118,11 @@ func (n NodeadmNode) status() (Status, error) {
 	return s, nil
 }
 
-// LastSeq is the cluster's last settings seq (§21.3: on kubernetes the
-// Hub writes nodeadm's stored seq + 1): nodeadm's stored seq, or an on
-// node's applied or refused seq when above it (a node's own enable writes
-// its first settings itself, and a host refuses a seq not above its own).
+// LastSeq is the cluster's last settings seq: nodeadm's stored seq, or an
+// on node's applied or refused seq when above it. §21.3 says the Hub
+// writes nodeadm's stored seq + 1; the nodes' seqs count too (R23) because
+// nodeadm's state can be reset (stored back to none) while the nodes keep
+// the seq they applied, and a host refuses a seq not above its own.
 func (a NodeadmAnswer) LastSeq() uint64 {
 	var last uint64
 	if a.Settings != nil {
@@ -143,6 +144,21 @@ func (a NodeadmAnswer) LastSeq() uint64 {
 		}
 	}
 	return last
+}
+
+// NextSeq is the seq the Hub writes next (R23): max(LastSeq, hubLast) + 1,
+// hubLast being the seq the Hub last wrote. A node's report could carry a
+// seq at §21.1's bound (MaxSeq), which would lock every later save out
+// (bad_seq): then the nodes' seqs are left out, max(stored, hubLast) + 1.
+func (a NodeadmAnswer) NextSeq(hubLast uint64) uint64 {
+	if last := max(a.LastSeq(), hubLast); last < MaxSeq {
+		return last + 1
+	}
+	var stored uint64
+	if a.Settings != nil {
+		stored = a.Settings.Seq
+	}
+	return max(stored, hubLast) + 1
 }
 
 // NodeadmSource is a Kubernetes node's Source: everything goes through

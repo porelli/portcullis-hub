@@ -82,8 +82,8 @@ func hostCareKubeErr(node string, err error) error {
 }
 
 // writeClusterHostCareSettings stores the cluster's settings in nodeadm
-// with the next seq (§21.3: nodeadm's stored seq + 1, or above a node's
-// own) and returns that seq, also when refused (0 when unknown). node,
+// with the next seq (NodeadmAnswer.NextSeq, R23: above nodeadm's stored
+// seq, the on nodes' and this Hub's last write; bounded) and returns that seq, also when refused (0 when unknown). node,
 // when not "", is the node the save came from: refused while it is off.
 func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Actor, node string, in SettingsInput) (uint64, error) {
 	if !h.kubeOn() {
@@ -105,8 +105,7 @@ func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Acto
 			return 0, hostCareKubeErr(node, err)
 		}
 	}
-	last := max(h.hostcare.seq, ans.LastSeq())
-	s := hostcare.Settings{V: 1, Seq: last + 1, Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
+	s := hostcare.Settings{V: 1, Seq: ans.NextSeq(h.hostcare.seq), Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
 		Updates: in.Updates, WrittenAt: hostCareTime(h.now()), Actor: a.User}
 	if err := s.Validate(); err != nil {
 		return s.Seq, statusErr(http.StatusBadRequest, "invalid host care settings: %w", err)
@@ -158,15 +157,29 @@ func (h *Hub) TurnOffHostCare(ctx context.Context, a directory.Actor, node strin
 
 // RefuseHostCareOn audits a request to turn host care on from the Hub
 // (refused: it is turned on on the node itself) and returns the refusal.
+// Off Kubernetes the node switch doesn't exist: the same 409 as an off
+// (R25), the runtime checked first.
 func (h *Hub) RefuseHostCareOn(a directory.Actor, node string) error {
-	err := statusErr(http.StatusBadRequest, "%s", HostCareOnNodeText)
+	err := errNoNodeSwitch(h)
+	if err == nil {
+		err = statusErr(http.StatusBadRequest, "%s", HostCareOnNodeText)
+	}
 	h.auditOp(a, "host.node_disabled", clipRunes(node, 128), clipRunes("node="+node+" enabled=true", 600), err)
 	return err
 }
 
+// errNoNodeSwitch is the node switch's refusal off Kubernetes (R25): the
+// host's own CLI turns host care on and off there.
+func errNoNodeSwitch(h *Hub) error {
+	if h.kubeOn() {
+		return nil
+	}
+	return statusErr(http.StatusConflict, "only a Kubernetes node's host care is turned off from the Hub: run ./portcullis host disable on the host")
+}
+
 func (h *Hub) turnOffHostCare(ctx context.Context, a directory.Actor, node string) error {
-	if !h.kubeOn() {
-		return statusErr(http.StatusConflict, "only a Kubernetes node's host care is turned off from the Hub: run ./portcullis host disable on the host")
+	if err := errNoNodeSwitch(h); err != nil {
+		return err
 	}
 	if node != "*" && (node == servers.PrimaryID || servers.ValidID(node) != nil) {
 		return ErrUnknownServer

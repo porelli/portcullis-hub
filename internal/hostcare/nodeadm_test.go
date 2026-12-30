@@ -208,6 +208,40 @@ func TestNodeadmSourceSeqFromStoredPlusOne(t *testing.T) {
 	}
 }
 
+// NextSeq (R23): max(stored, on nodes' applied / refused, the Hub's last)
+// + 1; a node reporting a seq at §21.1's bound can't push the next seq
+// past it: then it is max(stored, the Hub's last) + 1.
+func TestNodeadmAnswerNextSeqBounded(t *testing.T) {
+	f := nodeadmFixture(t)
+	if got := f.ans.NextSeq(0); got != 8 {
+		t.Fatalf("stored 7: %d", got)
+	}
+	if got := f.ans.NextSeq(30); got != 31 {
+		t.Fatalf("the Hub wrote 30: %d", got)
+	}
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 12, nil)
+	if got := f.ans.NextSeq(0); got != 13 {
+		t.Fatalf("n1 applied 12: %d", got)
+	}
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, MaxSeq, nil)
+	if got := f.ans.NextSeq(0); got != 8 {
+		t.Fatalf("n1 reports the bound: %d, want stored+1", got)
+	}
+	if got := f.ans.NextSeq(40); got != 41 {
+		t.Fatalf("n1 reports the bound, the Hub wrote 40: %d", got)
+	}
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, func(s *Status) {
+		r := uint64(MaxSeq)
+		s.Settings.Refused = &Refused{Seq: &r, Why: "seq_not_newer"}
+	})
+	if got := f.ans.NextSeq(0); got != 8 {
+		t.Fatalf("n1 refused the bound: %d", got)
+	}
+	if got := (Settings{V: 1, Seq: f.ans.NextSeq(0)}); got.Seq > MaxSeq {
+		t.Fatalf("past the bound: %d", got.Seq)
+	}
+}
+
 // nodeadm_source_off_node_has_last_off: enabled false is off, with the
 // node's last off as nodeadm gave it.
 func TestNodeadmSourceOffNodeHasLastOff(t *testing.T) {

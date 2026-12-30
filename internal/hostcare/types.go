@@ -26,6 +26,8 @@ const (
 
 	// maxSafe is §21.1's integer bound, 2^53 − 1.
 	maxSafe = 1<<53 - 1
+	// MaxSeq is the highest settings seq (§21.1's bound; above it is bad_seq).
+	MaxSeq = maxSafe
 	// maxOps is §21.5's ops bound.
 	maxOps = 256
 	// Clock checks (§21.1): a request's at or a running-ops written_at may be
