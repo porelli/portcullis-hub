@@ -74,13 +74,20 @@ func (f *FileSource) Status(context.Context) (View, error) {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		v.State, v.Err = Unreadable, class(err)
-	case now.Sub(s.WrittenAt) > StaleAfter || s.WrittenAt.Sub(now) > futureSkew:
-		v.State, v.Status = Stale, &s
 	default:
-		v.State, v.Status = On, &s
+		v.State, v.Status = freshness(s, now), &s
 	}
 	v.PendingSettings, v.PendingRequest = f.pending(v.Status, now)
 	return v, nil
+}
+
+// freshness is a readable status's State: Stale when its written_at is
+// older than StaleAfter or more than 5 min ahead of now, else On.
+func freshness(s Status, now time.Time) State {
+	if now.Sub(s.WrittenAt) > StaleAfter || s.WrittenAt.Sub(now) > futureSkew {
+		return Stale
+	}
+	return On
 }
 
 func (f *FileSource) readStatus() (Status, error) {
@@ -155,17 +162,30 @@ func (f *FileSource) pending(status *Status, now time.Time) (*Settings, *Request
 	}
 	var ps *Settings
 	if b, err := readCapped(f.dir, settingsFile, MaxSettings); err == nil {
-		if s, err := DecodeSettings(b); err == nil && (status == nil || !status.Settings.dealtWith(s.Seq)) {
+		if s, err := DecodeSettings(b); err == nil {
 			ps = &s
 		}
 	}
 	var pr *Request
 	if b, err := readCapped(f.dir, requestFile, MaxRequest); err == nil {
-		if r, err := DecodeRequest(b, now); err == nil && !expired(r, now) && !status.tookRequest(r) {
+		if r, err := DecodeRequest(b, now); err == nil {
 			pr = &r
 		}
 	}
-	return ps, pr
+	return pendingOf(status, ps, pr, now)
+}
+
+// pendingOf keeps the writer's last settings s while the status has
+// neither applied nor refused its seq, and its last request r while it can
+// still run and the status doesn't show it taken (nil: none).
+func pendingOf(status *Status, s *Settings, r *Request, now time.Time) (*Settings, *Request) {
+	if s != nil && status != nil && status.Settings.dealtWith(s.Seq) {
+		s = nil
+	}
+	if r != nil && (expired(*r, now) || status.tookRequest(*r)) {
+		r = nil
+	}
+	return s, r
 }
 
 // tookRequest says whether the status shows r taken: its request is r, or

@@ -3335,7 +3335,7 @@ export interface paths {
         };
         /**
          * A server's host care
-         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name; only primary is known so far (any other is 404). Admins only; no-store.
+         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name; primary and worker ids are known so far (any other, and any id on a Kubernetes Hub, is 404). A worker's state is older_agent when its agent has no host care routes. Admins only; no-store.
          */
         get: operations["getServersByIdHostcare"];
         put?: never;
@@ -8763,7 +8763,7 @@ export interface components {
         HostCareView: {
             server: string;
             /** @enum {string} */
-            state: "off" | "on" | "stale" | "unreadable";
+            state: "off" | "on" | "stale" | "unreadable" | "older_agent";
             status: components["schemas"]["HostCareStatus"] | null;
             /** Format: date-time */
             read_at: string;

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/portcullis/hub/internal/agentapi"
+	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/usage"
 )
@@ -497,7 +498,8 @@ func (b *Backend) RestartService(context.Context, string, string, time.Duration)
 // ErrOlderAgent: a usage route answered the agent's catch-all 404 (an
 // agent built before the usage routes, contract §17.4): the worker is
 // "older than the Hub", its figures not measured, never guessed.
-var ErrOlderAgent = errors.New("the worker's agent is older than the Hub")
+// It is host care's sentinel: one error for every route.
+var ErrOlderAgent = hostcare.ErrOlderAgent
 
 // agentNotFound is the agent's catch-all answer to a route it doesn't
 // serve (internal/agent: the API's and the guard's "not found"); a route
@@ -507,12 +509,90 @@ const agentNotFound = "not found"
 // usageJSON is one usage call: a strict decode (≤ MaxJSON); the catch-all
 // 404 is ErrOlderAgent.
 func (b *Backend) usageJSON(ctx context.Context, p string, q url.Values, out any) error {
-	err := b.c.json(ctx, "GET", p, q, nil, out, agentapi.MaxJSON)
+	return olderAgent(b.c.json(ctx, "GET", p, q, nil, out, agentapi.MaxJSON))
+}
+
+// olderAgent is err with the agent's catch-all 404 as ErrOlderAgent.
+func olderAgent(err error) error {
 	var ae *Error
 	if errors.As(err, &ae) && ae.AgentStatus == http.StatusNotFound && ae.Msg == agentNotFound {
 		return ErrOlderAgent
 	}
 	return err
+}
+
+// hostCareOff is the agent's 409 on a host care write while
+// worker-data/hostcare/ is missing (contract §17.4 NEW (host care)).
+const hostCareOff = "host care is off on this server"
+
+// HostCarePutSettings is PUT /v1/hostcare/settings.
+func (b *Backend) HostCarePutSettings(ctx context.Context, s hostcare.Settings) error {
+	body, err := hostcare.EncodeSettings(s)
+	if err != nil {
+		return err
+	}
+	return b.hostCarePut(ctx, "HostCareSettings", body)
+}
+
+// HostCarePutRequest is PUT /v1/hostcare/request.
+func (b *Backend) HostCarePutRequest(ctx context.Context, r hostcare.Request) error {
+	body, err := hostcare.EncodeRequest(r)
+	if err != nil {
+		return err
+	}
+	return b.hostCarePut(ctx, "HostCareRequest", body)
+}
+
+// HostCarePutRunningOps is PUT /v1/hostcare/running-ops.
+func (b *Backend) HostCarePutRunningOps(ctx context.Context, o hostcare.RunningOps) error {
+	body, err := hostcare.EncodeRunningOps(o)
+	if err != nil {
+		return err
+	}
+	return b.hostCarePut(ctx, "HostCareRunningOps", body)
+}
+
+// hostCarePut sends one host care document: 204 is nil; the agent's 409
+// "host care is off on this server" is an *Error that is hostcare.ErrOff;
+// its catch-all 404 is ErrOlderAgent.
+func (b *Backend) hostCarePut(ctx context.Context, route string, body []byte) error {
+	resp, err := b.c.do(ctx, "PUT", agentapi.ExtraRoutes[route].Path, nil, bytes.NewReader(body), "application/json", nil)
+	if err != nil {
+		var ae *Error
+		if errors.As(err, &ae) && ae.AgentStatus == http.StatusConflict && ae.Msg == hostCareOff {
+			return &Error{Status: http.StatusConflict, Msg: ae.Msg, AgentStatus: ae.AgentStatus, Kind: ae.Kind, err: hostcare.ErrOff}
+		}
+		return olderAgent(err)
+	}
+	io.Copy(io.Discard, io.LimitReader(resp.Body, agentapi.MaxJSON))
+	resp.Body.Close()
+	return nil
+}
+
+// HostCareStatus is GET /v1/hostcare/status: the status bytes (200), nil
+// with no status (204), at most hostcare.MaxStatus: one byte more is
+// refused (too_large), never cut. The caller decodes them strictly.
+func (b *Backend) HostCareStatus(ctx context.Context) ([]byte, error) {
+	resp, err := b.c.do(ctx, "GET", agentapi.ExtraRoutes["HostCareStatus"].Path, nil, nil, "", nil)
+	if err != nil {
+		return nil, olderAgent(err)
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusNoContent:
+		return nil, nil
+	case http.StatusOK:
+	default:
+		return nil, &Error{Status: http.StatusBadGateway, Msg: "the server " + b.c.cfg.ServerID + " answered unexpectedly", AgentStatus: resp.StatusCode}
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, hostcare.MaxStatus+1))
+	if err != nil {
+		return nil, transportErr(err)
+	}
+	if len(data) > hostcare.MaxStatus {
+		return nil, refusedAnswer(&hostcare.DocError{ID: "too_large"})
+	}
+	return data, nil
 }
 
 // refusedAnswer is a worker's answer that decodes but no agent gives.

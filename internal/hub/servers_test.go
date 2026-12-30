@@ -204,6 +204,8 @@ type fakeAgent struct {
 	failCert  bool   // PUT /v1/identity/cert answers 400
 	onCert    func() // runs at PUT /v1/identity/cert, before it answers
 	onLeave   func() // runs at POST /v1/leave
+	// hostCare, when set, answers /v1/hostcare/… (else the catch-all 404).
+	hostCare http.HandlerFunc
 }
 
 func newFakeAgent(t *testing.T, ca *testNodeCA) *fakeAgent {
@@ -221,6 +223,16 @@ func newFakeAgent(t *testing.T, ca *testNodeCA) *fakeAgent {
 	mux.HandleFunc("PUT /v1/network", a.net)
 	mux.HandleFunc("PUT /v1/identity/wg", a.wg)
 	mux.HandleFunc("POST /v1/identity/csr", a.csr)
+	mux.HandleFunc("/v1/hostcare/", func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		hc := a.hostCare
+		a.mu.Unlock()
+		if hc == nil {
+			writeAgentJSON(w, 404, agentapi.Error{Error: "not found"})
+			return
+		}
+		hc(w, r)
+	})
 	mux.HandleFunc("POST /v1/leave", func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		a.left = true
