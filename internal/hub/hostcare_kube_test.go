@@ -421,3 +421,35 @@ func TestHostCareKubeNodes(t *testing.T) {
 		t.Fatalf("json %s", b)
 	}
 }
+
+// R34: `hub hostcare status --json` carries the cluster's stored settings
+// (the §21.3 document nodeadm holds), null while none is stored, and
+// stored settings that don't encode fail the read (never a null).
+func TestHostCareKubeStatusSettings(t *testing.T) {
+	f := newKubeHostCareFixture(t)
+	c, err := f.h.HostCareStatus(context.Background())
+	if err != nil || len(c.Nodes) != 3 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	s, err := hostcare.DecodeSettings(c.Settings)
+	if err != nil || s.Seq != 7 || s.Mode != "C" || s.Actor != "alice" {
+		t.Fatalf("settings %s: %+v %v", c.Settings, s, err)
+	}
+	b, _ := json.Marshal(c)
+	if !strings.HasPrefix(string(b), `{"nodes":[{"node":"n1",`) || !strings.Contains(string(b), `],"settings":{"v":1,"seq":7,`) {
+		t.Fatalf("json %s", b)
+	}
+	f.na.hcAns.Settings = nil
+	c, err = f.h.HostCareStatus(context.Background())
+	if err != nil || string(c.Settings) != "null" || len(c.Nodes) != 3 {
+		t.Fatalf("no settings: %s %v", c.Settings, err)
+	}
+	if b, _ := json.Marshal(c); !strings.HasSuffix(string(b), `],"settings":null}`) {
+		t.Fatalf("json %s", b)
+	}
+	bad := hostcare.Settings{V: 1, Seq: 7, Mode: "X"}
+	f.na.hcAns.Settings = &bad
+	if _, err := f.h.HostCareStatus(context.Background()); err == nil {
+		t.Fatal("invalid stored settings read as an answer")
+	}
+}

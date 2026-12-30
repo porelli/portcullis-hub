@@ -306,12 +306,12 @@ func hostHostCare(mux *http.ServeMux, h *hub.Hub) {
 	})
 	mux.HandleFunc("GET /host/hostcare", func(w http.ResponseWriter, r *http.Request) {
 		noStore(w)
-		nodes, err := h.HostCareNodes(r.Context())
+		c, err := h.HostCareStatus(r.Context())
 		if err != nil {
 			hostErr(w, err)
 			return
 		}
-		writeJSON(w, map[string]any{"nodes": nodes})
+		writeJSON(w, c)
 	})
 }
 

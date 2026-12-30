@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -215,28 +216,53 @@ type HostCareNode struct {
 	State hostcare.State `json:"-"`
 }
 
+// HostCareCluster is `hub hostcare status --json` (§21.16, ruling R34):
+// every node, and the cluster's settings as nodeadm stores them (a §21.3
+// document, null while none is stored), so `./portcullis host enable` on
+// the install host can tell whether the cluster holds settings yet (R32).
+type HostCareCluster struct {
+	Nodes    []HostCareNode  `json:"nodes"`
+	Settings json.RawMessage `json:"settings"`
+}
+
 // HostCareNodes is every cluster node's host care, by name (one nodeadm
-// read): `hub hostcare status`.
+// read).
 func (h *Hub) HostCareNodes(ctx context.Context) ([]HostCareNode, error) {
+	c, err := h.HostCareStatus(ctx)
+	return c.Nodes, err
+}
+
+// HostCareStatus is every cluster node's host care, by name, and the
+// cluster's stored settings (one nodeadm read): `hub hostcare status`.
+// Stored settings that don't encode (§21.3's rules) fail the read: never
+// a null that would read as "no settings yet".
+func (h *Hub) HostCareStatus(ctx context.Context) (HostCareCluster, error) {
 	if !h.kubeOn() {
-		return nil, statusErr(http.StatusConflict, "the nodes' host care is Kubernetes only: run ./portcullis host status")
+		return HostCareCluster{}, statusErr(http.StatusConflict, "the nodes' host care is Kubernetes only: run ./portcullis host status")
 	}
 	if err := h.clusterNodesOn(); err != nil {
-		return nil, err
+		return HostCareCluster{}, err
 	}
 	ans, err := hubNodeadm{h}.HostCare(ctx)
 	if err != nil {
-		return nil, hostCareKubeErr("", err)
+		return HostCareCluster{}, hostCareKubeErr("", err)
 	}
-	out := []HostCareNode{}
+	out := HostCareCluster{Nodes: []HostCareNode{}, Settings: json.RawMessage("null")}
+	if ans.Settings != nil {
+		b, err := hostcare.EncodeSettings(*ans.Settings)
+		if err != nil {
+			return HostCareCluster{}, fmt.Errorf("nodeadm's stored host-care settings don't encode: %w", err)
+		}
+		out.Settings = b
+	}
 	for _, n := range ans.Nodes {
 		v, err := ans.View(n.Node, h.now())
 		if err != nil {
-			return nil, err
+			return HostCareCluster{}, err
 		}
-		out = append(out, HostCareNode{Node: n.Node, Enabled: n.Enabled, Status: v.Status, LastOff: v.LastOff, State: v.State})
+		out.Nodes = append(out.Nodes, HostCareNode{Node: n.Node, Enabled: n.Enabled, Status: v.Status, LastOff: v.LastOff, State: v.State})
 	}
-	slices.SortFunc(out, func(x, y HostCareNode) int { return strings.Compare(x.Node, y.Node) })
+	slices.SortFunc(out.Nodes, func(x, y HostCareNode) int { return strings.Compare(x.Node, y.Node) })
 	return out, nil
 }
 

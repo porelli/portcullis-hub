@@ -216,6 +216,10 @@ func TestHostHostCareTwins(t *testing.T) {
 	if got := e.auditActions(t, "host.node_disabled"); !slices.Equal(got[:2], []string{"host.node_disabled:ok:cli:pc:*", "host.node_disabled:ok:cli:pc:n3"}) {
 		t.Errorf("audit %v", got)
 	}
+	// R34: no settings stored yet → "settings": null.
+	if code, body := do("GET", "/host/hostcare", ""); code != 200 || !strings.HasSuffix(strings.TrimSpace(body), `],"settings":null}`) {
+		t.Fatalf("status before settings: %d %s", code, body)
+	}
 	doc := `{"v":1,"seq":1,"mode":"A","window":{"days":["sun"],"start":"04:00","minutes":90},"grace_days":3,"updates":"all","written_at":"2026-12-28T00:00:00Z","actor":"cli:pc"}`
 	if code, body := do("PUT", "/host/hostcare/settings", doc); code != 200 || strings.TrimSpace(body) != `{"seq":1}` {
 		t.Fatalf("settings: %d %s", code, body)
@@ -226,6 +230,19 @@ func TestHostHostCareTwins(t *testing.T) {
 	code, body := do("GET", "/host/hostcare", "")
 	if code != 200 || !strings.HasPrefix(body, `{"nodes":[{"node":"n1","enabled":false,"status":null,"last_off":null},{"node":"n2"`) {
 		t.Fatalf("status: %d %s", code, body)
+	}
+	// R34: the stored settings, as the §21.3 document (strict reader).
+	var st struct {
+		Nodes    []json.RawMessage `json:"nodes"`
+		Settings json.RawMessage   `json:"settings"`
+	}
+	dec := json.NewDecoder(strings.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&st); err != nil {
+		t.Fatalf("status shape: %v %s", err, body)
+	}
+	if s, err := hostcare.DecodeSettings(st.Settings); err != nil || s.Seq != 1 || s.Mode != "A" || s.Actor != "cli:pc" {
+		t.Fatalf("status settings %s: %+v %v", st.Settings, s, err)
 	}
 	if c := e.na.hostCareCalls(); !slices.Equal(c, []string{"off:*:cli:pc", "off:n3:cli:pc", "off:n9:cli:pc", "put"}) {
 		t.Errorf("calls %v", c)

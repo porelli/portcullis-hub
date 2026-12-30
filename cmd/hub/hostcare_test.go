@@ -119,7 +119,10 @@ func TestHubHostCareCLIOnRefused(t *testing.T) {
 // settings goes from stdin as it is; status prints the JSON or one line
 // per node.
 func TestHubHostCareCLISettingsAndStatus(t *testing.T) {
-	const status = `{"nodes":[{"node":"n1","enabled":false,"status":null,"last_off":null},{"node":"n2","enabled":false,"status":null,"last_off":{"actor":"alice","at":"2026-12-27T12:00:00Z"}}]}`
+	// R34: the answer carries the cluster's stored settings (or null); --json
+	// passes it through as it is, the text form lists the nodes.
+	const status = `{"nodes":[{"node":"n1","enabled":false,"status":null,"last_off":null},{"node":"n2","enabled":false,"status":null,"last_off":{"actor":"alice","at":"2026-12-27T12:00:00Z"}}],` +
+		`"settings":{"v":1,"seq":3,"mode":"C","window":{"days":["sun"],"start":"03:00","minutes":120},"grace_days":14,"updates":"security","written_at":"2026-12-27T00:00:00Z","actor":"cli:pc"}}`
 	sock, got := hostCareSocket(t, func(w http.ResponseWriter, r *http.Request, body string) {
 		if r.Method == "GET" {
 			w.Write([]byte(status))
