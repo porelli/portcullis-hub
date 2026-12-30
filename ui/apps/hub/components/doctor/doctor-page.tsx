@@ -4,7 +4,8 @@
  * <DoctorPage>: /doctor/ (the old #doctor tab, web/doctor.js draw(); the
  * Plan 5 mockup's doctor.html): the header (Doctor; the status line "Last
  * disk scan: <date> · read <n> s ago", data-dr-last, or the running
- * scan's progress; the primary action Run disk checks, data-dr-scan), the
+ * scan's progress; "N operations running", data-dr-ops-running, a link to
+ * the Live page, while any run; the primary action Run disk checks, data-dr-scan), the
  * intro, the note slot (data-dr-scan-result: the scan's result, a link's
  * gone note), the DNS and mail alerts, the severity chips ("Show", toggle
  * buttons with aria-pressed; a chip with none: "No <notes> to show."), then one section per
@@ -24,11 +25,13 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import type { DoctorFinding, DoctorReport } from '@portcullis/api';
 import { Button, Mono, Skeleton, cn, useQueryParam } from '@portcullis/ui';
-import { chips, groups, lastScan, muted, SEV_TITLE, SEVERITIES, type SevFilter } from '../../lib/doctor/model';
+import Link from 'next/link';
+import { chips, groups, lastScan, muted, opsRunningLine, SEV_TITLE, SEVERITIES, type SevFilter } from '../../lib/doctor/model';
 import { useDoctorReport, useFolderNames, useUnmute } from '../../lib/doctor/queries';
 import { useInstances } from '../../lib/apps/queries';
 import { instName } from '../../lib/apps/model';
 import { useHubTime, useNow } from '../../lib/time/hub-time';
+import { useOpProgress } from '../op/op-progress-context';
 import { FindingCard, WARN_NOTE, type DoctorPanel } from './finding-card';
 import { useDoctorFocus } from './doctor-focus';
 import { FixOpWatch, FixPanel } from './fix-panel';
@@ -159,6 +162,7 @@ export function DoctorPage() {
   const scan = useDoctorScan();
   const dismiss = useDismiss();
   const unmute = useUnmute();
+  const progress = useOpProgress();
   /** A refused Unmute, by fp. */
   const [unmuteErrors, setUnmuteErrors] = React.useState<Record<string, string>>({});
   /** The fps whose Unmute DELETE runs (the ref: a second click in the same tick). */
@@ -258,6 +262,7 @@ export function DoctorPage() {
         error={unmuteErrors[f.fp]}
         unmuting={!!unmuting[f.fp]}
         gone={keptFps.has(f.fp)}
+        onShowOp={(instance, opId) => progress.open(instance, opId)}
       >
         {panelBody(f, s)}
       </FindingCard>
@@ -277,6 +282,7 @@ export function DoctorPage() {
         <div className="space-y-1">
           <h1 className="text-xl font-semibold">Doctor</h1>
           {scan.busy ? <ScanProgress scan={scan} /> : q.data && <Status report={q.data} readAt={q.dataUpdatedAt} />}
+          {q.data && <OpsRunning n={q.data.ops_running} />}
         </div>
         <ScanButton scan={{ ...scan, start: startScan }} className="self-start" />
       </header>
@@ -316,6 +322,22 @@ export function DoctorPage() {
       )}
       <HostCareSection />
     </section>
+  );
+}
+
+/** "N operations running", linking to them on the Live page (none: nothing). */
+function OpsRunning({ n }: { n: number | undefined }) {
+  const line = opsRunningLine(n);
+  if (!line) return null;
+  return (
+    <p data-dr-ops-running="" className="text-sm">
+      <Link
+        href="/live/"
+        className="text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        {line}
+      </Link>
+    </p>
   );
 }
 

@@ -362,7 +362,7 @@ spec:
             - -qO-
             - http://localhost:8080/health
           failureThreshold: 8
-          periodSeconds: 15
+          periodSeconds: 10
           timeoutSeconds: 3
         name: web
         readinessProbe:
@@ -372,7 +372,7 @@ spec:
             - -qO-
             - http://localhost:8080/health
           failureThreshold: 4
-          periodSeconds: 15
+          periodSeconds: 10
           timeoutSeconds: 3
         resources:
           limits:

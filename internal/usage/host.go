@@ -212,6 +212,21 @@ func (r *HostRing) Since(t time.Time) []HostPoint {
 	return nil
 }
 
+// SinceFrom is Since(t) with the time of the point just before them
+// (zero: none held; MeanHostFrom).
+func (r *HostRing) SinceFrom(t time.Time) (time.Time, []HostPoint) {
+	ps := r.Points()
+	for i, p := range ps {
+		if !p.T.Before(t) {
+			if i > 0 {
+				return ps[i-1].T, ps[i:]
+			}
+			return time.Time{}, ps
+		}
+	}
+	return time.Time{}, nil
+}
+
 // Last is the newest point (false when empty).
 func (r *HostRing) Last() (HostPoint, bool) {
 	if r.Len() == 0 {

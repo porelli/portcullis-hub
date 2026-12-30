@@ -28,9 +28,14 @@ var UsageKinds = []string{KindMemoryNearLimit, KindOOMKilled, KindPidsNearLimit,
 
 // The thresholds (contract §14.5).
 const (
-	usageNearPercent  = 90
-	usageWindow       = 10 * time.Minute
-	usageMinPoints    = 30
+	usageNearPercent = 90
+	usageWindow      = 10 * time.Minute
+	// The window's samples must cover usageMinSpan (what 30 samples at
+	// the sampler's watched 15 s did) with no two more than usageMaxGap
+	// apart: the sampler takes one a minute while nobody watches
+	// (contract §11.11 "Cadence").
+	usageMinSpan      = 29 * 15 * time.Second
+	usageMaxGap       = 3 * time.Minute
 	usageStaleAfter   = 5 * time.Minute
 	usageOOMRestarts  = 3
 	usageHardeningDoc = "docs/operations/hardening.md"
@@ -158,6 +163,20 @@ func window(u *UsageIn, c ContainerUsageIn) []UsagePointIn {
 	return out
 }
 
+// covers: ps (oldest first) span usageMinSpan with no gap over
+// usageMaxGap.
+func covers(ps []UsagePointIn) bool {
+	if len(ps) < 2 || ps[len(ps)-1].At.Sub(ps[0].At) < usageMinSpan {
+		return false
+	}
+	for i := 1; i < len(ps); i++ {
+		if ps[i].At.Sub(ps[i-1].At) > usageMaxGap {
+			return false
+		}
+	}
+	return true
+}
+
 func nearLimit(u *UsageIn, kind string) []Finding {
 	var out []Finding
 	for _, c := range u.Containers {
@@ -169,7 +188,7 @@ func nearLimit(u *UsageIn, kind string) []Finding {
 			continue
 		}
 		ps := window(u, c)
-		if len(ps) < usageMinPoints {
+		if !covers(ps) {
 			continue
 		}
 		near := true

@@ -18,7 +18,8 @@ import (
 
 // engineSELinux reports whether the engine's SecurityOptions carry
 // name=selinux, read once the guard has verified the engine and cached
-// (the engine doesn't change under a running Hub). false while unknown.
+// (the engine doesn't change under a running Hub), with the engine's API
+// version (engineAPICached). false while unknown.
 // Never call it holding mu (an engine call).
 func (h *Hub) engineSELinux(ctx context.Context) bool {
 	on, _ := h.readEngineSELinux(ctx)
@@ -42,9 +43,17 @@ func (h *Hub) readEngineSELinux(ctx context.Context) (bool, error) {
 	}
 	on = securityOption(opts, "selinux")
 	h.selinuxMu.Lock()
-	h.selinuxKnown, h.selinuxOn = true, on
+	h.selinuxKnown, h.selinuxOn, h.engineAPI = true, on, info.APIVersion
 	h.selinuxMu.Unlock()
 	return on, nil
+}
+
+// engineAPICached is the primary engine's API version as read with its
+// security options ("" while unknown); safe under mu.
+func (h *Hub) engineAPICached() string {
+	h.selinuxMu.Lock()
+	defer h.selinuxMu.Unlock()
+	return h.engineAPI
 }
 
 // selinuxCached is engineSELinux's cached answer (false while unknown);
@@ -67,7 +76,8 @@ func (h *Hub) doctorEngineIn(ctx context.Context) *doctor.EngineIn {
 	if g == nil {
 		return nil
 	}
-	return &doctor.EngineIn{Runtime: string(h.cfg.Runtime), Mismatch: g.Info().Mismatch, SELinux: h.engineSELinux(ctx)}
+	sel := h.engineSELinux(ctx)
+	return &doctor.EngineIn{Runtime: string(h.cfg.Runtime), Mismatch: g.Info().Mismatch, SELinux: sel, APIVersion: h.engineAPICached()}
 }
 
 // serviceLimits are the services of compose that set mem_limit and

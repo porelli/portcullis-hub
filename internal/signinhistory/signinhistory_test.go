@@ -62,7 +62,7 @@ func TestFromEventKinds(t *testing.T) {
 	for kcErr, want := range map[string]string{"user_not_found": "unknown account", "user_disabled": "account disabled",
 		"user_temporarily_disabled": "too many attempts: wait", "invalid_user_certificate": "certificate refused",
 		"certificate_revoked": "certificate refused", "different_user_authenticated": "another person's certificate",
-		"access_denied": "access denied"} {
+		"access_denied": "access denied", "not_in_directory": "account not in the directory"} {
 		if got := FailureText(kcErr); got != want {
 			t.Errorf("%s → %q, want %q", kcErr, got, want)
 		}

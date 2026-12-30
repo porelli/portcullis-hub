@@ -11,10 +11,11 @@ let ApiError: typeof Client.ApiError;
 let SessionLostError: typeof Client.SessionLostError;
 let unwrap: typeof Client.unwrap;
 let onSessionLost: typeof Client.onSessionLost;
+let sessionIsLost: typeof Client.sessionIsLost;
 
 beforeEach(async () => {
   vi.resetModules();
-  ({ api, ApiError, SessionLostError, unwrap, onSessionLost } = await import('./client'));
+  ({ api, ApiError, SessionLostError, unwrap, onSessionLost, sessionIsLost } = await import('./client'));
   server.listen({ onUnhandledRequest: 'error' });
 });
 
@@ -404,8 +405,9 @@ describe('API client', () => {
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
 
       expect(sessionLostCallback).toHaveBeenCalledOnce();
+      // The second call never reached the network (a lost session is final).
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       // The forward-auth redirect is only visible with redirect: 'manual'
-      expect(fetchMock).toHaveBeenCalledTimes(2);
       const [req, init] = fetchMock.mock.calls[0] as unknown as [Request, RequestInit];
       expect(init.redirect).toBe('manual');
       expect(req.redirect).toBe('manual');
@@ -532,18 +534,27 @@ describe('API client', () => {
     });
   });
 
-  // I3 (final review): an HTML answer to an /api/ call is never shown as text.
-  describe('HTML error answers are a lost session', () => {
+  // I3 (final review): an HTML answer to an /api/ call is never shown as
+  // text. Only 401 and oauth2-proxy's sign-in answer (its 302, its 200 page)
+  // are a lost session: an HTML 4xx is the server's own refusal or error.
+  describe('HTML 4xx answers are refusals, not a lost session', () => {
     it.each([
+      [
+        403,
+        'group-gate\'s "needs a stronger sign-in" page',
+        '<!doctype html><html><body><h1>people.example.com needs a stronger sign-in</h1></body></html>',
+      ],
       [403, 'group-gate\'s "ended" page', '<!doctype html><html><body><h1>This session has ended</h1></body></html>'],
       [
         404,
         "the Next export's 404 page",
         '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>',
       ],
-    ])('a %i text/html answer (%s): one reload, then SessionLostError', async (status, _label, body) => {
+    ])('a %i text/html answer (%s): refused, no reload, later calls still sent', async (status, _label, body) => {
       const reload = vi.fn();
       vi.spyOn(location, 'reload').mockImplementation(reload);
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
       server.use(
         http.get(
           '/api/test',
@@ -552,21 +563,67 @@ describe('API client', () => {
         http.post(
           '/api/test',
           () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
-        )
+        ),
+        http.get('/api/me/signin', () => HttpResponse.json({ ok: true }))
       );
 
-      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
-      await expect(api.POST('/api/test', { body: {} })).rejects.toBeInstanceOf(SessionLostError);
-      expect(reload).toHaveBeenCalledOnce();
+      // Fail-closed: a refusal, never success, never the page's HTML as text.
+      const got = await api.GET('/api/test', {});
+      const err = await unwrap(got).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).not.toBeInstanceOf(SessionLostError);
+      expect((err as ApiError).status).toBe(status);
+      expect((err as ApiError).message).toBe(`Request failed (HTTP ${status})`);
+      const posted = await api.POST('/api/test', { body: {} });
+      await expect(unwrap(posted)).rejects.toThrow(`Request failed (HTTP ${status})`);
+
+      // The page goes on: another call is sent and answers.
+      const other = await api.GET('/api/me/signin' as any, {});
+      expect(await unwrap(other)).toEqual({ ok: true });
+      expect(sessionIsLost()).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionLostCallback).not.toHaveBeenCalled();
     });
 
-    it('a 403 text/html answer runs the registered callback once', async () => {
+    it.each(['application/json', 'text/plain', 'TEXT/HTML'])(
+      'a 403 %s answer is a refusal, not a lost session',
+      async (type) => {
+        const sessionLostCallback = vi.fn();
+        onSessionLost(sessionLostCallback);
+        const body = type === 'application/json' ? '{"error":"not allowed"}' : 'not allowed';
+        server.use(
+          http.get('/api/test', () => new HttpResponse(body, { status: 403, headers: { 'Content-Type': type } }))
+        );
+        const got = await api.GET('/api/test', {});
+        const err = await unwrap(got).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).not.toBeInstanceOf(SessionLostError);
+        expect((err as ApiError).status).toBe(403);
+        expect(sessionLostCallback).not.toHaveBeenCalled();
+      }
+    );
+
+    it('a 403 text/html on /vpn/api/ is a refusal too', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+      server.use(
+        http.get(
+          '/vpn/api/devices',
+          () => new HttpResponse('<html>needs a stronger sign-in</html>', { status: 403, headers: { 'Content-Type': 'text/html' } })
+        )
+      );
+      const got = await api.GET('/vpn/api/devices' as any, {});
+      await expect(unwrap(got)).rejects.toThrow('Request failed (HTTP 403)');
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it('a 401 text/html answer is still a lost session', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
       server.use(
         http.get(
           '/api/test',
-          () => new HttpResponse('<html>ended</html>', { status: 403, headers: { 'Content-Type': 'TEXT/HTML' } })
+          () => new HttpResponse('<html>Sign in</html>', { status: 401, headers: { 'Content-Type': 'text/html' } })
         )
       );
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
@@ -643,7 +700,7 @@ describe('API client', () => {
       expect(sessionLostCallback).not.toHaveBeenCalled();
     });
 
-    it('HTML 403 still is session lost', async () => {
+    it('HTML 403 is a refusal, not unavailable and not session lost', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
 
@@ -656,8 +713,10 @@ describe('API client', () => {
         })
       );
 
-      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
-      expect(sessionLostCallback).toHaveBeenCalledOnce();
+      const err = await unwrap(await api.GET('/api/test', {})).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).kind).not.toBe('unavailable');
+      expect(sessionLostCallback).not.toHaveBeenCalled();
     });
   });
 
@@ -719,6 +778,402 @@ describe('API client', () => {
       html();
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
       expect(cb).toHaveBeenCalledOnce();
+    });
+  });
+
+  // 2026-12-28: after the first lost-session answer the old page's pollers
+  // kept calling; each 302 overwrote oauth2-proxy's single CSRF/PKCE cookie
+  // and the sign-in callback failed. A lost session is final for the page.
+  describe('A lost session stops every later call', () => {
+    const opaque = () => fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 });
+
+    it('rejects later calls (typed and requestResult, reads and writes) before the network', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      const fetchMock = vi.fn(async () => opaque());
+      vi.stubGlobal('fetch', fetchMock);
+      const fresh = await import('./client');
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await expect(api.GET('/api/other', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.POST('/api/test', { body: {} })).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestResult('/api/ops/x')).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestJSON('/api/ops/x', { method: 'POST', body: {} })).rejects.toBeInstanceOf(
+        SessionLostError
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(cb).toHaveBeenCalledOnce();
+      expect(fresh.sessionIsLost()).toBe(true);
+    });
+
+    it('a login redirect seen as a cross-origin final URL also stops later calls', async () => {
+      onSessionLost(vi.fn());
+      const fetchMock = vi.fn(async () =>
+        fakeResponse(
+          '{}',
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          { url: 'https://auth.example.com/realms/x/protocol/openid-connect/auth' }
+        )
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Core may set OAUTH2_PROXY_API_ROUTES for /api/: forward-auth then
+    // answers an unauthenticated API call 401, not a 302 (and the Hub's own
+    // 401 is only "no signed-in user"). Either way: the session is lost.
+    it.each([
+      ['a JSON 401', () => new Response('{"error":"unauthorized"}', { status: 401, headers: { 'Content-Type': 'application/json' } })],
+      ['a text 401', () => new Response('Unauthorized', { status: 401, headers: { 'Content-Type': 'text/plain' } })],
+      ['an empty 401', () => new Response(null, { status: 401 })],
+    ])('%s from /api/ is a lost session: later calls never reach the network, navigate once', async (_name, answer) => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      const fetchMock = vi.fn(async () => answer());
+      vi.stubGlobal('fetch', fetchMock);
+      const fresh = await import('./client');
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestJSON('/vpn/api/devices')).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(cb).toHaveBeenCalledOnce();
+      expect(fresh.sessionIsLost()).toBe(true);
+    });
+
+    it('a 401 from the VPN page API is a lost session too', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+      await expect(api.GET('/vpn/api/session', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(cb).toHaveBeenCalledOnce();
+    });
+
+    it('a 401 outside /api/ is not a lost session', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } })));
+      const r = await api.GET('/other/x' as any, {});
+      expect(r.response.status).toBe(401);
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it('a 403 from /api/ (a refusal, a fresh sign-in needed) stays an ApiError', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"not allowed"}', { status: 403, headers: { 'Content-Type': 'application/json' } })));
+      await expect(unwrap(await api.GET('/api/test', {}))).rejects.toBeInstanceOf(ApiError);
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it('aborts calls still in flight and settles them as SessionLostError before navigating', async () => {
+      const order: string[] = [];
+      onSessionLost(() => order.push('navigate'));
+      let pendingSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn((req: Request, init?: RequestInit) => {
+        if (new URL(req.url).pathname === '/api/slow') {
+          pendingSignal = init?.signal ?? undefined;
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              order.push('aborted');
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          });
+        }
+        return Promise.resolve(opaque());
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const slow = api.GET('/api/slow' as any, {});
+      await Promise.resolve();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(slow).rejects.toBeInstanceOf(SessionLostError);
+      expect(pendingSignal?.aborted).toBe(true);
+      // In-flight calls are stopped first, then the page navigates once.
+      expect(order).toEqual(['aborted', 'navigate']);
+    });
+
+    it('a write in flight is not aborted: it finishes and its answer is delivered', async () => {
+      let navigated = 0;
+      onSessionLost(() => (navigated += 1));
+      let writeSignal: AbortSignal | undefined;
+      let finishWrite!: (r: Response) => void;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request, init?: RequestInit) => {
+          if (req.method === 'POST') {
+            writeSignal = init?.signal ?? undefined;
+            return new Promise<Response>((r) => (finishWrite = r));
+          }
+          return Promise.resolve(opaque());
+        })
+      );
+      const write = api.POST('/api/write' as any, { body: { a: 1 } });
+      await Promise.resolve();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(writeSignal?.aborted).toBe(false);
+      expect(navigated).toBe(0); // it waits for the write
+      finishWrite(
+        new Response('{"op_id":"op1"}', { status: 202, headers: { 'Content-Type': 'application/json' } })
+      );
+      const r = await write;
+      expect(r.response.status).toBe(202);
+      // The page navigates once the write has its answer, not before.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(navigated).toBe(1);
+      expect(r.data).toEqual({ op_id: 'op1' });
+      // A new write after the loss still never reaches the network.
+      await expect(api.POST('/api/write' as any, { body: {} })).rejects.toBeInstanceOf(SessionLostError);
+    });
+
+    it('a write that never answers delays the navigation 10 s at most', async () => {
+      let navigated = 0;
+      onSessionLost(() => (navigated += 1));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => (req.method === 'POST' ? new Promise<Response>(() => {}) : Promise.resolve(opaque())))
+      );
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        void api.POST('/api/write' as any, { body: {} }).catch(() => {});
+        await Promise.resolve();
+        await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(navigated).toBe(0);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(navigated).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a caller abort still aborts the request', async () => {
+      const fetchMock = vi.fn(
+        (_req: Request, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const ac = new AbortController();
+      const p = api.GET('/api/test', { signal: ac.signal });
+      await Promise.resolve();
+      ac.abort();
+      await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    });
+
+    it('tells subscribers once, when the session is lost', async () => {
+      const fresh = await import('./client');
+      const listener = vi.fn();
+      const off = fresh.subscribeSessionLost(listener);
+      onSessionLost(vi.fn());
+      vi.stubGlobal('fetch', vi.fn(async () => opaque()));
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(listener).toHaveBeenCalledOnce();
+      off();
+    });
+
+    it('a refused reload is final too: later calls reject with ReloadRefusedError without the network', async () => {
+      vi.spyOn(location, 'reload').mockImplementation(() => {});
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now()));
+      vi.resetModules();
+      const fresh = await import('./client');
+      const fetchMock = vi.fn(async () => opaque());
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // 2026-12-28: a tab back after a long hide refetched 6 queries at once;
+  // their expired access token made 3 parallel oauth2-proxy refreshes and
+  // its session lock cleared the session. One probe goes first.
+  describe('Tab return after a long hide', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    let now = 1_000_000;
+    let stopProbe: (() => void) | undefined;
+
+    function setVisibility(v: DocumentVisibilityState) {
+      visibility = v;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    beforeEach(async () => {
+      visibility = 'visible';
+      now = 1_000_000;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+
+    afterEach(() => {
+      stopProbe?.();
+      stopProbe = undefined;
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    function json(body: unknown) {
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    it('holds every call until one probe of the session path has answered', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      let releaseProbe!: (r: Response) => void;
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') return new Promise<Response>((r) => (releaseProbe = r));
+          return Promise.resolve(json({ ok: p }));
+        })
+      );
+
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+
+      const calls = [api.GET('/api/a' as any, {}), api.GET('/api/b' as any, {}), fresh.requestJSON('/api/c')];
+      await new Promise((r) => setTimeout(r, 0));
+      expect(paths).toEqual(['/api/session']);
+
+      releaseProbe(json({ user: 'u' }));
+      const results = await Promise.all(calls);
+      expect(paths.slice(1).sort()).toEqual(['/api/a', '/api/b', '/api/c']);
+      expect((results[0] as { data: unknown }).data).toEqual({ ok: '/api/a' });
+      expect(results[2]).toEqual({ ok: '/api/c' });
+    });
+
+    it('a short hide (60 s or less) sends no probe', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 60_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/a']);
+    });
+
+    it('the probe runs even when a call comes before the visibility listener', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/vpn/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 120_000;
+      visibility = 'visible'; // no event yet
+      await api.GET('/vpn/api/devices' as any, {});
+      expect(paths).toEqual(['/vpn/api/session', '/vpn/api/devices']);
+      // Once only: the next call goes straight out.
+      await api.GET('/vpn/api/devices' as any, {});
+      expect(paths).toEqual(['/vpn/api/session', '/vpn/api/devices', '/vpn/api/devices']);
+    });
+
+    it('a probe that finds the session lost rejects the held calls without the network', async () => {
+      const fresh = await import('./client');
+      const cb = vi.fn();
+      onSessionLost(cb);
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 });
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      const results = await Promise.allSettled([api.GET('/api/a' as any, {}), api.GET('/api/b' as any, {})]);
+      for (const r of results) expect((r as PromiseRejectedResult).reason).toBeInstanceOf(SessionLostError);
+      expect(paths).toEqual(['/api/session']);
+      expect(cb).toHaveBeenCalledOnce();
+    });
+
+    it('a probe that fails for another reason releases the held calls', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') throw new TypeError('Failed to fetch');
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/session', '/api/a']);
+    });
+
+    it('a probe that never answers holds the calls for 15 s at most', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') return new Promise<Response>(() => {});
+          return Promise.resolve(json({}));
+        })
+      );
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        setVisibility('hidden');
+        now += 61_000;
+        setVisibility('visible');
+        const call = api.GET('/api/a' as any, {});
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(paths).toEqual(['/api/session']);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await call;
+        expect(paths).toEqual(['/api/session', '/api/a']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('without serializeTabReturn nothing is held', async () => {
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/a']);
     });
   });
 

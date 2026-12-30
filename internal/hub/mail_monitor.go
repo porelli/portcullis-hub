@@ -220,13 +220,23 @@ func (h *Hub) HostMailTest(ctx context.Context, to string) (string, error) {
 	defer cancel()
 	q, err := api.Test(tctx, to)
 	if err != nil {
-		var ae *mailprovider.APIError
-		if errors.As(err, &ae) && ae.Status >= 400 && ae.Status < 500 {
-			return "", statusErr(ae.Status, "%s", ae.Msg)
-		}
-		return "", statusErr(http.StatusServiceUnavailable, "the mail provider can't send the test: %v", err)
+		return "", mailTestErr(err)
 	}
 	return q, nil
+}
+
+// mailTestErr is a failed test send's answer: the provider's 4xx with its
+// message, but its 401 is a 502 (never a 401: the UI reads an /api/ 401
+// as a lost session, review #149); anything else 503.
+func mailTestErr(err error) error {
+	var ae *mailprovider.APIError
+	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
+		return statusErr(http.StatusBadGateway, "the mail provider refused the Hub's credentials: %s", ae.Msg)
+	}
+	if errors.As(err, &ae) && ae.Status >= 400 && ae.Status < 500 {
+		return statusErr(ae.Status, "%s", ae.Msg)
+	}
+	return statusErr(http.StatusServiceUnavailable, "the mail provider can't send the test: %v", err)
 }
 
 // HostMailBackup is POST /host/mail/backup (contract §19.11): an

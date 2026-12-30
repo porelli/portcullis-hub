@@ -197,6 +197,59 @@ describe('<FindingCard>', () => {
   });
 });
 
+describe('<FindingCard> op note', () => {
+  const updating: DoctorFinding = {
+    ...diskFull,
+    op_in_progress: { id: 'op-up', kind: 'update', key: 'immich', instance: 'immich', target: 'Immich' },
+  };
+
+  it('says an op runs, keeps the severity, and opens its progress', async () => {
+    const onShowOp = vi.fn();
+    const { container } = await shown(
+      renderWithSession(<FindingCard f={updating} folderNames={NAMES} panel={null} onPanel={() => {}} onShowOp={onShowOp} />),
+      updating.fp
+    );
+    const c = card(updating.fp);
+    const note = c.querySelector<HTMLElement>('[data-dr-op]')!;
+    expect(note.dataset.drOp).toBe('op-up');
+    expect(note).toHaveTextContent('An update is in progress for Immich; this may clear when it finishes.');
+    // The finding stays as it was: its badge, title and actions.
+    expect(c.querySelector('[data-dr-sev-badge]')).toHaveTextContent('problem');
+    expect(c.className).toContain('border-l-danger');
+    expect(c.querySelector('[data-dr-mute]')).toBeTruthy();
+    // Item 5: the control is described by the note's text.
+    const btn = within(note).getByRole('button', { name: 'Show progress' });
+    expect(btn).toHaveAccessibleDescription('An update is in progress for Immich; this may clear when it finishes.');
+    await userEvent.setup().click(btn);
+    expect(onShowOp).toHaveBeenCalledWith('immich', 'op-up');
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+  });
+
+  it('links a non-instance op to its page', async () => {
+    await show({
+      ...folderDrift,
+      op_in_progress: {
+        id: 'op-f',
+        kind: 'folder_assign',
+        key: '_folder.family-media',
+        target: 'shared folder Family media',
+        open: { route: '/settings/', params: { section: 'storage' }, label: 'Open' },
+      },
+    });
+    const note = card(folderDrift.fp).querySelector<HTMLElement>('[data-dr-op]')!;
+    expect(note).toHaveTextContent('A shared folder change is in progress for shared folder Family media');
+    expect(within(note).queryByRole('button')).toBeNull();
+    const link = within(note).getByRole('link', { name: 'Show the operation' });
+    expect(linkHref(link)).toBe('/settings/?section=storage');
+    expect(link).toHaveAccessibleDescription(/^A shared folder change is in progress for shared folder Family media;/);
+  });
+
+  it('no op: no note', async () => {
+    await show(diskFull);
+    expect(card(diskFull.fp).querySelector('[data-dr-op]')).toBeNull();
+  });
+});
+
 function noBackupLink(): DoctorFinding {
   return {
     fp: 'fp-backup',

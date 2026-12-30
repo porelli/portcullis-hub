@@ -57,8 +57,8 @@ type SignInMethodView struct {
 	Tenths    int           `json:"tenths"`
 	On        bool          `json:"on"`
 	Available bool          `json:"available"`
-	// People who have it set up (the inventory, signin_people.go); -1
-	// while unknown.
+	// People: how many of the directory's people have it set up
+	// (methodPeopleLocked); -1 while unknown.
 	People int `json:"people"`
 	// OffBlocked: why switching it off would be refused ("" = it can
 	// be): a hint for the page; the switch runs the full checks.
@@ -86,8 +86,9 @@ type SignInTemplateView struct {
 // SignInView is Settings → Sign-in (GET /api/signin).
 type SignInView struct {
 	Methods []SignInMethodView `json:"methods"`
-	// PeopleTotal is how many people the inventory knows (a method's
-	// People is out of it); -1 while unknown.
+	// PeopleTotal is how many people the directory has (the People
+	// page's; a method's People is out of it); -1 while the inventory or
+	// the directory couldn't be read (methodPeopleLocked).
 	PeopleTotal int                  `json:"people_total"`
 	Templates   []SignInTemplateView `json:"templates"`
 	Default     string               `json:"default"`

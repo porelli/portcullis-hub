@@ -17,13 +17,29 @@
  * - mail-full: five mail passwords of five: + New locked;
  * - mail-down: GET /api/me/mail fails (502);
  * - no-cert-method: no fresh method bob has may create a certificate;
- * - popup-blocked: window.open returns null.
+ * - popup-blocked: window.open returns null;
+ * - weak: a password-only session: group-gate answers the mail, SSH and
+ *   VPN reads with its 403 "needs a stronger sign-in" HTML page.
  */
 import type { Page, Route } from '@playwright/test';
 import { DOMAIN, PEOPLE_URL } from './fixtures-hub';
 import { NO_STORE, answer, onPeople, peopleFixture, routePeople, type PeopleRoutes } from './people-fixtures';
 
-export const SIGNIN_SCENARIOS = ['base', 'imp', 'mail-full', 'mail-down', 'no-cert-method', 'popup-blocked'] as const;
+export const SIGNIN_SCENARIOS = [
+  'base',
+  'imp',
+  'mail-full',
+  'mail-down',
+  'no-cert-method',
+  'popup-blocked',
+  'weak',
+] as const;
+
+/** The reads group-gate refuses on a weak (password-only) session: its step-up page, a 403 text/html. */
+export const STEP_UP_REFUSED = ['/api/me/mail', '/api/me/ssh', '/vpn/api/devices'] as const;
+export const STEP_UP_PAGE =
+  '<!doctype html><html lang="en"><head><title>A stronger sign-in is needed</title></head>' +
+  `<body><h1>people.${DOMAIN} needs a stronger sign-in</h1></body></html>`;
 export type SignInScenario = (typeof SIGNIN_SCENARIOS)[number];
 
 export const AUTHORIZE_URL = `https://auth.${DOMAIN}/realms/portcullis/protocol/openid-connect/auth`;
@@ -100,6 +116,13 @@ export async function routeSignIn(page: Page, scenario: SignInScenario): Promise
   await page.route(onPeople('/vpn/api/devices'), (r) =>
     get(r) ? answer(r, { devices: peopleFixture('person_vpn_bob.json'), fresh_auth: null }) : r.fallback()
   );
+  if (scenario === 'weak') {
+    // Registered last: these win over the answers above.
+    for (const p of STEP_UP_REFUSED)
+      await page.route(onPeople(p), (r) =>
+        r.fulfill({ status: 403, contentType: 'text/html; charset=utf-8', headers: NO_STORE, body: STEP_UP_PAGE })
+      );
+  }
 
   // The writes the suite makes (recorded by routePeople).
   const is = (r: Route, m: string) => r.request().method() === m;

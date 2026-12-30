@@ -187,8 +187,11 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 		// The engine, the host, the Kubernetes cluster.
 		KindRuntimeMismatch: true, KindLimitsNotEnforced: true, KindSELinuxLabelMissing: true, KindUDPSourceRewritten: true,
 		KindNetpolNotEnforced: true, KindAdmissionGuardMissing: true, KindClusterUnverified: true, KindKubeAPIPublic: true,
+		KindEngineAPIOld: true,
 		// One person's (the people page, not the Hub).
 		KindSignInTOTPGuessing: true, KindSSHUsernameCollision: true,
+		// Keycloak's own console (the Hub never manages the account).
+		KindSignInKeycloakLocal: true, KindSignInKeycloakShadow: true, KindSignInKeycloakUnlinked: true,
 	}
 	re := regexp.MustCompile(`Kind[A-Za-z0-9]+\s*=\s*"([a-z0-9_]+)"`)
 	files, err := filepath.Glob("*.go")

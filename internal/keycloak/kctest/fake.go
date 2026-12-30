@@ -44,6 +44,12 @@ type User struct {
 	// FederationLink: LDAPProviderID for users imported from LDAP (the
 	// default), "" for local users.
 	FederationLink string
+	// ServiceAccountClientID: set for a client's service-account user
+	// (Keycloak's serviceAccountClientId; "" for a person).
+	ServiceAccountClientID string
+	// FederatedIdentities are the identity providers (aliases) the user
+	// is linked to (GET …/federated-identity; e.g. portcullis-invite).
+	FederatedIdentities []string
 	// LDAPID is the LDAP_ID attribute of an imported user: LLDAP's
 	// account uuid (the federation links by entryUUID), set at import.
 	LDAPID string
@@ -534,7 +540,11 @@ func rep(u *User) map[string]interface{} {
 	if u.LDAPID != "" {
 		attrs["LDAP_ID"] = []string{u.LDAPID}
 	}
-	return map[string]interface{}{"id": u.ID, "username": u.Username, "enabled": u.Enabled, "requiredActions": u.RequiredActions, "federationLink": u.FederationLink, "attributes": attrs}
+	r := map[string]interface{}{"id": u.ID, "username": u.Username, "enabled": u.Enabled, "requiredActions": u.RequiredActions, "federationLink": u.FederationLink, "attributes": attrs}
+	if u.ServiceAccountClientID != "" {
+		r["serviceAccountClientId"] = u.ServiceAccountClientID
+	}
+	return r
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
@@ -729,6 +739,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			w.WriteHeader(204)
+		case len(parts) == 2 && parts[1] == "federated-identity" && r.Method == "GET":
+			out := []map[string]string{}
+			for _, idp := range u.FederatedIdentities {
+				out = append(out, map[string]string{"identityProvider": idp, "userId": u.ID + "-" + idp, "userName": u.Username})
+			}
+			json.NewEncoder(w).Encode(out)
 		case len(parts) == 2 && parts[1] == "credentials" && r.Method == "GET":
 			if u.CredentialsStatus != 0 {
 				w.WriteHeader(u.CredentialsStatus)
