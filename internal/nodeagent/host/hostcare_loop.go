@@ -9,8 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/jsonstrict"
 	na "github.com/portcullis/hub/internal/nodeagent"
@@ -31,27 +29,16 @@ type hcLoop struct {
 	lastPost time.Time // the last status nodeadm took
 	lastReq  string    // the last reboot request id written
 	off409   bool      // a 409 hostcare_off: no post until the next GET
-	grant    *hcHeld   // the window nodeadm granted (nil: none held)
+	grant    *hcHeld   // the last window nodeadm granted (bookkeeping only)
 	maint    string    // maintenance.json's last state ("", granted, refused)
 }
 
-// hcHeld is a granted window, and the HostCareDir it was granted for
-// (R46: its dev and inode when the grant was stored; another directory,
-// made by a separate-process disable and enable, drops the grant).
+// hcHeld is the last granted window, kept only to tell whether a new
+// grant changed it (hostcare then runs again at once). It never writes
+// maintenance.json (R49: only the current round's 200 does).
 type hcHeld struct {
-	until    time.Time
-	solo     bool
-	dev, ino uint64
-}
-
-// hcDirID is HostCareDir's (dev, inode), not following a symlink; false
-// when it can't be read.
-func (a *Agent) hcDirID() (dev, ino uint64, ok bool) {
-	var st unix.Stat_t
-	if err := unix.Lstat(a.fs.p(HostCareDir), &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR {
-		return 0, 0, false
-	}
-	return uint64(st.Dev), uint64(st.Ino), true
+	until time.Time
+	solo  bool
 }
 
 // RunHostCare runs a round now and then every Poll until ctx ends; nothing
@@ -156,19 +143,14 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 	if gerr == nil {
 		newReq = a.hcWriteInputs(ans, now)
 	}
-	// R46: a held grant is rewritten only into the HostCareDir it was
-	// granted for; another or an unreadable directory drops it.
-	dev, ino, dirOK := a.hcDirID()
+	// R49: maintenance.json is never rewritten from memory; only this
+	// round's 200 to the on POST writes granted (hcMaintenanceOn).
 	a.hc.mu.Lock()
-	g := a.hc.grant
-	if g != nil && (!g.until.After(now) || !dirOK || g.dev != dev || g.ino != ino) {
-		a.hc.grant, g = nil, nil
+	if g := a.hc.grant; g != nil && !g.until.After(now) {
+		a.hc.grant = nil
 	}
 	due := now.Sub(a.hc.lastRun) >= a.cfg.HostCare.RunEvery || newReq
 	a.hc.mu.Unlock()
-	if g != nil {
-		a.hcWriteMaintenance(hostcare.MaintenanceFile{V: 1, State: "granted", Until: utcPtr(g.until), At: utcSecond(now), Solo: g.solo})
-	}
 	ran := false
 	if due {
 		if !a.hcRunOnce(ctx) {
@@ -369,13 +351,8 @@ func (a *Agent) hcMaintenanceOn(ctx context.Context) bool {
 		}
 		until = until.UTC()
 		m = hostcare.MaintenanceFile{V: 1, State: "granted", Until: &until, At: now, Solo: g.Solo}
-		// R46: held only with the HostCareDir it was granted for.
-		var held *hcHeld
-		if dev, ino, ok := a.hcDirID(); ok {
-			held = &hcHeld{until: until, solo: g.Solo, dev: dev, ino: ino}
-		}
 		a.hc.mu.Lock()
-		a.hc.grant = held
+		a.hc.grant = &hcHeld{until: until, solo: g.Solo}
 		a.hc.mu.Unlock()
 	case http.StatusConflict:
 		why := ans.text
@@ -519,8 +496,3 @@ func (a *Agent) hcPostBootHealthy(ctx context.Context, at time.Time) bool {
 }
 
 func utcSecond(t time.Time) time.Time { return t.UTC().Truncate(time.Second) }
-
-func utcPtr(t time.Time) *time.Time {
-	u := utcSecond(t)
-	return &u
-}

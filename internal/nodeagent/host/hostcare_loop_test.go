@@ -411,16 +411,17 @@ func TestHostCareRefusedWritesRefusedFile(t *testing.T) {
 	}
 }
 
-// maintenance_file_refreshed_each_poll_while_granted.
+// maintenance_file_refreshed_each_poll_while_granted (R49): while
+// hostcare holds its window it re-asks every poll, and each 200 rewrites
+// the file with a fresh at; once it no longer asks, nothing rewrites it
+// (no grant from memory: hostcare's freshness rule ages it out).
 func TestHostCareMaintenanceFileRefreshedEachPollWhileGranted(t *testing.T) {
 	r := newHCRig(t)
 	r.on()
 	r.hc.set(func(h *fakeHC) { h.maint = "wanted" })
 	r.round()
 	first := r.maintenance().At
-	// hostcare no longer asks (its run said none): the held grant is still
-	// refreshed with a fresh at.
-	r.hc.set(func(h *fakeHC) { h.maint = "none" })
+	r.hc.set(func(h *fakeHC) { h.maint = "granted" })
 	r.writeStatus(r.hc.status())
 	for i := 0; i < 3; i++ {
 		r.clk.add(5 * time.Minute)
@@ -430,8 +431,17 @@ func TestHostCareMaintenanceFileRefreshedEachPollWhileGranted(t *testing.T) {
 			t.Fatalf("poll %d: %+v", i, m)
 		}
 	}
-	if n := r.nodeadm.count("POST /v1/hostcare/maintenance"); n != 1 {
+	if n := r.nodeadm.count("POST /v1/hostcare/maintenance"); n != 4 {
 		t.Fatalf("on posts %d", n)
+	}
+	last := r.read(HostCareDir + "/" + hcMaintenanceFile)
+	r.hc.set(func(h *fakeHC) { h.maint = "none" })
+	r.writeStatus(r.hc.status())
+	r.clk.add(5 * time.Minute)
+	r.ranRecently()
+	r.round()
+	if got := r.read(HostCareDir + "/" + hcMaintenanceFile); got != last || r.nodeadm.count("POST /v1/hostcare/maintenance") != 4 {
+		t.Fatalf("rewritten without a 200: %s", got)
 	}
 }
 
@@ -462,44 +472,77 @@ func (r *hcRig) restoreGrant(g *hcHeld) {
 	r.a.hc.mu.Unlock()
 }
 
-// R46: a grant held by the service never survives a separate-process
-// disable and enable between two polls: the new HostCareDir (another
-// inode; the old one is held open, so it can't be reused) drops it, and
-// the next round writes no granted maintenance.json from memory.
-func TestHostCareGrantDroppedForNewHostCareDir(t *testing.T) {
+// R46/R49: a grant held by the service never survives a separate-process
+// disable and enable between two polls. The re-enabled node starts with
+// no maintenance.json, and a round whose on POST fails (an error answer
+// or no answer) writes no granted, whatever the service's memory holds.
+func TestHostCareReenableWritesNoGrantedFromMemory(t *testing.T) {
+	for _, fail := range []string{"503", "unreachable"} {
+		r := newHCRig(t)
+		r.on()
+		g := r.holdGrant()
+		if code, out := r.disable(); code != 0 {
+			t.Fatalf("%s: disable: %d %q", fail, code, out)
+		}
+		if code, out := r.enable(EnableOptions{}); code != 0 {
+			t.Fatalf("%s: enable: %d %q", fail, code, out)
+		}
+		if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+			t.Fatalf("%s: the re-enabled node has a maintenance.json", fail)
+		}
+		r.restoreGrant(g) // the service process never saw the CLI's calls
+		r.hc.set(func(h *fakeHC) { h.maint = "wanted" })
+		r.writeStatus(r.hc.status())
+		r.nodeadm.reset()
+		r.nodeadm.set(func(f *hcNodeadm) {
+			if fail == "503" {
+				f.maintOn = func() (int, string) { return 503, `{"error":"nodeadm is busy","kind":"unavailable"}` }
+			} else {
+				f.down = true
+			}
+		})
+		r.clk.add(5 * time.Minute)
+		r.ranRecently()
+		r.round()
+		if r.nodeadm.count("POST /v1/hostcare/maintenance") != 1 {
+			t.Fatalf("%s: calls %v", fail, r.nodeadm.paths())
+		}
+		if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+			t.Fatalf("%s: maintenance.json written from memory: %s", fail, r.read(HostCareDir+"/"+hcMaintenanceFile))
+		}
+	}
+}
+
+// R49: granted comes only from this round's 200, with that answer's
+// until and solo; a later failed POST leaves the file as it was (its at
+// ages, so hostcare's freshness rule postpones).
+func TestHostCareGrantedOnlyFromThisRounds200(t *testing.T) {
 	r := newHCRig(t)
 	r.on()
-	g := r.holdGrant()
-	old, err := os.Open(r.p(HostCareDir))
-	if err != nil {
-		t.Fatal(err)
+	r.hc.set(func(h *fakeHC) { h.maint = "wanted" })
+	r.nodeadm.set(func(f *hcNodeadm) {
+		f.maintOn = func() (int, string) { return 200, `{"until":"2098-05-06T07:08:09Z","solo":true}` }
+	})
+	r.round()
+	m := r.maintenance()
+	if m.State != "granted" || m.Until == nil || !m.Until.Equal(time.Date(2098, 5, 6, 7, 8, 9, 0, time.UTC)) || !m.Solo || !m.At.Equal(r.clk.Now()) {
+		t.Fatalf("maintenance %+v", m)
 	}
-	defer old.Close()
-	if code, out := r.disable(); code != 0 {
-		t.Fatalf("disable: %d %q", code, out)
-	}
-	if code, out := r.enable(EnableOptions{}); code != 0 {
-		t.Fatalf("enable: %d %q", code, out)
-	}
-	r.restoreGrant(g)
-	r.nodeadm.reset()
+	before := r.read(HostCareDir + "/" + hcMaintenanceFile)
+	r.nodeadm.set(func(f *hcNodeadm) {
+		f.maintOn = func() (int, string) { return 500, `{"error":"boom","kind":"internal"}` }
+	})
 	r.clk.add(5 * time.Minute)
 	r.ranRecently()
 	r.round()
-	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
-		t.Fatalf("maintenance.json written from memory: %s", r.read(HostCareDir+"/"+hcMaintenanceFile))
-	}
-	r.a.hc.mu.Lock()
-	held := r.a.hc.grant
-	r.a.hc.mu.Unlock()
-	if held != nil || r.nodeadm.count("POST /v1/hostcare/maintenance") != 0 {
-		t.Fatalf("grant %+v, calls %v", held, r.nodeadm.paths())
+	if got := r.read(HostCareDir + "/" + hcMaintenanceFile); got != before {
+		t.Fatalf("a failed POST rewrote the file: %s", got)
 	}
 }
 
 // R46: a round that reads anything but on forgets the grant, so a
-// disable seen between two polls never leaves one for a later enable.
-// The same with an unreadable HostCareDir: the grant is dropped.
+// disable seen between two polls never leaves one for a later enable;
+// an incomplete round forgets it too.
 func TestHostCareNotOnRoundForgetsGrant(t *testing.T) {
 	r := newHCRig(t)
 	r.on()
@@ -534,20 +577,6 @@ func TestHostCareNotOnRoundForgetsGrant(t *testing.T) {
 	r.a.hc.mu.Unlock()
 	if held != nil {
 		t.Fatalf("the incomplete round kept %+v", held)
-	}
-	// The directory check alone: a grant stored for another inode.
-	r = newHCRig(t)
-	r.on()
-	g = r.holdGrant()
-	other := *g
-	other.ino++
-	r.restoreGrant(&other)
-	os.Remove(r.p(HostCareDir + "/" + hcMaintenanceFile))
-	r.clk.add(5 * time.Minute)
-	r.ranRecently()
-	r.round()
-	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
-		t.Fatal("a grant for another directory was written")
 	}
 }
 
