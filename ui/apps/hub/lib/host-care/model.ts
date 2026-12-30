@@ -8,6 +8,8 @@
  *   (read_at), never the browser's.
  * - A "reboot now" request may run outside the window, so no line says it
  *   waits for one.
+ * - A worker (any server but the primary; plan 05's cluster nodes are not
+ *   shown yet) has its own words for off and for ops_file_stale.
  */
 import type { components } from '@portcullis/api';
 import { agoWords, type BadgeProps } from '@portcullis/ui';
@@ -89,6 +91,15 @@ export interface HostCareModel {
   earliestRun: string | null;
 }
 
+/** The servers list's rows the section reads: the primary and the workers, no cluster node (plan 05's). */
+export function hasHostCare(s: { kind?: string }): boolean {
+  return s.kind !== 'cluster-node';
+}
+
+const OLDER_AGENT = "This server's agent is older than the Hub: `./portcullis worker upgrade` on it";
+/** ops_file_stale on a worker: nothing runs, the running-ops file is just not being pushed. */
+const WORKER_OPS_STALE = "the primary's Hub hasn't reached this server for over 10 minutes";
+
 export function severityTone(s: Severity): SeverityTone {
   return TONES[s];
 }
@@ -145,7 +156,7 @@ function pendingText(r: Reboot, clock: Clock): string | null {
 }
 
 /** The most specific thing to say about the reboot: hold, postponed, scheduled, mode, then pending. */
-function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string): string | null {
+function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string, worker: boolean): string | null {
   const r = s.reboot;
   if (r.hold) return `Hold: ${r.hold.why}. Run \`sudo ./portcullis host clear-hold\` on ${server}`;
   if (r.postponed) {
@@ -157,7 +168,8 @@ function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string
       return r.postponed.until ? `${lead}; next try ${clock.time(r.postponed.until)}` : lead;
     }
     const next = r.postponed.until ? `; next try ${clock.time(r.postponed.until)}` : '';
-    return `Postponed: ${r.postponed.text}${next}`;
+    const why = worker && r.postponed.reason === 'ops_file_stale' ? WORKER_OPS_STALE : r.postponed.text;
+    return `Postponed: ${why}${next}`;
   }
   const modeB = s.settings.effective?.mode === 'B';
   // A requested reboot is shown in every mode (in mode B it is the only way); mode B never schedules one on its own.
@@ -200,6 +212,7 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
   // The Hub's now at the time of its answer.
   const hubNow = Date.parse(v.read_at) || now.getTime();
   const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
+  const worker = v.server !== 'primary';
   const m: HostCareModel = {
     server: v.server,
     state: v.state,
@@ -221,7 +234,14 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
     earliestRun: null,
   };
   if (v.state === 'off') {
-    m.stateLine = `Host care is off on ${serverName}. To turn it on, run \`./portcullis host enable\` on that server.`;
+    const enable = worker
+      ? 'On that server: `./portcullis host enable`'
+      : 'To turn it on, run `./portcullis host enable` on that server.';
+    m.stateLine = `Host care is off on ${serverName}. ${enable}`;
+    return m;
+  }
+  if (v.state === 'older_agent') {
+    m.stateLine = OLDER_AGENT;
     return m;
   }
   if (!status) {
@@ -245,7 +265,7 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
   m.settings = status.settings.effective;
   m.settingsSource = status.settings.source;
   m.settingsRefused = status.settings.refused;
-  m.rebootLine = rebootText(status, clock, hubNow, serverName);
+  m.rebootLine = rebootText(status, clock, hubNow, serverName, worker);
   const pending = pendingText(status.reboot, clock);
   m.pendingLine = pending === m.rebootLine ? null : pending;
   m.requestLine = requestText(status.reboot);

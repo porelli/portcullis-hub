@@ -3,21 +3,22 @@
 /**
  * <HostCareSection>: the Doctor page's "Host care" (host care plan 03,
  * contract §21.16; admins only, as the page): one <ServerHostCard> per
- * server of GET /api/servers that has host care, the primary only until
- * plans 04/05 (no other server is read). A 404 still shows no card, and
- * the section (data-hc-section) is hidden while no card shows. If the
- * server list can't be read, the primary's card still shows.
+ * server of GET /api/servers that has host care, the primary and the
+ * workers (a cluster node is not read until plan 05). A 404 still shows no
+ * card, and the section (data-hc-section) is hidden while no card shows. If
+ * the server list can't be read, the primary's card still shows.
  */
 import * as React from 'react';
+import { hasHostCare } from '../../../lib/host-care/model';
 import { useServers } from '../../../lib/hub-settings/servers/queries';
 import { ServerHostCard } from './server-host-card';
 
 export function HostCareSection() {
   const q = useServers();
   const titleId = React.useId();
-  const listed = q.data ? q.data.servers || [] : q.isError ? [{ id: 'primary', name: 'primary' }] : [];
-  // Only the primary has host care for now: plans 04/05 widen this to workers and cluster nodes.
-  const servers = listed.filter((s) => s.id === 'primary');
+  type Row = { id: string; name: string; kind?: string };
+  const listed: Row[] = q.data ? q.data.servers || [] : q.isError ? [{ id: 'primary', name: 'primary' }] : [];
+  const servers = listed.filter(hasHostCare);
   return (
     <section
       data-hc-section=""

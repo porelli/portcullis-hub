@@ -5,8 +5,9 @@
  * scenarios. The browser runs in Pacific/Auckland while the server's zone
  * is Europe/Rome: every time on the cards is Rome's.
  *
- * - off: one line per server, nothing else (no button, no badge); only the
- *   primary is read until plans 04/05;
+ * - off: one line per server, nothing else (no button, no badge);
+ * - workers: an older agent's line without writes, the reboot dialog (apps
+ *   down, no core backup), ops_file_stale's words, an offline worker stale;
  * - the reboot line: scheduled (time, zone, announcement), postponed (the
  *   reason), a hold (the clear-hold command);
  * - the settings sheet: the strict PUT body, a 400's reason in words; the
@@ -22,7 +23,7 @@ import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { AUTHORIZE_URL, FRESH_CODE } from './updates-fixtures';
-import { PRIMARY } from './hub-settings-servers-fixtures';
+import { ATTIC_PI, NAS, PRIMARY } from './hub-settings-servers-fixtures';
 import {
   HOLD_WHY,
   ON_OK,
@@ -76,13 +77,48 @@ test('host care off shows one line per server and no buttons', async ({ page }) 
   await expect(card(page, 'primary')).toHaveText(OFF_LINE(PRIMARY.name));
   // The command shows as code.
   await expect(card(page, 'primary').locator('code')).toHaveText('./portcullis host enable');
-  // Only the primary has host care before plans 04/05: no other server is read or shown.
+  // The list is the primary alone here: no other server is read or shown.
   await expect(section(page).locator('[data-hc-card]')).toHaveCount(1);
   for (const id of ['attic-pi', 'lab', 'nas-garage']) expect(routes.reads(`/api/servers/${id}/hostcare`), id).toBe(0);
   await expect(section(page).getByRole('button')).toHaveCount(0);
   await expect(section(page).locator('[data-hc-badge]')).toHaveCount(0);
   // Under the heading, only the line: no intro.
   await expect(section(page).locator('[data-hc-intro]')).toBeHidden();
+});
+
+test('worker card shows older agent', async ({ page }) => {
+  await open(page, 'worker_older_agent');
+  const worker = card(page, NAS.id);
+  await expect(worker.locator('[data-hc-state]')).toHaveText(
+    "This server's agent is older than the Hub: ./portcullis worker upgrade on it"
+  );
+  await expect(worker.locator('code')).toHaveText('./portcullis worker upgrade');
+  await expect(worker.getByRole('button')).toHaveCount(0);
+  // The primary's card is as ever.
+  await expect(card(page).getByRole('button', { name: 'Reboot now' })).toBeEnabled();
+});
+
+test('worker reboot dialog says apps down, no backup', async ({ page }) => {
+  const routes = await open(page, 'worker_on');
+  const worker = card(page, NAS.id);
+  await expect(worker.locator('[data-hc-reboot]')).toHaveText(
+    "Postponed: the primary's Hub hasn't reached this server for over 10 minutes; next try 27 Dec 2026, 03:00 CET"
+  );
+  await worker.getByRole('button', { name: 'Reboot now' }).click();
+  const dlg = page.getByRole('dialog', { name: `Reboot ${NAS.name} now?` });
+  await expect(dlg).toContainText(
+    'The server reboots now, if no Portcullis operation is running. Its apps are down until it is back; no core backup is needed.'
+  );
+  await clickFresh(page, dlg.getByRole('button', { name: 'Sign in and reboot' }));
+  await expect(dlg).toBeHidden();
+  expect(routes.posts).toHaveLength(1);
+});
+
+test('an offline worker shows its last status as stale', async ({ page }) => {
+  await open(page, 'worker_offline_stale');
+  const worker = card(page, ATTIC_PI.id);
+  await expect(worker.locator('[data-hc-badge]').first()).toHaveText('Stale');
+  await expect(worker.locator('[data-hc-stale]')).toHaveText("status is 5 hours old (by the Hub's clock)");
 });
 
 test('scheduled reboot shows time, zone and announcement', async ({ page }) => {

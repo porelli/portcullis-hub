@@ -5,10 +5,13 @@
  * §21.16), from useHostCare(id) (every 60 s), as toHostCareModel says it.
  *
  * - Nothing (no card) while the first read runs, and for a 404: a server
- *   the Hub has no host care for yet (workers until plans 04/05).
+ *   the Hub has no host care for.
  * - Off: the one line "Host care is off on <name>. To turn it on, run
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
- *   never offers an "on").
+ *   never offers an "on"). A worker's line ends "On that server:
+ *   ./portcullis host enable".
+ * - Older agent (a worker): the name and the line that says to upgrade it,
+ *   no writes (the Hub sends it nothing).
  * - Unreadable: the name and "Can't read host care's status." (no class:
  *   the API carries none), the Hub's own pending settings and request
  *   (known whatever the host's status), and the writes (the dialog warns).
@@ -166,6 +169,18 @@ function Body({
       host to take it.
     </p>
   ) : null;
+
+  if (m.state === 'older_agent') {
+    return (
+      <div data-hc-card={id} className={CARD}>
+        <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
+        {failedLine}
+        <p data-hc-state="older_agent" className={cn('text-sm [overflow-wrap:anywhere]', failed !== null && 'opacity-70')}>
+          <CodeText text={m.stateLine} />
+        </p>
+      </div>
+    );
+  }
 
   if (m.state === 'unreadable') {
     return (

@@ -73,7 +73,10 @@ describe('rebootNotes', () => {
       'The server reboots in the maintenance window after the current one, after a core backup, if no Portcullis operation is running then. Sign-in is down until it is back.'
     );
     expect(whatHappens('now', false, null, true)).toBe(
-      'The server reboots now, after a core backup, if no Portcullis operation is running. Its apps are down until it is back.'
+      'The server reboots now, if no Portcullis operation is running. Its apps are down until it is back; no core backup is needed.'
+    );
+    expect(whatHappens('window', false, '26 Apr 2026, 03:00 CEST')).toBe(
+      'The server reboots in its next maintenance window (26 Apr 2026, 03:00 CEST), if no Portcullis operation is running then. Its apps are down until it is back; no core backup is needed.'
     );
   });
 

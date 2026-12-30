@@ -5,10 +5,10 @@
  * does (contract §21.4, §21.16; user rulings U1 and U4), then the fresh
  * sign-in.
  *
- * - "now": the server reboots now, after a core backup, if no Portcullis
- *   operation runs; on the primary sign-in is down until it is back, on
- *   another server its apps are. A reboot now never says it waits for the
- *   window.
+ * - "now": the server reboots now if no Portcullis operation runs; the
+ *   primary after a core backup, with sign-in down until it is back; on
+ *   another server its apps are down and no core backup is needed. A reboot
+ *   now never says it waits for the window.
  * - "window": the same, in the next maintenance window (its start when the
  *   host reported it); inside a window, in the one after the current one
  *   (no time: the status gives only the current window).
@@ -58,10 +58,11 @@ export const REQUESTED = 'Reboot requested.';
  * it (§21.4): the one after this, whose start the status doesn't give.
  */
 export function whatHappens(when: HostCareWhen, core: boolean, windowStart: string | null, inWindow = false): string {
-  const down = core ? 'Sign-in is down until it is back.' : 'Its apps are down until it is back.';
-  if (when === 'now') return `The server reboots now, after a core backup, if no Portcullis operation is running. ${down}`;
+  const backup = core ? ', after a core backup,' : ',';
+  const down = core ? 'Sign-in is down until it is back.' : 'Its apps are down until it is back; no core backup is needed.';
+  if (when === 'now') return `The server reboots now${backup} if no Portcullis operation is running. ${down}`;
   const which = inWindow ? 'the maintenance window after the current one' : `its next maintenance window${windowStart ? ` (${windowStart})` : ''}`;
-  return `The server reboots in ${which}, after a core backup, if no Portcullis operation is running then. ${down}`;
+  return `The server reboots in ${which}${backup} if no Portcullis operation is running then. ${down}`;
 }
 
 /** window_next has started by the Hub's clock: it is the current window (§21.11). */

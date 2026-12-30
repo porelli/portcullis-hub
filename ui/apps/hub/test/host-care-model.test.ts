@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { HostCareStatus, HostCareView } from '../lib/host-care/model';
 import { READ_AT, WRITTEN_AT, status, view, type StatusOver } from './fixtures/host-care';
-import { rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
+import { hasHostCare, rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
 
 const NOW = new Date(READ_AT);
 const model = (over: Partial<HostCareView> = {}) => toHostCareModel(view(over), NOW, 'NAS');
@@ -264,5 +264,37 @@ describe('host care model', () => {
     expect(run(null)).toBeNull();
     expect(rebootEarliestRun(null, NOW)).toBeNull();
     expect(withStatus({ reboot: { last: last('2026-04-20T06:00:00Z') } }).earliestRun).toBe('21 Apr 2026, 08:00 CEST');
+  });
+
+  it('worker ops_file_stale wording', () => {
+    const stale = { ...postponed('ops_file_stale'), text: 'the running operations are not known' };
+    const worker = (s: StatusOver) => model({ server: 'nas-garage', status: status({ server: 'nas-garage', carrier: 'worker', ...s }) });
+    expect(worker({ reboot: { ...required, postponed: stale } }).rebootLine).toBe(
+      "Postponed: the primary's Hub hasn't reached this server for over 10 minutes; next try 26 Apr 2026, 03:00 CEST"
+    );
+    // Any other reason keeps the host's words, and the primary keeps them for this one too.
+    expect(worker({ reboot: { ...required, postponed: postponed('backup_failed', null) } }).rebootLine).toBe(
+      'Postponed: the backup failed'
+    );
+    expect(withStatus({ reboot: { ...required, postponed: stale } }).rebootLine).toBe(
+      'Postponed: the running operations are not known; next try 26 Apr 2026, 03:00 CEST'
+    );
+  });
+
+  it('older agent wording', () => {
+    const m = model({ server: 'nas-garage', state: 'older_agent', status: null });
+    expect(m.state).toBe('older_agent');
+    expect(m.stateLine).toBe("This server's agent is older than the Hub: `./portcullis worker upgrade` on it");
+    expect(m.rebootLine).toBeNull();
+  });
+
+  it('a worker that is off says where to enable it', () => {
+    expect(model({ server: 'nas-garage', state: 'off', status: null }).stateLine).toBe(
+      'Host care is off on NAS. On that server: `./portcullis host enable`'
+    );
+  });
+
+  it('the primary and the workers have host care, not the cluster nodes', () => {
+    expect([{ kind: '' }, {}, { kind: 'worker' }, { kind: 'cluster-node' }].map(hasHostCare)).toEqual([true, true, true, false]);
   });
 });
