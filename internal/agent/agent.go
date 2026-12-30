@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/servers"
 	"github.com/portcullis/hub/internal/version"
@@ -99,7 +101,7 @@ type Agent struct {
 	leftOnce sync.Once
 
 	metricsOnce sync.Once
-	metrics     http.Handler
+	metrics     *prometheus.Registry
 	// rootDir: the engine's data root as last read (metrics' disk gauges).
 	rootDir string
 }
