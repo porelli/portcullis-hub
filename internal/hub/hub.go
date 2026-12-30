@@ -198,6 +198,11 @@ type Config struct {
 	LinkDocGID int
 	LinkProxy  string
 	RelayImage string
+	// HostCareDir is HUB_HOSTCARE_DIR, host care's input directory (contract
+	// §21.1), there only while host care is on and never made by the Hub;
+	// HostCareStatusFile is HUB_HOSTCARE_STATUS_FILE, hostcare's status.json.
+	HostCareDir        string
+	HostCareStatusFile string
 	// NodeadmURL is HUB_NODEADM_URL, nodeadm's internal API (contract
 	// §20.2; main: nodeadm.DefaultURL on Kubernetes, "" elsewhere = no
 	// cluster nodes).
@@ -723,6 +728,12 @@ type Hub struct {
 	// ops: each app's last lifecycle operation (mirrors <data>/ops).
 	opsMu sync.Mutex
 	ops   map[string]OpRecord
+	// hostcareOpsChanged wakes RunHostCareOps after an op record changed.
+	hostcareOpsChanged chan struct{}
+	// hostcareMu serialises host care settings saves; hostcare is host
+	// care's memory in this process (hostCareState, hostcare.go).
+	hostcareMu sync.Mutex
+	hostcare   hostCareState
 	// hostsOps: each instance's last hostname change (OpHosts), kept
 	// apart from ops (mirrors <data>/ops/<id>.hosts.json).
 	hostsOps map[string]OpRecord
@@ -1001,6 +1012,7 @@ func New(cfg Config, rt runtime.Instances, idp IdP) (*Hub, error) {
 		credKick:             make(chan struct{}, 1),
 		mailVoidKick:         make(chan struct{}, 1),
 		mailKick:             make(chan struct{}, 1),
+		hostcareOpsChanged:   make(chan struct{}, 1),
 		driftKey:             map[string]string{},
 		afterFunc:            realAfterFunc,
 		sleep:                realSleep,

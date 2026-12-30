@@ -3326,6 +3326,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{id}/hostcare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A server's host care
+         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name; only primary is known so far (any other is 404). Admins only; no-store.
+         */
+        get: operations["getServersByIdHostcare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{id}/hostcare/reboot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a reboot
+         * @description Contract §21.4, §21.16: asks host care to reboot the server now or in the next window. Fresh sign-in required (action host.reboot_request). 409 while host care is off; a stale status still accepts. Admins only; audited host.reboot_request; no-store.
+         */
+        post: operations["postServersByIdHostcareReboot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{id}/hostcare/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a server's host care settings
+         * @description Contract §21.3, §21.16: writes the settings with the next seq. 409 while host care is off. Admins only; audited host.settings; no-store.
+         */
+        put: operations["putServersByIdHostcareSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{id}/op": {
         parameters: {
             query?: never;
@@ -8698,6 +8758,225 @@ export interface components {
             code: string;
             code_verifier: string;
             nonce: string;
+        };
+        /** @description GET /api/servers/{id}/hostcare (contract §21.16). */
+        HostCareView: {
+            server: string;
+            /** @enum {string} */
+            state: "off" | "on" | "stale" | "unreadable";
+            status: components["schemas"]["HostCareStatus"] | null;
+            /** Format: date-time */
+            read_at: string;
+            pending_settings: {
+                v: number;
+                seq: number;
+                /** @enum {string} */
+                mode: "A" | "B" | "C";
+                window: components["schemas"]["HostCareWindow"];
+                grace_days: number;
+                /** @enum {string} */
+                updates: "security" | "all";
+                /** Format: date-time */
+                written_at: string;
+                actor: string;
+            } | null;
+            pending_request: {
+                v: number;
+                id: string;
+                /** @enum {string} */
+                kind: "reboot_now" | "reboot_window";
+                /** Format: date-time */
+                at: string;
+                actor: string;
+            } | null;
+            last_off: {
+                actor: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            zone: string | null;
+            /** @description Kubernetes only; else []. */
+            windows: {
+                on_at: string | null;
+                off_at: string | null;
+                why: string;
+            }[];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description A maintenance window in the server's time zone (§21.3, §21.11). */
+        HostCareWindow: {
+            days: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            start: string;
+            minutes: number;
+        };
+        /** @description PUT /api/servers/{id}/hostcare/settings body (hub.SettingsInput, contract §21.3). */
+        HostCareSettingsInput: {
+            /** @enum {string} */
+            mode: "A" | "B" | "C";
+            window: components["schemas"]["HostCareWindow"];
+            grace_days: number;
+            /** @enum {string} */
+            updates: "security" | "all";
+        };
+        /** @description POST /api/servers/{id}/hostcare/reboot body. */
+        HostCareRebootBody: {
+            /** @enum {string} */
+            when: "now" | "window";
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description The host's status document (hostcare.Status, contract §21.6). */
+        HostCareStatus: {
+            v: number;
+            server: string;
+            /** @enum {string} */
+            carrier: "primary" | "worker" | "kubernetes";
+            /** Format: date-time */
+            written_at: string;
+            version: string;
+            tz: string;
+            boot_id: string;
+            uptime_seconds: number;
+            os: {
+                id: string;
+                version_id: string;
+                pretty_name: string;
+                /** @enum {string} */
+                family: "debian" | "ubuntu" | "fedora" | "rhel";
+                eol_date: string | null;
+                /** @enum {string} */
+                eol_state: "supported" | "soon" | "past" | "unknown";
+                next_step: string | null;
+            };
+            settings: {
+                /** @enum {string} */
+                source: "hub" | "cli" | "nodeadm" | "none";
+                seq: number | null;
+                effective: {
+                    /** @enum {string} */
+                    mode: "A" | "B" | "C";
+                    window: components["schemas"]["HostCareWindow"];
+                    grace_days: number;
+                    /** @enum {string} */
+                    updates: "security" | "all";
+                } | null;
+                refused: {
+                    seq: number | null;
+                    /** @enum {string} */
+                    why: "invalid" | "seq_not_newer" | "unreadable" | "owner" | "too_large";
+                } | null;
+            };
+            updates: {
+                /** @enum {string} */
+                tool: "unattended-upgrades" | "dnf-automatic";
+                security_pending: number;
+                other_pending: number;
+                held: {
+                    name: string;
+                    candidate: string;
+                }[];
+                checked_at: string | null;
+                auto_last_run_at: string | null;
+                /** @enum {string} */
+                auto_last_result: "ok" | "failed" | "unknown";
+            };
+            reboot: {
+                required: boolean;
+                since: string | null;
+                reasons: ("kernel" | "reboot_required_file" | "needs_restarting" | "services" | "runtime_packages")[];
+                running_kernel: string | null;
+                newest_kernel: string | null;
+                services: string[];
+                window_next: {
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                } | null;
+                scheduled: {
+                    /** Format: date-time */
+                    at: string;
+                    /** @enum {string} */
+                    kind: "auto" | "requested";
+                    announced_at: string | null;
+                    sign_in_down: boolean;
+                } | null;
+                postponed: {
+                    /** Format: date-time */
+                    at: string;
+                    until: string | null;
+                    /** @enum {string} */
+                    reason: "operation_running" | "ops_file_stale" | "cli_lock_held" | "nodeadm_busy" | "backup_failed" | "window_ended" | "maintenance_refused" | "rate_limited" | "runtime_install_failed" | "hold" | "reboot_missed" | "container_list_failed";
+                    text: string;
+                } | null;
+                hold: {
+                    /** Format: date-time */
+                    since: string;
+                    why: string;
+                } | null;
+                last: {
+                    /** Format: date-time */
+                    at: string;
+                    /** @enum {string} */
+                    by: "hostcare" | "other";
+                    /** @enum {string} */
+                    result: "pending" | "healthy" | "unhealthy";
+                    detail: string;
+                } | null;
+                request: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "reboot_now" | "reboot_window";
+                    /** @enum {string} */
+                    state: "accepted" | "done" | "refused" | "expired";
+                    text: string;
+                } | null;
+            };
+            checks: {
+                /** @enum {string} */
+                id: "run" | "disk_root" | "disk_data" | "boot_space" | "time_sync" | "failed_units" | "os_eol" | "reboot_pending" | "updates_tool";
+                /** @enum {string} */
+                severity: "ok" | "note" | "warning" | "critical";
+                text: string;
+                value: number | null;
+            }[];
+            kernel: {
+                groups: {
+                    id: string;
+                    /** @enum {string} */
+                    category: "io_error" | "fs_readonly" | "oom_kill" | "machine_check" | "segfault";
+                    subject: string;
+                    container_id: string | null;
+                    /** @enum {string} */
+                    severity: "ok" | "note" | "warning" | "critical";
+                    count: number;
+                    /** Format: date-time */
+                    first_at: string;
+                    /** Format: date-time */
+                    last_at: string;
+                    sample: string;
+                }[];
+                dropped: number;
+                /** Format: date-time */
+                since: string;
+            };
+            fixes: {
+                /** @enum {string} */
+                id: "old_kernels" | "package_cache";
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                result: "ok" | "failed" | "skipped";
+                detail: string | null;
+                freed_bytes: number | null;
+            }[];
+            maintenance: {
+                /** @enum {string} */
+                state: "none" | "wanted" | "granted" | "refused";
+                until: string | null;
+                why: string | null;
+            } | null;
         };
         /** @description GET /api/ha (hub.HAView plus fresh_auth). */
         HAView: {
@@ -17262,6 +17541,117 @@ export interface operations {
                         op_id: string;
                         op: string;
                         poll: string;
+                    };
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getServersByIdHostcare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server's host care. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostCareView"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postServersByIdHostcareReboot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostCareRebootBody"];
+            };
+        };
+        responses: {
+            /** @description The request is written. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        request_id: string;
+                    };
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putServersByIdHostcareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostCareSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings are written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        seq: number;
                     };
                 };
             };

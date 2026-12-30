@@ -39,6 +39,7 @@ import { MutePanel } from './mute-panel';
 import { keptFindings, panelOf, useDoctorPanels, type FixPanelState, type PanelState } from './panel-store';
 import { ScanButton, ScanProgress, ScanResult, useDoctorScan } from './scan-button';
 import { useDismiss } from './use-dismiss';
+import { HostCareSection } from './host-care/host-care-section';
 
 const CHIP =
   'inline-flex min-h-[var(--pc-touch)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
@@ -319,6 +320,7 @@ export function DoctorPage() {
           nothing={nothingLine(lastScan(report), report.muted || 0, time.dateTime)}
         />
       )}
+      <HostCareSection />
     </section>
   );
 }

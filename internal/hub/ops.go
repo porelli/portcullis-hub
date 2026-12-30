@@ -416,6 +416,7 @@ func (h *Hub) PutOpForTest(key string, r OpRecord) {
 	h.opsMu.Lock()
 	defer h.opsMu.Unlock()
 	h.ops[key] = r
+	h.notifyHostCareOps()
 }
 
 // lastHostsOp is id's last hostname change record (nil: none).
@@ -499,6 +500,7 @@ func (h *Hub) finishOpGuarded(id, op string, err error, rolledBack, keepRunning 
 	delete(h.startHookFailed, id)
 	if !keepHook {
 		h.ops[id] = r
+		h.notifyHostCareOps()
 	}
 	if op == OpHosts {
 		h.hostsOps[id] = r

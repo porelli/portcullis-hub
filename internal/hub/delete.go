@@ -775,10 +775,14 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	if err := h.removeSecrets(id); err != nil {
 		return fmt.Errorf("removing the settings store of %s: %w", id, err)
 	}
+	// Accepted gap: from here until the operation's final record, a few ms,
+	// host care's running operations don't list this delete. The containers
+	// and volumes are gone and the instance is saved as "deleting".
 	h.opsMu.Lock()
 	delete(h.ops, id)
 	delete(h.hostsOps, id)
 	h.opsMu.Unlock()
+	h.notifyHostCareOps()
 	h.mu.Lock()
 	h.st.SetEnabled(id, false)
 	delete(h.st.Instances, id)
