@@ -508,7 +508,7 @@ var nonUserOps = map[string]bool{"Overview": true, "Membership": true, "Privileg
 	"CheckSSHGrantGroup": true,
 	// The shared read's invalidation (no account) and the narrow group
 	// read (read only).
-	"Invalidate": true, "GroupMembership": true}
+	"Invalidate": true, "GroupMembership": true, "MutatingForTest": true}
 
 func TestProtectedAccountsParity(t *testing.T) {
 	e := newEnv(t)
