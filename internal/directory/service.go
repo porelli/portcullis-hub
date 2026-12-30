@@ -240,6 +240,12 @@ type Service struct {
 	// such a username (409), so a person can never be created with the
 	// name of a shared SSH account. Read outside s.mu.
 	SSHSharedAccount func(name string) bool
+	// RecentReadMaxAge is how long a completed shared read is reused
+	// (load): 0 = DefaultRecentReadMaxAge, < 0 = never (every finished
+	// read is read again, the behaviour before 2026-12-30).
+	RecentReadMaxAge time.Duration
+	// Clock, if set, replaces time.Now for the recent read's age (tests).
+	Clock func() time.Time
 
 	mu sync.Mutex
 	// load's shared reads (load): loads merges concurrent plain reads,
@@ -248,6 +254,15 @@ type Service struct {
 	loads    singleflight.Group
 	loadGen  atomic.Uint64
 	mutating atomic.Int32
+	// recent: the last completed shared read (load), kept with the
+	// generation it began in and when it began; a leaf lock.
+	recentMu sync.Mutex
+	recent   *recentRead
+	// groupIDs: group name → LLDAP id, as GroupNames last listed them
+	// (GroupMembership; re-listed when an id no longer names its group).
+	// A leaf lock.
+	groupIDMu sync.Mutex
+	groupIDs  map[string]int
 	// ruleState: each rule group's membership (lowercase) after the last
 	// evaluation, to tell outside changes from rule changes. Guarded by mu.
 	ruleState map[string]map[string]bool
@@ -952,12 +967,18 @@ type snapshot struct {
 	groups map[string]lldap.Group
 }
 
-// load reads the directory snapshot. Concurrent plain reads (CallerFor on
-// every admin API call, the views) share one LLDAP read: a caller that
-// arrives while a read is in flight gets its result (2026-12-28: the new
-// UI's ~13 parallel calls each read the whole directory and starved a
-// small host). Nothing is cached: once a read has finished, the next
-// caller reads again. What holds:
+// DefaultRecentReadMaxAge: a completed shared read is reused for this
+// long (2026-12-30: LLDAP's load was almost all whole-directory reads, ~26
+// a minute with one admin tab, each ~1.4 s at a thousand accounts).
+const DefaultRecentReadMaxAge = 5 * time.Second
+
+// load reads the directory snapshot. Plain reads (CallerFor on every
+// admin API call, the views, the policy and gate files) share one LLDAP
+// read: a caller that arrives while a read is in flight gets its result
+// (2026-12-28: the new UI's ~13 parallel calls each read the whole
+// directory and starved a small host), and a completed read is reused
+// while it began at most RecentReadMaxAge (5 s) ago (2026-12-30). What
+// holds:
 //   - a mutation's own reads (s.mu held by runAs or an evaluation: gate
 //     and everything the mutation reads) are always its own, read after
 //     the lock, exactly as before: the mutation marks itself (mutating)
@@ -965,16 +986,19 @@ type snapshot struct {
 //   - other callers while a mutation runs read on their own too, except
 //     one racing the mutation's start, which may join a read that began
 //     just before it (a caller concurrent with the change, as before);
-//   - across a mutation: a caller that arrives after one has ended never
-//     joins a read that began before it (loadGen), so a just-demoted
-//     admin is not an admin for a later call.
+//   - across a mutation: a caller that arrives after one has begun never
+//     gets a read that began before it (loadGen: every Hub-side change
+//     moves it, and a kept read is reused only in the generation it
+//     began in), so a just-demoted admin is not an admin for a later
+//     call — Hub-made changes are never served stale;
+//   - a failed read is never kept: its callers get the error, the next
+//     caller reads again.
 //
 // Out-of-band LLDAP changes (LLDAP's own UI, the core CLI) have no such
-// boundary: a caller may get a read that began before such a change, at
-// most one read earlier than its own arrival, and a read is bounded by
-// the LLDAP client's timeout (20 s). That is the same window as before
-// this sharing for a caller whose own read was slow; nothing outlives the
-// read.
+// boundary: a caller may get a read that began up to RecentReadMaxAge
+// before its arrival (an admin demoted straight in LLDAP stays one for at
+// most 5 s longer for every consumer of load; contract §15.4), plus the
+// read's own duration, bounded by the LLDAP client's timeout (20 s).
 //
 // The shared read runs without the callers' cancellation (one caller
 // giving up never fails the others; LLDAP's client bounds it), and each
@@ -986,7 +1010,11 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 	if s.mutating.Load() > 0 {
 		return s.readSnapshot(ctx)
 	}
-	key := strconv.FormatUint(s.loadGen.Load(), 10)
+	gen := s.loadGen.Load()
+	if sn := s.recentSnapshot(gen); sn != nil {
+		return sn, nil
+	}
+	key := strconv.FormatUint(gen, 10)
 	ch := s.loads.DoChan(key, func() (v any, err error) {
 		defer func() {
 			if p := recover(); p != nil {
@@ -995,7 +1023,13 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 				v, err = nil, &Error{Status: http.StatusBadGateway, Msg: "the directory couldn't be read"}
 			}
 		}()
-		return s.readSnapshot(context.WithoutCancel(ctx))
+		began := s.now()
+		sn, err := s.readSnapshot(context.WithoutCancel(ctx))
+		if err != nil {
+			return nil, err
+		}
+		s.keepRecent(gen, began, sn)
+		return sn, nil
 	})
 	select {
 	case r := <-ch:
@@ -1008,11 +1042,86 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 	}
 }
 
+// recentRead is a completed shared read: the generation it began in,
+// when it began, and its snapshot (never changed once read: every reader
+// shares it).
+type recentRead struct {
+	gen   uint64
+	began time.Time
+	sn    *snapshot
+}
+
+func (s *Service) now() time.Time {
+	if s.Clock != nil {
+		return s.Clock()
+	}
+	return time.Now()
+}
+
+func (s *Service) recentMaxAge() time.Duration {
+	if s.RecentReadMaxAge == 0 {
+		return DefaultRecentReadMaxAge
+	}
+	return s.RecentReadMaxAge
+}
+
+// recentSnapshot is the kept read when it began in generation gen at most
+// recentMaxAge ago (nil: read again).
+func (s *Service) recentSnapshot(gen uint64) *snapshot {
+	maxAge := s.recentMaxAge()
+	if maxAge < 0 {
+		return nil
+	}
+	s.recentMu.Lock()
+	defer s.recentMu.Unlock()
+	r := s.recent
+	if r == nil || r.gen != gen {
+		return nil
+	}
+	if age := s.now().Sub(r.began); age < 0 || age > maxAge {
+		return nil
+	}
+	return r.sn
+}
+
+// keepRecent keeps a successful shared read that began in generation gen
+// at began (the latest one: within a generation the shared reads run one
+// after another), unless the generation has moved since (a Hub-side
+// change during the read: it may predate the change).
+func (s *Service) keepRecent(gen uint64, began time.Time, sn *snapshot) {
+	if s.recentMaxAge() < 0 {
+		return
+	}
+	s.recentMu.Lock()
+	defer s.recentMu.Unlock()
+	if s.loadGen.Load() != gen {
+		return
+	}
+	s.recent = &recentRead{gen: gen, began: began, sn: sn}
+}
+
+// dropRecent forgets the kept read (every Hub-side change: beginMutation,
+// Invalidate).
+func (s *Service) dropRecent() {
+	s.recentMu.Lock()
+	s.recent = nil
+	s.recentMu.Unlock()
+}
+
+// Invalidate marks a change made to LLDAP outside the service's own
+// mutations (the Hub's setting attributes, deliver_claims.go): the next
+// load reads again instead of reusing a read from before it.
+func (s *Service) Invalidate() {
+	s.loadGen.Add(1)
+	s.dropRecent()
+}
+
 // beginMutation / endMutation bracket every section that holds s.mu to
 // change the directory (see load). The generation moves at both ends.
 func (s *Service) beginMutation() {
 	s.mutating.Add(1)
 	s.loadGen.Add(1)
+	s.dropRecent()
 }
 
 func (s *Service) endMutation() {

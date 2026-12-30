@@ -148,10 +148,69 @@ func TestLoadSharesAnInFlightRead(t *testing.T) {
 	}
 }
 
-// No TTL: once a read has finished, the next caller reads again.
-func TestLoadNeverReusesAFinishedRead(t *testing.T) {
+// fakeClock is a settable clock for the recent read's age.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) add(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+func withClock(s *Service) *fakeClock {
+	c := &fakeClock{t: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)}
+	s.Clock = c.now
+	return c
+}
+
+// A completed read is reused while it began at most 5 s ago; past that
+// the next caller reads again.
+func TestLoadReusesARecentRead(t *testing.T) {
 	d := newBlockingDir()
 	s := &Service{LLDAP: d}
+	c := withClock(s)
+	for i := 0; i < 3; i++ {
+		if _, err := s.load(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		c.add(time.Second)
+	}
+	if got := d.reads.Load(); got != 1 {
+		t.Fatalf("LLDAP reads within 5 s = %d, want 1", got)
+	}
+	c.add(2 * time.Second) // the read began exactly 5 s ago: still reused
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.reads.Load(); got != 1 {
+		t.Fatalf("LLDAP reads at 5 s = %d, want 1", got)
+	}
+	c.add(time.Millisecond)
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.reads.Load(); got != 2 {
+		t.Fatalf("LLDAP reads past 5 s = %d, want 2", got)
+	}
+	if DefaultRecentReadMaxAge != 5*time.Second {
+		t.Fatalf("DefaultRecentReadMaxAge = %s, the contract says 5 s (§15.4)", DefaultRecentReadMaxAge)
+	}
+}
+
+// RecentReadMaxAge < 0: no reuse once a read has finished.
+func TestLoadRecentReadOff(t *testing.T) {
+	d := newBlockingDir()
+	s := &Service{LLDAP: d, RecentReadMaxAge: -1}
+	withClock(s)
 	for i := 0; i < 3; i++ {
 		if _, err := s.load(context.Background()); err != nil {
 			t.Fatal(err)
@@ -159,6 +218,93 @@ func TestLoadNeverReusesAFinishedRead(t *testing.T) {
 	}
 	if got := d.reads.Load(); got != 3 {
 		t.Fatalf("LLDAP reads = %d, want 3", got)
+	}
+}
+
+// Any Hub-side change drops the kept read at once: a mutation (here a
+// demotion through the Hub's own check, then a plain call) and
+// Invalidate. A just-demoted admin is never served from before it.
+func TestLoadRecentReadDroppedOnHubChange(t *testing.T) {
+	d := newBlockingDir()
+	s := &Service{LLDAP: d}
+	withClock(s)
+	if c, err := s.CallerFor(context.Background(), "root"); err != nil || !c.Admin {
+		t.Fatalf("root = %+v, %v", c, err)
+	}
+	d.mu.Lock()
+	d.admins = []string{"someone-else"}
+	d.mu.Unlock()
+	// A mutation runs (its gate reads on its own) and ends.
+	root := &Caller{User: "root", Admin: true, Perms: map[string]bool{}}
+	_ = s.run(context.Background(), root, permAdmin, "user.update", "alice", nil, func() error { return nil })
+	if c, err := s.CallerFor(context.Background(), "root"); err != nil || c.Admin {
+		t.Fatalf("root after a mutation = %+v, %v: served the read from before it", c, err)
+	}
+	reads := d.reads.Load()
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if d.reads.Load() != reads {
+		t.Fatal("the read after the mutation was not reused")
+	}
+	s.Invalidate()
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if d.reads.Load() != reads+1 {
+		t.Fatal("Invalidate didn't drop the kept read")
+	}
+}
+
+// A read in flight while a mutation begins is never kept: it may predate
+// the change.
+func TestLoadReadAcrossAMutationNotKept(t *testing.T) {
+	d := newBlockingDir()
+	release := d.holdRead(1)
+	s := &Service{LLDAP: d}
+	withClock(s)
+	got := make(chan error, 1)
+	go func() {
+		_, err := s.load(context.Background())
+		got <- err
+	}()
+	waitStarted(t, d, 1)
+	s.mu.Lock()
+	s.beginMutation()
+	s.endMutation()
+	s.mu.Unlock()
+	close(release)
+	if err := <-got; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := d.reads.Load(); n != 2 {
+		t.Fatalf("LLDAP reads = %d, want 2 (the read across the mutation kept?)", n)
+	}
+}
+
+// A failed read is never kept as a success: the next caller reads again
+// and gets the error again while LLDAP fails.
+func TestLoadFailedReadNotKept(t *testing.T) {
+	d := newBlockingDir()
+	d.fail = errors.New("lldap down")
+	s := &Service{LLDAP: d}
+	withClock(s)
+	for i := 0; i < 2; i++ {
+		if _, err := s.load(context.Background()); err == nil {
+			t.Fatal("a failed read answered a snapshot")
+		}
+	}
+	d.mu.Lock()
+	d.fail = nil
+	d.mu.Unlock()
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := d.reads.Load(); n != 3 {
+		t.Fatalf("LLDAP reads = %d, want 3", n)
 	}
 }
 

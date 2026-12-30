@@ -135,6 +135,9 @@ func newSetEnvWith(t *testing.T, extra map[string][2]string) *setEnv {
 		Apps:    h.DirectoryApps,
 		Store:   &directory.Store{Path: filepath.Join(data, "directory.yaml")},
 	}
+	// Edits the tests make behind the Hub's back are read at once, not
+	// after the shared recent read's 5 s window.
+	ll.OnEdit = dir.Invalidate
 	h.SetAudit(dir.Audit)
 	h.SetGroups(dir)
 	h.SetPeople(dir)

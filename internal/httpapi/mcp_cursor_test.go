@@ -7,14 +7,24 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/portcullis/hub/internal/mcpsdk"
 )
 
 // TestMCPCursorRefused: on the MCP listener as the gate forwards it, both
 // scopes, every served protocol version and every list method refuse any
 // client cursor (the Hub accepts only cursors it issued, and it issues
-// none) as invalid params, fast, without running a tool; both servers
-// then still answer every caller.
+// none) as invalid params, without running a tool; both servers then still
+// answer every caller.
+//
+// "Fast" is the Hub's own refusal (mcpsdk.ErrCursor, from the body walk
+// before the SDK), never the SDK's base64 + gob decode of the cursor,
+// which answers the same -32602 with another message: the message proves
+// no cursor was decoded. The walk is one pass over the body's JSON tokens
+// (linear: ~30 ms for 305 kB, ~0.3 s for 4 MB under -race on a loaded
+// Mac), and bodies are capped at 8 MiB. A wall-clock bound measured the
+// machine's load instead (flaky-tests #28: 2.1-2.7 s for big-4m in a
+// loaded -race run, the refusal itself correct).
 func TestMCPCursorRefused(t *testing.T) {
 	e := newMCPTestEnv(t)
 	type pageToken struct{ LastUID string }
@@ -34,18 +44,14 @@ func TestMCPCursorRefused(t *testing.T) {
 				for _, user := range []string{"root", "alice"} {
 					for name, c := range cursors {
 						what := fmt.Sprintf("%s %s %s %s cursor %s", path, user, v, m, name)
-						start := time.Now()
 						code, a := e.rpc(t, rpcCall{path: path, user: user, version: v, method: m, params: map[string]any{"cursor": c}})
-						if d := time.Since(start); d > 2*time.Second {
-							t.Errorf("%s took %v", what, d)
-						}
 						errObj, _ := a["error"].(map[string]any)
 						want := 200 // the SDK's status for invalid params
 						if v == "2026-07-28" {
 							want = 400
 						}
-						if code != want || errObj == nil || errObj["code"] != float64(-32602) {
-							t.Errorf("%s = %d %v, want %d -32602", what, code, errObj, want)
+						if code != want || errObj == nil || errObj["code"] != float64(-32602) || errObj["message"] != mcpsdk.ErrCursor.Message {
+							t.Errorf("%s = %d %v, want %d -32602 %q (the Hub's refusal before the SDK decodes anything)", what, code, errObj, want, mcpsdk.ErrCursor.Message)
 						}
 					}
 				}

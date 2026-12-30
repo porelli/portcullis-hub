@@ -31,6 +31,14 @@ type sshPeople struct {
 	calls   int
 }
 
+func (p *sshPeople) GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error) {
+	m, err := p.Membership(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return m.Narrowed(group), nil
+}
+
 func (p *sshPeople) Membership(context.Context, time.Time) (*directory.Membership, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

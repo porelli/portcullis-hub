@@ -36,3 +36,7 @@ func SetSettleEvalForTest(s *Service, f func(ctx context.Context, now time.Time,
 // SetAfterGateForTest makes s's mutations call f between gate and the
 // action (a change made meanwhile, e.g. a promotion).
 func SetAfterGateForTest(s *Service, f func()) { s.afterGate = f }
+
+// MutatingForTest reports whether a mutation holds the service's lock
+// (beginMutation … endMutation).
+func (s *Service) MutatingForTest() bool { return s.mutating.Load() > 0 }

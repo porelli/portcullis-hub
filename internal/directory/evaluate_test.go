@@ -48,6 +48,7 @@ func setCity(t *testing.T, e *env, user, city string) {
 	if err := e.svc.LLDAP.SetUserAttributes(ctx, user, map[string][]string{"city": {city}}, nil); err != nil {
 		t.Fatal(err)
 	}
+	e.svc.Invalidate() // an edit straight in LLDAP: read after the recent read's window
 }
 
 func setRule(t *testing.T, store *directory.Store, group, rule string, exc ...directory.Exception) {
