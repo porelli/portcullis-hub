@@ -287,6 +287,11 @@ type Groups interface {
 // holding mu (lock order: directory s.mu → Hub.mu).
 type People interface {
 	Membership(ctx context.Context, now time.Time) (*directory.Membership, error)
+	// GroupMembership is Membership narrowed to one group's members (every
+	// user for ""), read now — never a shared recent read — with the same
+	// answer for "member, not expired, which uuid" (the VPN owner check,
+	// directory.Service.GroupMembership).
+	GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error)
 	PrivilegeProblem(ctx context.Context, group string) (string, error)
 }
 
@@ -810,6 +815,8 @@ type Hub struct {
 	history      historyState
 	lastExpiring []policy.Expiring
 	dirKick      chan struct{}
+	// retryKick: a policy pass left something owed (kickPolicyRetry).
+	retryKick chan struct{}
 	// invKick asks runInventorySync for a sign-in inventory refresh.
 	invKick chan struct{}
 
@@ -865,8 +872,16 @@ type Hub struct {
 	// unknown: none listed); gateStale = the last gate write failed (the
 	// directory sync loop retries); callerDigests = sha256 of each caller
 	// secret last encrypted (under policyWriteMu); aiCreds the store.
-	aiHealth      map[string]bool
-	gateStale     atomic.Bool
+	// gateBuiltFrom = the fingerprint of the directory membership the
+	// published mcp-gate.json was built from (nil: none, or the last
+	// write didn't publish; the sync loop's resync check compares it,
+	// gate_resync.go).
+	aiHealth  map[string]bool
+	gateStale atomic.Bool
+	// publishStale: the publishSteps of the last policy pass that failed
+	// (writePolicy; 0: none) — the directory sync loop retries them.
+	publishStale  atomic.Uint32
+	gateBuiltFrom atomic.Pointer[string]
 	callerDigests map[string]string
 	credsOnce     sync.Once
 	aiCreds       *aiCredStore
@@ -1007,6 +1022,7 @@ func New(cfg Config, rt runtime.Instances, idp IdP) (*Hub, error) {
 		lifecycleDeliverWait: lifecycleDeliverWaitDefault,
 		kick:                 make(chan struct{}, 1),
 		dirKick:              make(chan struct{}, 1),
+		retryKick:            make(chan struct{}, 1),
 		invKick:              make(chan struct{}, 1),
 		aiReconKick:          make(chan struct{}, 1),
 		credKick:             make(chan struct{}, 1),
@@ -1742,6 +1758,12 @@ func (h *Hub) IsEnabled(id string) bool {
 // portal-apps.json from current state, and in the same pass mcp-gate.json
 // and the caller secrets of mcp-credentials.json (ai_gatefile.go). Takes
 // mu itself — callers must NOT hold it.
+//
+// Every document is attempted on its own: a failed publish never skips
+// a later one (each may be the one that narrows access — a removed
+// member leaves mcp-gate.json even while group-gate's file can't be
+// written). The errors come back joined, and each failed step is marked
+// in publishStale for the directory sync loop's retry.
 func (h *Hub) WritePolicy() error {
 	_, err := h.writePolicy()
 	return err
@@ -1899,40 +1921,33 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 	// failed write never skips group-gate's file: both are attempted and
 	// their errors joined (each reader keeps failing closed on its own).
 	kcErr := h.publishKeycloakSignIn(kcSignIn)
-	pb, err := policy.Encode(doc)
-	if err == nil {
-		err = h.publish(publish.GroupGatePolicy, pb)
-	}
-	var policyErr error
-	switch {
-	case errors.Is(err, publish.ErrTooLarge):
-		// Persistent until the policy shrinks: the other documents still
-		// follow (group-gate keeps the last good policy, the doctor names
-		// it); nothing of this policy is kept as published.
-		policyErr = err
-	case err != nil:
-		return false, errors.Join(kcErr, err)
-	default:
+	policyErr := h.publishPolicyDoc(doc)
+	if policyErr == nil {
 		h.gatePolicy.Store(&doc)
 		h.lastExpiring = expiring
 	}
+	// A failed policy publish (too large, a write error, a sink that is
+	// down) never holds back the documents below: group-gate keeps
+	// enforcing the last good file, nothing of this policy is kept as
+	// published, and the retry is owed (stepPolicy). The gate pass in
+	// particular must still run — it is what narrows mcp-gate.json when a
+	// member leaves.
+	var stale publishSteps
+	stale.mark(stepImpersonation, impErr)
+	stale.mark(stepSignIn, kcErr)
+	stale.mark(stepPolicy, policyErr)
 	errs := []error{kcErr, impErr, policyErr}
+	var attrsErr error
 	switch {
 	case keepAttrs:
 		// The directory's fields and users stay as published; the hosts
 		// section (header deliveries, from their own snapshots) follows,
 		// so a demotion still reaches group-gate. No readable v2 file:
 		// kept as it is.
-		written, err := h.replaceAttrHosts(hosts, suppress)
-		attrsWritten = written
-		if err != nil {
-			errs = append(errs, err)
-		}
+		attrsWritten, attrsErr = h.replaceAttrHosts(hosts, suppress)
 	case attrs == nil && len(hosts) == 0 && len(suppress) == 0:
 		attrsWritten = true
-		if err := h.unpublish(publish.UserAttributes); err != nil {
-			errs = append(errs, err)
-		}
+		attrsErr = h.unpublish(publish.UserAttributes)
 	default:
 		out := policy.BuildUserAttributes(nil, nil, nil)
 		if attrs != nil {
@@ -1940,23 +1955,89 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 		}
 		out.Hosts = policy.BuildHosts(hosts)
 		policy.SuppressFieldHeaders(&out, suppress)
-		if err := h.publishUserAttributes(out); err != nil {
-			errs = append(errs, err)
-		} else {
-			attrsWritten = true
-		}
+		attrsErr = h.publishUserAttributes(out)
+		attrsWritten = attrsErr == nil
 	}
+	stale.mark(stepAttrs, attrsErr)
 	// The landing portal's app list (contract §10) changes exactly when
 	// the policy does: enable, disable, template sync.
-	errs = append(errs, h.publishPortal(portal))
-	// The gate files follow in the same pass (contract §15.4).
-	errs = append(errs, h.writeGateFiles(dr.m, dr.mErr))
+	portalErr := h.publishPortal(portal)
+	stale.mark(stepPortal, portalErr)
+	// The gate files follow in the same pass (contract §15.4), whatever
+	// failed above. A membership that came with an error is never used:
+	// the gate keeps the last file's populations (gateStale).
+	m := dr.m
+	if dr.mErr != nil {
+		m = nil
+	}
+	gateRetry, gateErr := h.writeGateFiles(m, dr.mErr)
+	if gateRetry {
+		stale |= stepGate
+	}
+	errs = append(errs, attrsErr, portalErr, gateErr)
 	// Leavers' credentials are marked revoking in this same pass, from
 	// this snapshot (§15.5; no hook here: the AI reconcile loop revokes).
-	if dr.m != nil {
-		h.markLeavers(dr.m)
+	if m != nil {
+		h.markLeavers(m)
+	}
+	h.publishStale.Store(uint32(stale))
+	if stale != 0 || h.gateStale.Load() {
+		h.kickPolicyRetry()
 	}
 	return attrsWritten, errors.Join(errs...)
+}
+
+// publishPolicyDoc encodes and publishes group-gate's policy file.
+func (h *Hub) publishPolicyDoc(doc policy.Document) error {
+	pb, err := policy.Encode(doc)
+	if err != nil {
+		return err
+	}
+	return h.publish(publish.GroupGatePolicy, pb)
+}
+
+// publishSteps: the documents of one policy pass whose publish failed
+// and is retried (Hub.publishStale; the directory sync loop retries
+// after policyRetryInterval while any is set).
+type publishSteps uint32
+
+const (
+	stepImpersonation publishSteps = 1 << iota
+	stepSignIn
+	stepPolicy
+	stepAttrs
+	stepPortal
+	stepGate
+)
+
+// mark sets step when err is a failure a retry may fix. A document over
+// its size cap (publish.ErrTooLarge) is persistent until it shrinks: the
+// doctor names it (published_doc_too_large) and the next change writes
+// it again, so it isn't retried every minute.
+func (s *publishSteps) mark(step publishSteps, err error) {
+	if err != nil && !errors.Is(err, publish.ErrTooLarge) {
+		*s |= step
+	}
+}
+
+// policyFailure is a WritePolicy error without errGateDirectory (a gate
+// file kept because the directory failed: gateStale, the sync loop
+// retries it): nil when that was the only failure. errors.Is on the
+// joined error would also hide every other step's failure.
+func policyFailure(err error) error {
+	if err == nil || err == errGateDirectory {
+		return nil
+	}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		var rest []error
+		for _, e := range j.Unwrap() {
+			if e = policyFailure(e); e != nil {
+				rest = append(rest, e)
+			}
+		}
+		return errors.Join(rest...)
+	}
+	return err
 }
 
 // hostSet is the policy.App host set of hosts (normalised), core hosts

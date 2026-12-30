@@ -65,6 +65,42 @@ type Server struct {
 	Mutations           []string
 	UserAttributeSchema map[string]AttributeSchema     // name → schema
 	UserAttributeValues map[string]map[string][]string // user id → attribute name → values
+	// reads: GraphQL reads by kind ("users", "groups", "group" — one
+	// group by id —, "users-narrow", "groups-narrow"); see Reads.
+	reads map[string]int
+	// OnEdit, if set, is called (outside the fake's lock) after each
+	// edit made with the helpers AddUser, AddGroup, AddMember and
+	// RemoveMember — edits behind the Hub's back, as LLDAP's own UI would
+	// make them; never for the GraphQL mutations the Hub sends, so a Hub
+	// write that doesn't drop the directory's shared read stays visible
+	// to the tests. Tests point it at directory.Service.Invalidate so
+	// their next read isn't the shared recent one (the 5 s window,
+	// contract §15.4). Set it before the fake is used.
+	OnEdit func()
+}
+
+// edited runs OnEdit.
+func (s *Server) edited() {
+	if s.OnEdit != nil {
+		s.OnEdit()
+	}
+}
+
+// Reads is how many GraphQL reads of each kind the fake answered:
+// "users" / "groups" are the whole-directory reads (ListUsers,
+// ListGroups), "group" one group by id (GroupUsers), "users-narrow" /
+// "groups-narrow" the id-only lists (UserUUIDs, GroupNames).
+func (s *Server) Reads() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.reads)
+}
+
+func (s *Server) countRead(kind string) {
+	if s.reads == nil {
+		s.reads = map[string]int{}
+	}
+	s.reads[kind]++
 }
 
 // SetFailRemove makes every removeUserFromGroup fail (true) or work.
@@ -117,6 +153,7 @@ func (s *Server) LDAPURL() string { return "ldap://" + s.LDAP.Addr().String() }
 
 // AddUser adds a user (password "" = none) to the given groups.
 func (s *Server) AddUser(id, email, display, password string, groups ...string) {
+	defer s.edited()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Users[id] = map[string]string{"email": email, "displayName": display, "uuid": s.newUUID()}
@@ -155,6 +192,7 @@ func (s *Server) UUIDOf(id string) string {
 
 // AddGroup adds a group and returns its id.
 func (s *Server) AddGroup(name string, members ...string) int {
+	defer s.edited()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := s.nextGroup
@@ -187,6 +225,7 @@ func (s *Server) GroupMembers(name string) []string {
 // RemoveMember drops user from group behind the Hub's back (as the LLDAP
 // UI would).
 func (s *Server) RemoveMember(group, user string) {
+	defer s.edited()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, g := range s.Groups {
@@ -199,6 +238,7 @@ func (s *Server) RemoveMember(group, user string) {
 // AddMember adds user to group behind the Hub's back (as the LLDAP UI
 // would).
 func (s *Server) AddMember(group, user string) {
+	defer s.edited()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, g := range s.Groups {
@@ -477,7 +517,33 @@ func (s *Server) graphql(caller, q string, vars map[string]interface{}) (interfa
 		delete(g.Members, str(vars["u"]))
 		s.Mutations = append(s.Mutations, "removeUserFromGroup "+str(vars["u"])+" "+g.Name)
 		return map[string]interface{}{"removeUserFromGroup": map[string]bool{"ok": true}}, nil
+	case strings.Contains(q, "{ group(groupId:"):
+		s.countRead("group")
+		g, ok := s.Groups[num(vars["id"])]
+		if !ok {
+			return nil, fmt.Errorf("Entity not found: No such group")
+		}
+		users := []map[string]string{}
+		for _, m := range slices.Sorted(maps.Keys(g.Members)) {
+			users = append(users, map[string]string{"id": m, "uuid": s.Users[m]["uuid"]})
+		}
+		return map[string]interface{}{"group": map[string]interface{}{"id": g.ID, "displayName": g.Name, "users": users}}, nil
+	case strings.Contains(q, "{ users { id uuid } }"):
+		s.countRead("users-narrow")
+		out := []map[string]string{}
+		for _, id := range slices.Sorted(maps.Keys(s.Users)) {
+			out = append(out, map[string]string{"id": id, "uuid": s.Users[id]["uuid"]})
+		}
+		return map[string]interface{}{"users": out}, nil
+	case strings.Contains(q, "{ groups { id displayName } }"):
+		s.countRead("groups-narrow")
+		out := []map[string]interface{}{}
+		for _, g := range s.Groups {
+			out = append(out, map[string]interface{}{"id": g.ID, "displayName": g.Name})
+		}
+		return map[string]interface{}{"groups": out}, nil
 	case op("users"):
+		s.countRead("users")
 		ids := make([]string, 0, len(s.Users))
 		for id := range s.Users {
 			ids = append(ids, id)
@@ -510,6 +576,7 @@ func (s *Server) graphql(caller, q string, vars map[string]interface{}) (interfa
 		}
 		return map[string]interface{}{"users": out}, nil
 	case op("groups"):
+		s.countRead("groups")
 		out := []map[string]interface{}{}
 		for _, g := range s.Groups {
 			members := []map[string]string{}

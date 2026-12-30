@@ -2291,7 +2291,12 @@ deleted instances' included, newest first:
   the last offsite run (and of the local copy that run uploaded), `local`
   when it is older than the start of the last local run, else `not yet`
   (`unknown` while the core records can't be read). It means "at least
-  once": core and restic retention may have pruned it since. On Kubernetes,
+  once": core and restic retention may have pruned it since. A plain local
+  core backup leaves the instance backups out, so `local` only says the
+  archive predates the last local run: that backup holds it only if it was
+  made with `--with-app-backups` (core's textfile metric
+  `portcullis_backup_app_backups_included{kind="local"}`). An offsite run
+  always uploads them, as their own snapshot ([Backups](backups.md#app-backups-and-the-core-backup)). On Kubernetes,
   where no duration is recorded, a run is taken to have started up to 2 hours
   before it ended.
 - **Back up an instance**: pick a running instance and **Back up now** (the

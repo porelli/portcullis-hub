@@ -20,6 +20,14 @@ import (
 // lldap_admin members), as the directory's Membership has them.
 type adminPeople struct{ *fakePeople }
 
+func (p adminPeople) GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error) {
+	m, err := p.Membership(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return m.Narrowed(group), nil
+}
+
 func (p adminPeople) Membership(ctx context.Context, now time.Time) (*directory.Membership, error) {
 	m, err := p.fakePeople.Membership(ctx, now)
 	if err != nil {

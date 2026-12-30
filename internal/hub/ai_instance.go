@@ -687,7 +687,7 @@ func (h *Hub) aiSwitch(ctx context.Context, id string, u InstanceAIUpdate, actor
 		errs = append(errs, err)
 		all()
 	}
-	if err := h.WritePolicy(); err != nil && !errors.Is(err, errGateDirectory) {
+	if err := policyFailure(h.WritePolicy()); err != nil {
 		errs = append(errs, fmt.Errorf("gate files: %w", err))
 		all()
 	}
@@ -778,7 +778,7 @@ func (h *Hub) aiSwitch(ctx context.Context, id string, u InstanceAIUpdate, actor
 				errs = append(errs, statusErr500Wrap("compose up failed", upErr))
 				all()
 			}
-			if err := h.WritePolicy(); err != nil && !errors.Is(err, errGateDirectory) {
+			if err := policyFailure(h.WritePolicy()); err != nil {
 				errs = append(errs, fmt.Errorf("gate files: %w", err))
 				all()
 			}

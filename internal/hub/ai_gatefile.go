@@ -48,6 +48,10 @@ import (
 // populations, and the sync loop retries.
 var errGateDirectory = errors.New("mcp-gate.json: the directory is unavailable — populations kept from the last file")
 
+// errGateRefused: the built file fails the gate's own rules (never
+// published); any other publishGateFile error is the publish's.
+var errGateRefused = errors.New("refused by the gate's rules")
+
 // gatePeople supplies the resources' populations: from the directory
 // snapshot m or, while it is unavailable (m nil), from prev — the last
 // gate file's resource with the same URL (none there: the resource is
@@ -98,13 +102,15 @@ func (h *Hub) prevResources() map[string]*aigate.Resource {
 }
 
 // publishGateFile publishes mcp-gate.json, checked with the gate's own
-// rules first (a refused file is never published).
+// rules first (a refused file is never published). Bytes equal to the
+// published ones aren't written again (publishIfChanged: no ConfigMap
+// update, no rename for the gate's file watcher).
 func (h *Hub) publishGateFile(f *aigate.File) error {
 	b, err := aigate.EncodeChecked(f)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errGateRefused, err)
 	}
-	return h.publish(publish.MCPGate, b)
+	return h.publishIfChanged(publish.MCPGate, b, aigate.FileMode)
 }
 
 func (h *Hub) gatePath() string  { return filepath.Join(h.cfg.DataDir, aigate.GateFileName) }
@@ -581,31 +587,40 @@ func sortedSet(in []string) []string {
 
 // writeGateFiles is WritePolicy's gate pass (caller holds
 // policyWriteMu): mcp-gate.json from m (WritePolicy's directory
-// snapshot), then the caller secrets of the companions it lists.
+// snapshot), then the caller secrets of the companions it lists. It runs
+// whatever WritePolicy's other documents did (a failed policy file never
+// keeps a leaver in the gate's populations). retry: a publish a retry
+// may fix failed (WritePolicy's stepGate).
 //
-//   - m nil with mErr (the directory failed): rebuilt from state with the
-//     last file's populations, marked for the sync loop's retry, and
-//     errGateDirectory returned.
+//   - mErr set (the directory failed): m is ignored, even if non-nil
+//     (never a population from a failed or partial read); the file is
+//     rebuilt from state with the last file's populations, marked for
+//     the sync loop's retry (gateStale), and errGateDirectory returned.
 //   - A file the gate's rules refuse: enabled: false is written instead
 //     (logged); never the old file, never a refused one.
-func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) error {
+func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) (retry bool, err error) {
 	var prev map[string]*aigate.Resource
-	if m == nil && mErr != nil {
+	if mErr != nil {
+		m = nil
 		prev = h.prevResources()
 	}
 	h.gateStale.Store(mErr != nil)
+	// What the published file is built from, recorded only once it is
+	// published (gate_resync.go): until then the resync check writes.
+	h.setGateBuiltFrom(nil)
 	f, secrets, err := h.gateFile(m, h.aiClientHealth(), prev)
 	if err != nil {
 		// Nothing valid can be built (the main domain): no gate file at
 		// all is "AI support is off".
 		log.Printf("mcp-gate: %v — removing %s", err, aigate.GateFileName)
 		if rerr := h.unpublish(publish.MCPGate); rerr != nil {
-			err = errors.Join(err, rerr)
+			return true, errors.Join(err, rerr)
 		}
-		return err
+		h.setGateBuiltFrom(m)
+		return false, err
 	}
 	if err := h.publishGateFile(f); err != nil {
-		log.Printf("mcp-gate: the gate would refuse the built file (%v) — writing enabled: false", err)
+		log.Printf("mcp-gate: the built file wasn't published (%v) — writing enabled: false", err)
 		off := *f
 		off.Enabled, off.Clients, off.AllowedOrigins, off.Resources = false, []string{}, []string{}, []aigate.Resource{}
 		if werr := h.publishGateFile(&off); werr != nil {
@@ -613,23 +628,33 @@ func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) error {
 			if rerr := h.unpublish(publish.MCPGate); rerr != nil {
 				werr = errors.Join(werr, rerr)
 			}
-			return errors.Join(err, werr)
+			return true, errors.Join(err, werr)
 		}
-		return err
+		if errors.Is(err, errGateRefused) || errors.Is(err, publish.ErrTooLarge) {
+			// The same membership builds the same refused (or oversized)
+			// file: the resync check waits for a change. A failed
+			// publish is retried at the next check instead (nothing
+			// recorded).
+			h.setGateBuiltFrom(m)
+			return false, err
+		}
+		return true, err
 	}
+	h.setGateBuiltFrom(m)
 	if serr := h.syncCallerSecrets(f, secrets); serr != nil {
-		mErr = errors.Join(mErr, serr)
-		if m != nil {
-			return serr
+		if mErr == nil {
+			return true, serr
 		}
+		mErr = errors.Join(mErr, serr)
+		retry = true
 	}
 	if mErr != nil {
 		log.Printf("mcp-gate: directory unavailable, %s rebuilt with the last populations: %v", aigate.GateFileName, mErr)
-		return errGateDirectory
+		return retry, errGateDirectory
 	}
 	// app_oauth: everyone in a published population is recorded now (T27).
 	h.recordOAuthHolders(m)
-	return nil
+	return false, nil
 }
 
 // syncCallerSecrets keeps mcp-credentials.json's caller_secrets equal to

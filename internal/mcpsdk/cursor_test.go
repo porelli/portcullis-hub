@@ -14,7 +14,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -152,8 +151,11 @@ func wantCursorRefused(t *testing.T, version, what string, code int, a map[strin
 }
 
 // TestHandlerRefusesCursors: every list method, every protocol version,
-// every cursor size and spelling is refused fast, before the SDK is
-// reached; the server then still answers.
+// every cursor size and spelling is refused before the SDK is reached
+// (the spy counts every request the SDK got: none, so no cursor is ever
+// decoded); the server then still answers. "Fast" is that count and the
+// body walk's single pass over the JSON tokens (bodies capped at 8 MiB),
+// not wall time, which measured the machine's load (flaky-tests #28).
 func TestHandlerRefusesCursors(t *testing.T) {
 	sp := newSpyHandler(t, testServer())
 	cursors := testCursors(t)
@@ -161,11 +163,7 @@ func TestHandlerRefusesCursors(t *testing.T) {
 		for _, m := range listMethods {
 			for name, c := range cursors {
 				what := fmt.Sprintf("%s %s cursor %s", v, m, name)
-				start := time.Now()
 				code, a, raw := sp.post(t, v, m, listBody(v, m, `"cursor":`+quote(c)))
-				if d := time.Since(start); d > 2*time.Second {
-					t.Errorf("%s took %v", what, d)
-				}
 				wantCursorRefused(t, v, what, code, a, raw)
 			}
 			// Spellings the SDK's reader would not take, refused anyway,

@@ -446,6 +446,50 @@ func (c *Client) ListGroups(ctx context.Context) ([]Group, error) {
 	return out.Groups, err
 }
 
+// UserRef is a user as the narrow reads list it: the id and the
+// account's uuid.
+type UserRef struct {
+	ID   string `json:"id"`
+	UUID string `json:"uuid"`
+}
+
+// GroupUsers is one group with its members' ids and uuids.
+type GroupUsers struct {
+	ID          int       `json:"id"`
+	DisplayName string    `json:"displayName"`
+	Users       []UserRef `json:"users"`
+}
+
+// GroupUsers reads one group and its members (id, uuid): a read of that
+// group only, where ListUsers + ListGroups read the whole directory (the
+// VPN's owner check runs every few seconds; at a thousand accounts the
+// whole directory costs LLDAP over a second).
+func (c *Client) GroupUsers(ctx context.Context, id int) (GroupUsers, error) {
+	var out struct {
+		Group GroupUsers `json:"group"`
+	}
+	err := c.graphql(ctx, `query($id: Int!) { group(groupId: $id) { id displayName users { id uuid } } }`, map[string]interface{}{"id": id}, &out)
+	return out.Group, err
+}
+
+// GroupNames lists every group's id and display name (no members).
+func (c *Client) GroupNames(ctx context.Context) ([]GroupRef, error) {
+	var out struct {
+		Groups []GroupRef `json:"groups"`
+	}
+	err := c.graphql(ctx, `query { groups { id displayName } }`, nil, &out)
+	return out.Groups, err
+}
+
+// UserUUIDs lists every user's id and uuid (no groups, no attributes).
+func (c *Client) UserUUIDs(ctx context.Context) ([]UserRef, error) {
+	var out struct {
+		Users []UserRef `json:"users"`
+	}
+	err := c.graphql(ctx, `query { users { id uuid } }`, nil, &out)
+	return out.Users, err
+}
+
 // CreateUser creates a user (no password yet).
 func (c *Client) CreateUser(ctx context.Context, id, email, displayName string) error {
 	in := map[string]interface{}{"id": id, "email": email}

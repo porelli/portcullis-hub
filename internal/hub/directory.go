@@ -185,8 +185,46 @@ const (
 	accessSyncInterval    = 10 * time.Minute
 )
 
-// RunDirectorySync writes the policy once at start and after each
-// TriggerDirectorySync (debounced), until ctx is done; each write queues
+// policyRetryInterval is how long the directory sync loop waits before
+// it retries a policy pass that left a gate file kept (the directory
+// failed) or a document unpublished; policyRetryMax caps the doubling
+// of the wait while only publishes keep failing (a sink that stays
+// down; the directory's retry stays at policyRetryInterval, so a
+// removal behind the Hub still narrows within about a minute of its
+// recovery). Vars for tests.
+var (
+	policyRetryInterval = directorySyncRetry
+	policyRetryMax      = 8 * directorySyncRetry
+)
+
+// nextRetryDelay is the wait before the next retry after a pass that
+// failed (delay: the wait before this pass's retry, 0 after a clean
+// pass or a kick that wasn't a retry).
+func nextRetryDelay(delay time.Duration, dirFailed bool) time.Duration {
+	switch {
+	case dirFailed || delay <= 0:
+		return policyRetryInterval
+	case delay >= policyRetryMax/2:
+		return policyRetryMax
+	default:
+		return 2 * delay
+	}
+}
+
+// kickPolicyRetry tells the directory sync loop that a policy pass left
+// something owed (writePolicy: gateStale or publishStale set), so a
+// pass run by any caller — not only the loop's own — is retried.
+func (h *Hub) kickPolicyRetry() {
+	select {
+	case h.retryKick <- struct{}{}:
+	default:
+	}
+}
+
+// RunDirectorySync writes the policy once at start, after each
+// TriggerDirectorySync (debounced) and when the gate resync check finds
+// the directory's membership changed behind the Hub (every
+// gateResyncInterval, gate_resync.go), until ctx is done; each write queues
 // the membership deliveries (TriggerMembershipDelivery) and is
 // followed by an attribute-mapper sync (and the fresh-auth client, the
 // events config and the access roles) in a separate loop, so a slow
@@ -205,7 +243,18 @@ func (h *Hub) RunDirectorySync(ctx context.Context) {
 		h.runInventorySync(ctx)
 	}()
 	defer func() { <-done; <-invDone }()
+	// Directory changes made outside the Hub (gate_resync.go).
+	resync := time.NewTicker(gateResyncInterval)
+	defer resync.Stop()
+	lastResyncErr := ""
+	var delay time.Duration // the wait before the pending retry (0: none)
+	retried := false        // this pass is a retry
 	for {
+		// A kick from this pass is read from the flags below instead.
+		select {
+		case <-h.retryKick:
+		default:
+		}
 		h.writePolicyLogged()
 		// Who has which sign-in method follows the directory (D16; its
 		// own loop: a slow Keycloak never delays a policy write).
@@ -219,24 +268,65 @@ func (h *Hub) RunDirectorySync(ctx context.Context) {
 		case attrKick <- struct{}{}:
 		default:
 		}
-		// A gate file kept because the directory failed (§15.4): retried.
+		// A gate file kept because the directory failed (§15.4), or any
+		// document of the pass whose publish failed: retried — and so is
+		// a failed pass any other caller runs meanwhile (retryKick).
 		var retry <-chan time.Time
-		if h.gateStale.Load() {
-			retry = time.After(directorySyncRetry)
+		arm := func() {
+			if retry != nil {
+				return
+			}
+			if !retried {
+				delay = 0
+			}
+			delay = nextRetryDelay(delay, h.gateStale.Load())
+			retry = time.After(delay)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-retry:
-		case <-h.dirKick:
+		if h.gateStale.Load() || h.publishStale.Load() != 0 {
+			arm()
+		} else {
+			delay = 0
+		}
+		retried = false
+	wait:
+		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(directorySyncDebounce):
-			}
-			select {
+			case <-h.retryKick:
+				if h.gateStale.Load() || h.publishStale.Load() != 0 {
+					arm()
+				}
+			case <-retry:
+				retried = true
+				break wait
+			case <-resync.C:
+				// The published gate file's membership against a fresh
+				// read: written only when they differ.
+				due, err := h.gateResyncDue(ctx)
+				if err != nil && ctx.Err() == nil {
+					if msg := err.Error(); msg != lastResyncErr {
+						log.Printf("mcp-gate: directory unavailable for the membership check, mcp-gate.json kept as published (checked again every %s): %v", gateResyncInterval, err)
+						lastResyncErr = msg
+					}
+				} else if err == nil {
+					lastResyncErr = ""
+				}
+				if due {
+					log.Printf("mcp-gate: the directory's membership changed outside the Hub — rewriting the policy and gate files")
+					break wait
+				}
 			case <-h.dirKick:
-			default:
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(directorySyncDebounce):
+				}
+				select {
+				case <-h.dirKick:
+				default:
+				}
+				break wait
 			}
 		}
 	}
