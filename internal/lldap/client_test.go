@@ -697,3 +697,51 @@ func TestGraphQLReadsReplayableIdleShort(t *testing.T) {
 		t.Fatalf("a mutation marked replayable (it could be sent twice): %v", seen)
 	}
 }
+
+// The narrow reads: one group's members with their uuids, the group
+// names and the user uuids, each without a whole-directory read; a
+// missing group is an error.
+func TestNarrowReads(t *testing.T) {
+	c, f := newClient(t)
+	ctx := context.Background()
+	f.AddUser("alice", "alice@example.org", "Alice", "")
+	f.AddUser("bob", "bob@example.org", "Bob", "")
+	gid := f.AddGroup("vpn_users", "alice", "bob")
+	g, err := c.GroupUsers(ctx, gid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.ID != gid || g.DisplayName != "vpn_users" || len(g.Users) != 2 ||
+		g.Users[0] != (lldap.UserRef{ID: "alice", UUID: f.UUIDOf("alice")}) || g.Users[1] != (lldap.UserRef{ID: "bob", UUID: f.UUIDOf("bob")}) {
+		t.Fatalf("GroupUsers = %+v", g)
+	}
+	if _, err := c.GroupUsers(ctx, 999); err == nil {
+		t.Fatal("GroupUsers of a missing group: no error")
+	}
+	names, err := c.GroupNames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, n := range names {
+		found = found || (n.ID == gid && n.DisplayName == "vpn_users")
+	}
+	if !found {
+		t.Fatalf("GroupNames = %+v", names)
+	}
+	users, err := c.UserUUIDs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 4 { // admin, the service account, alice, bob
+		t.Fatalf("UserUUIDs = %+v", users)
+	}
+	for _, u := range users {
+		if u.UUID == "" || u.UUID != f.UUIDOf(u.ID) {
+			t.Fatalf("UserUUIDs = %+v", users)
+		}
+	}
+	if r := f.Reads(); r["users"] != 0 || r["groups"] != 0 || r["group"] != 2 || r["groups-narrow"] != 1 || r["users-narrow"] != 1 {
+		t.Fatalf("reads = %v, want no whole-directory read", r)
+	}
+}

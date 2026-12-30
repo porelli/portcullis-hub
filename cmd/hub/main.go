@@ -578,7 +578,9 @@ func main() {
 	// Per-person claims: Hub-owned hidden LLDAP attributes (contract
 	// §13.6); credentials are read on every call, so missing ones make
 	// the claim units say "Users & Groups not configured".
-	h.SetAttrStore(ll)
+	// Its writes are LLDAP changes made outside the directory's own
+	// mutations: they drop the directory's shared recent read (5 s).
+	h.SetAttrStore(invalidatingAttrs{Client: ll, dir: dir})
 	dir.GroupDeleted = h.PurgeGroupSettings
 	// Passwords the Hub sets are recorded (only those count, contract
 	// §8.1); password onboarding follows the password method's switch.

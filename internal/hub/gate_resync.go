@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/portcullis/hub/internal/directory"
 )
@@ -30,8 +31,17 @@ import (
 // writes anything.
 
 // gateResyncInterval is how often the directory sync loop compares the
-// directory with the published gate file (a var for tests).
-var gateResyncInterval = directorySyncRetry
+// directory with the published gate file (a var for tests): the
+// directory's shared recent read window (5 s), so the check reuses a read
+// another caller made in the last 5 s (no LLDAP read of its own then) and
+// reads at most once per tick otherwise. A removal made straight in LLDAP
+// is out of the gate's populations within gateResyncBound — the tick plus
+// the age of the read it may reuse — plus that read and the policy write
+// (contract §15.4; 60 s before 2026-12-30).
+var gateResyncInterval = directory.DefaultRecentReadMaxAge
+
+// gateResyncBound is the resync's bound for an edit made outside the Hub.
+const gateResyncBound = 10 * time.Second
 
 // membershipFingerprint is sha256 of m's JSON (maps are encoded with
 // sorted keys, the member lists are sorted: equal snapshots give equal

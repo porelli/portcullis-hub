@@ -1450,6 +1450,9 @@ type fakePeople struct {
 	err      error
 	nextID   int
 	calls    int
+	// groupCalls: GroupMembership reads (the VPN's narrow read; calls
+	// counts only Membership).
+	groupCalls int
 	// onMembership, if set, runs once after the next snapshot is taken
 	// (without p.mu): something changing between snapshot and use.
 	onMembership func()
@@ -1613,6 +1616,26 @@ func (p *fakePeople) Membership(ctx context.Context, now time.Time) (*directory.
 		}
 	}
 	return m, nil
+}
+
+// GroupMembership is directory.Service.GroupMembership: Membership
+// narrowed to group's members (every user for "").
+func (p *fakePeople) GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error) {
+	p.mu.Lock()
+	p.groupCalls++
+	err := p.err
+	p.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	full, err := p.Membership(ctx, now)
+	p.mu.Lock()
+	p.calls-- // that read is this narrow one, not a Membership call
+	p.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return full.Narrowed(group), nil
 }
 
 func (p *fakePeople) PrivilegeProblem(ctx context.Context, group string) (string, error) {

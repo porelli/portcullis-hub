@@ -517,6 +517,10 @@ curl -s -X POST \
   -H "Authorization: Bearer $KC_TOKEN"
 ```
 
+### Changes made in LLDAP directly
+
+The Hub notices changes made straight in LLDAP (for example in [`portcullis lldap-ui`](cli.md#lldap-ui)) on its own schedule, since LLDAP doesn't tell it. To keep LLDAP's load down, the Hub shares one recent read of the directory for up to 5 seconds, so such a change can take up to 5 seconds longer to show everywhere. That includes an administrator removed from `lldap_admin` in LLDAP: they keep Hub administrator rights for at most 5 seconds more. Changes made through the Hub are never delayed. Someone removed from the VPN users group, or deleted, in LLDAP loses VPN access within 5 seconds, and AI access through the MCP gate within about 10 seconds.
+
 ### Groups deleted outside the Hub
 
 [App settings](hub.md#per-group-values) can give values per group (a quota for `office_milan`, an admin role for `admin_immich`). Each such row stores the group's LLDAP id, not only its name, so a group's settings never pass to a different group:

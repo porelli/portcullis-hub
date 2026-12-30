@@ -628,21 +628,38 @@ func (h *Hub) vpnExpireOnce(ctx context.Context) {
 		h.saveLocked()
 	}
 	h.mu.Unlock()
-	members, err := h.vpnMembership(ctx)
-	if err != nil || members == nil {
+	h.mu.RLock()
+	group, devices := h.st.VPN.UsersGroup, slices.Clone(h.st.VPN.Devices)
+	h.mu.RUnlock()
+	if len(devices) == 0 {
+		return // no built-in device: nothing to revoke, LLDAP isn't read
+	}
+	// Read now, never a shared recent read: the VPN users group decides
+	// (vpnOwners: exactly the whole directory's answer); every user's id
+	// and uuid says why, and only when a device goes.
+	owners, err := h.vpnOwners(ctx, group)
+	if err != nil || owners == nil {
 		return // revocations wait for the directory (vpn.json still filters)
 	}
-	h.mu.RLock()
-	group := h.st.VPN.UsersGroup
-	h.mu.RUnlock()
+	if !slices.ContainsFunc(devices, func(d state.VPNDevice) bool {
+		return !vpnUserOK(owners, group, d.User) || owners.UUIDs[d.User] != d.UUID
+	}) {
+		return
+	}
+	people := owners
+	if group != "" {
+		if people, err = h.vpnOwners(ctx, ""); err != nil || people == nil {
+			return
+		}
+	}
 	why := func(d state.VPNDevice) string {
-		if _, ok := members.Users[d.User]; !ok {
+		if _, ok := people.Users[d.User]; !ok {
 			return "person deleted or disabled"
 		}
-		if members.UUIDs[d.User] != d.UUID {
+		if people.UUIDs[d.User] != d.UUID {
 			return "account re-created"
 		}
-		if !vpnUserOK(members, group, d.User) {
+		if !vpnUserOK(owners, group, d.User) || owners.UUIDs[d.User] != d.UUID {
 			return "not a VPN user"
 		}
 		return ""

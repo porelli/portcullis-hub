@@ -126,6 +126,9 @@ func TestVerificationClearedByLLDAPEdit(t *testing.T) {
 	if err := e.svc.LLDAP.UpdateUser(ctx, "alice", &other, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Seen once the recent shared read is older than its window.
+	clock := time.Now().Add(directory.DefaultRecentReadMaxAge + time.Second)
+	e.svc.Clock = func() time.Time { return clock }
 	if v, ok := verifiedEmails(t, e)["alice"]; ok {
 		t.Errorf("VerifiedEmails[alice] = %q after an LLDAP edit", v)
 	}
