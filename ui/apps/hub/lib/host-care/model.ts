@@ -5,7 +5,10 @@
  * - Off is one line and nothing else; unreadable is one line, never a guess.
  * - Times are shown in the server's zone with its name.
  * - Ages, staleness and the 24 h limit are judged by the Hub's clock
- *   (read_at), never the browser's.
+ *   (read_at), never the browser's. The one exception: an offline
+ *   worker's answer is the Hub's last good read (read_at is when it was),
+ *   so how long ago that was can only be told by the page's clock; the
+ *   line also gives the time itself.
  * - A "reboot now" request may run outside the window, so no line says it
  *   waits for one.
  * - A worker (any server but the primary; plan 05's cluster nodes are not
@@ -67,8 +70,10 @@ export interface HostCareModel {
   server: string;
   state: HostCareView['state'];
   stateLine: string;
-  /** Only while stale. */
+  /** Only while stale (an offline worker's: offline and when last read). */
   staleText: string | null;
+  /** A worker the server list says is offline, with a kept status (state stale). */
+  offline: boolean;
   readAt: string;
   settings: NonNullable<HostCareStatus['settings']['effective']> | null;
   settingsSource: HostCareStatus['settings']['source'] | null;
@@ -217,8 +222,17 @@ function updatesText(s: HostCareStatus): string {
   return `${counts}; ${heldUntil(s)}: ${u.held.map((h) => h.name).join(', ')}`;
 }
 
-/** serverName is the name the lines call the server by (the server list's). */
-export function toHostCareModel(v: HostCareView, now: Date, serverName: string = v.server): HostCareModel {
+/**
+ * serverName is the name the lines call the server by (the server list's).
+ * offline is the server list's state for a worker (the view carries no
+ * error class, R12): its kept status then reads as offline, not stale.
+ */
+export function toHostCareModel(
+  v: HostCareView,
+  now: Date,
+  serverName: string = v.server,
+  offline: boolean = false,
+): HostCareModel {
   // The Hub's now at the time of its answer.
   const hubNow = Date.parse(v.read_at) || now.getTime();
   const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
@@ -228,6 +242,7 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
     state: v.state,
     stateLine: v.state,
     staleText: null,
+    offline: false,
     readAt: v.read_at,
     settings: null,
     settingsSource: null,
@@ -265,7 +280,15 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
 
   const clock = clockIn(status.tz);
   const written = Date.parse(status.written_at);
-  if (v.state === 'stale' || hubNow - written > STALE_AFTER) {
+  if (offline && worker) {
+    // The Hub's answer is its last good read, kept: read_at is when that was.
+    // A page clock behind the Hub's never says "in …".
+    const ago = agoWords(v.read_at, Math.max(now.getTime(), hubNow));
+    m.state = 'stale';
+    m.offline = true;
+    m.stateLine = `offline (last read ${ago})`;
+    m.staleText = `${serverName} is offline: its status was last read ${ago}, at ${clock.time(v.read_at)}`;
+  } else if (v.state === 'stale' || hubNow - written > STALE_AFTER) {
     const age = ageWords(status.written_at, hubNow);
     m.state = 'stale';
     m.stateLine = `stale (${age})`;

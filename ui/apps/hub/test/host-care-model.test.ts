@@ -288,6 +288,26 @@ describe('host care model', () => {
     expect(m.rebootLine).toBeNull();
   });
 
+  it('an offline worker says offline and when its status was last read, not stale', () => {
+    // The Hub's answer for an offline worker is its last good read (read_at), kept as stale.
+    const v = view({ server: 'nas-garage', state: 'stale', status: status({ server: 'nas-garage', carrier: 'worker' }) });
+    const m = toHostCareModel(v, new Date(Date.parse(READ_AT) + 3 * 3_600_000), 'NAS', true);
+    expect(m.offline).toBe(true);
+    expect(m.state).toBe('stale');
+    expect(m.stateLine).toBe('offline (last read 3 hours ago)');
+    expect(m.staleText).toBe('NAS is offline: its status was last read 3 hours ago, at 20 Apr 2026, 11:01 CEST');
+    expect(m.staleText).not.toMatch(/stale|old \(/);
+    // A page clock behind the Hub's reads "just now", never "in …".
+    expect(toHostCareModel(v, new Date(Date.parse(READ_AT) - 600_000), 'NAS', true).stateLine).toBe('offline (last read just now)');
+    // The rest of the last status stays.
+    expect(m.settings).not.toBeNull();
+    // Not offline (or the primary): the usual stale words.
+    const online = toHostCareModel(v, NOW, 'NAS');
+    expect(online.offline).toBe(false);
+    expect(online.staleText).toMatch(/^status is .* old \(by the Hub's clock\)$/);
+    expect(toHostCareModel(view({ state: 'stale' }), NOW, 'Primary', true).offline).toBe(false);
+  });
+
   it('a worker that is off says where to enable it', () => {
     expect(model({ server: 'nas-garage', state: 'off', status: null }).stateLine).toBe(
       'Host care is off on NAS. On that server: `./portcullis host enable`'

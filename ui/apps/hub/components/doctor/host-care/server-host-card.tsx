@@ -12,9 +12,10 @@
  *   ./portcullis host enable".
  * - Older agent (a worker): the name and the line that says to upgrade it,
  *   no writes (the Hub sends it nothing).
- * - An offline worker (the server list's state): what was last read stays,
- *   the three writes are disabled and one line says why (the Hub refuses
- *   them: nothing is kept for later).
+ * - An offline worker (the server list's state): what was last read stays
+ *   under an Offline badge and "<name> is offline: its status was last
+ *   read <ago>, at <time>" (never "stale"), the three writes are disabled
+ *   and one line says why (the Hub refuses them: nothing is kept for later).
  * - Unreadable: the name and "Can't read host care's status." (no class:
  *   the API carries none), the Hub's own pending settings and request
  *   (known whatever the host's status), and the writes (the dialog warns).
@@ -112,7 +113,7 @@ function Body({
   const offlineId = React.useId();
   const [sheet, setSheet] = React.useState(false);
   const [reboot, setReboot] = React.useState<HostCareWhen | null>(null);
-  const m = toHostCareModel(view, new Date(), name);
+  const m = toHostCareModel(view, new Date(), name, offline);
   const failedLine = failed !== null ? <ReadFailed message={failed} readAt={time.dateTime(new Date(readAt).toISOString())} /> : null;
 
   if (m.state === 'off') {
@@ -218,7 +219,7 @@ function Body({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
         <Badge variant={m.state === 'stale' ? 'warn' : 'success'} data-hc-badge="">
-          {m.state === 'stale' ? 'Stale' : 'On'}
+          {m.offline ? 'Offline' : m.state === 'stale' ? 'Stale' : 'On'}
         </Badge>
       </div>
       {failedLine}

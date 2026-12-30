@@ -201,7 +201,11 @@ describe('<ServerHostCard>', () => {
       );
     }
     // The last status stays on the card.
-    if (answer.status) expect(r.container.querySelector('[data-hc-settings]')?.textContent).toMatch(/^Mode C/);
-    else expect(screen.getByText("Can't read host care's status.")).toBeTruthy();
+    if (answer.status) {
+      expect(r.container.querySelector('[data-hc-settings]')?.textContent).toMatch(/^Mode C/);
+      // Offline, never "stale" (final review M-b).
+      expect(r.container.querySelector('[data-hc-badge]')?.textContent).toBe('Offline');
+      expect(r.container.querySelector('[data-hc-stale]')?.textContent).toMatch(/^NAS is offline: its status was last read .+ ago, at /);
+    } else expect(screen.getByText("Can't read host care's status.")).toBeTruthy();
   });
 });

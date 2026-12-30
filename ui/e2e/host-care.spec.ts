@@ -7,7 +7,7 @@
  *
  * - off: one line per server, nothing else (no button, no badge);
  * - workers: an older agent's line without writes, the reboot dialog (apps
- *   down, no core backup), ops_file_stale's words, an offline worker stale;
+ *   down, no core backup), ops_file_stale's words, an offline worker as offline (not stale);
  * - the reboot line: scheduled (time, zone, announcement), postponed (the
  *   reason), a hold (the clear-hold command);
  * - the settings sheet: the strict PUT body, a 400's reason in words; the
@@ -122,11 +122,14 @@ async function expectNoWrites(worker: Locator) {
     await expect(worker.getByRole('button', { name })).toBeDisabled();
 }
 
-test('an offline worker shows its last status as stale', async ({ page }) => {
+test('an offline worker shows its last status as offline, with when it was read', async ({ page }) => {
   await open(page, 'worker_offline_stale');
   const worker = card(page, ATTIC_PI.id);
-  await expect(worker.locator('[data-hc-badge]').first()).toHaveText('Stale');
-  await expect(worker.locator('[data-hc-stale]')).toHaveText("status is 5 hours old (by the Hub's clock)");
+  await expect(worker.locator('[data-hc-badge]').first()).toHaveText('Offline');
+  // How long ago is the page's clock (the fixture's read_at is fixed); the time is Rome's.
+  await expect(worker.locator('[data-hc-stale]')).toHaveText(
+    /^Attic Pi is offline: its status was last read .+ ago, at 22 Dec 2026, 12:05 CET$/
+  );
   await expectNoWrites(worker);
   // The primary's writes stay on.
   await expect(card(page).getByRole('button', { name: 'Reboot now' })).toBeEnabled();
