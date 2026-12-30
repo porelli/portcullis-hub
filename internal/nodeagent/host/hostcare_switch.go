@@ -200,40 +200,20 @@ func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
 			return 0
 		}
 	}
-	held := a.hcWindowHeld()
 	r := a.hcDisable(ctx, haveState, say)
 	if !r.done {
 		return r.code
 	}
 	if haveState {
-		if held {
-			a.hcEndWindow(ctx)
-		}
+		// R16: always, held window or not (off without a host-care
+		// window is a no-op on nodeadm, §20.2).
+		a.hcEndWindow(ctx)
 		if !a.hcNotice(ctx) {
 			say(msgNoticePending)
 		}
 	}
 	say("host care is off")
 	return r.code
-}
-
-// hcWindowHeld: the node holds a host-care window nodeadm granted (the
-// loop's last grant, or maintenance.json's granted state with its until
-// ahead).
-func (a *Agent) hcWindowHeld() bool {
-	now := a.cfg.Now()
-	a.hc.mu.Lock()
-	g := a.hc.grant
-	a.hc.mu.Unlock()
-	if g != nil && g.until.After(now) {
-		return true
-	}
-	b, err := a.fs.read(HostCareDir + "/" + hcMaintenanceFile)
-	if err != nil || len(b) > hostcare.MaxMaintenance {
-		return false
-	}
-	m, err := hostcare.DecodeMaintenanceFile(b, now)
-	return err == nil && m.State == "granted" && m.Until != nil && m.Until.After(now)
 }
 
 // makeHostCareDir creates HostCareDir (0700; the nodeagent's state dir

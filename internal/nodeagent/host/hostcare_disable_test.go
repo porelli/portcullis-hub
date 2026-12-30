@@ -273,12 +273,117 @@ func TestHostCareLocalDisableEndsWindowBeforeNotice(t *testing.T) {
 	if b := r.nodeadm.bodies("POST /v1/hostcare/maintenance"); b[0] != `{"on":false}` {
 		t.Fatalf("body %q", b)
 	}
-	// No window held: no maintenance call.
+	// R16: no window held: {"on":false} all the same (a no-op on nodeadm).
 	r = newHCRig(t)
 	r.on()
-	r.disable()
-	if got := r.nodeadm.paths(); !slices.Equal(got, []string{"POST /v1/hostcare/off"}) {
+	if code, _ := r.disable(); code != 0 {
+		t.Fatalf("disable without a window: %d", code)
+	}
+	if got := r.nodeadm.paths(); !slices.Equal(got, []string{"POST /v1/hostcare/maintenance", "POST /v1/hostcare/off"}) {
 		t.Fatalf("calls without a window %v", got)
+	}
+	if b := r.nodeadm.bodies("POST /v1/hostcare/maintenance"); b[0] != `{"on":false}` {
+		t.Fatalf("body without a window %q", b)
+	}
+}
+
+// R16 (fix round 1): a grant whose at is 20 minutes old (the loop's
+// refresh stale, until still ahead) still gets {"on":false}.
+func TestHostCareLocalDisableStaleGrantEndsWindow(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	u, at := r.clk.Now().Add(time.Hour), r.clk.Now().Add(-20*time.Minute)
+	b, err := hostcare.EncodeMaintenanceFile(hostcare.MaintenanceFile{V: 1, State: "granted", Until: &u, At: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.write(HostCareDir+"/"+hcMaintenanceFile, string(b), 0o600)
+	if code, out := r.disable(); code != 0 {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if got := r.nodeadm.bodies("POST /v1/hostcare/maintenance"); !slices.Equal(got, []string{`{"on":false}`}) {
+		t.Fatalf("calls %v", r.nodeadm.paths())
+	}
+	if !r.gone() || r.nodeadm.count("POST /v1/hostcare/off") != 1 {
+		t.Fatalf("calls %v", r.nodeadm.paths())
+	}
+}
+
+// R18 M2: the mount table names resolved paths: a mount on S is refused
+// when S's parents are reached through a symlink (here the whole root).
+func TestHostCareRemovalResolvesParents(t *testing.T) {
+	r := newHCRig(t)
+	os.MkdirAll(r.p(hcStateDir+"/sub"), 0o700)
+	r.write(hcStateDir+"/sub/f", "x", 0o600)
+	r.write(hcConfig, string(r.config(false)), 0o644)
+	link := filepath.Join(t.TempDir(), "rootlink")
+	if err := os.Symlink(r.root, link); err != nil {
+		t.Fatal(err)
+	}
+	resolved := r.p(hcStateDir)
+	r.a.cfg.Root, r.a.fs = link, fsys{link}
+	os.WriteFile(r.mountinfo, []byte("22 1 8:1 / / rw - ext4 /dev/sda1 rw\n99 22 0:50 / "+resolved+" rw - tmpfs tmpfs rw\n"), 0o600)
+	code, out := r.disable()
+	if code != 1 || !strings.Contains(out, "has a mount at or under it") {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if _, err := os.Stat(resolved + "/sub/f"); err != nil {
+		t.Fatal("removed through the symlinked parent")
+	}
+}
+
+// R18 M2: removeTree never descends into a directory that is a mount
+// point, a bind mount from the same filesystem included (no st_dev
+// change; the mount table re-read per directory).
+func TestHostCareRemoveTreeStopsAtBindMount(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := root + "/tree"
+	os.MkdirAll(dir+"/a/bind", 0o700)
+	os.WriteFile(dir+"/a/bind/keep", []byte("x"), 0o600)
+	mi := filepath.Join(t.TempDir(), "mountinfo")
+	os.WriteFile(mi, []byte("22 1 8:1 / / rw - ext4 /dev/sda1 rw\n99 22 8:1 /data "+dir+"/a/bind rw - ext4 /dev/sda1 rw\n"), 0o600)
+	err = removeTree(dir, mi)
+	if err == nil || !strings.Contains(err.Error(), "not descended") {
+		t.Fatalf("removeTree: %v", err)
+	}
+	if _, err := os.Stat(dir + "/a/bind/keep"); err != nil {
+		t.Fatal("descended into the bind mount")
+	}
+}
+
+// R16: nodeadm down at the off: nothing ends the window (it ends at
+// maintMax), the notice's marker retries as before.
+func TestHostCareLocalDisableWindowEndUnreachable(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.granted()
+	r.nodeadm.set(func(f *hcNodeadm) { f.down = true })
+	code, out := r.disable()
+	if code != 0 || !strings.Contains(out, msgNoticePending) || !r.exists(hcOffPending) || !r.gone() {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if !strings.Contains(r.log.String(), "the window wasn't ended") {
+		t.Fatalf("log %q", r.log.String())
+	}
+}
+
+// R18 M4: an unjoined, empty machine: disable creates nothing.
+func TestHostCareDisableUnjoinedEmptyCreatesNothing(t *testing.T) {
+	r := newHCRig(t)
+	os.RemoveAll(r.p("/var/lib/portcullis")) // never joined: no nodeagent state dir at all
+	before := r.snapshot()
+	code, out := r.disable()
+	if code != 0 || !strings.Contains(out, "host care is off") {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if r.snapshot() != before || r.exists(hcDisabling) || r.exists(StateDir+"/hostcare") {
+		t.Fatalf("created something:\n%s\nwas\n%s", r.snapshot(), before)
+	}
+	if r.nodeadm.paths() != nil || r.hc.subs() != nil {
+		t.Fatalf("calls %v %v", r.nodeadm.paths(), r.hc.subs())
 	}
 }
 

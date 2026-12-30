@@ -354,6 +354,38 @@ func TestHostCareAdminEndMakesMaintenanceRefused(t *testing.T) {
 	}
 }
 
+// R18 M5: a refusal whose file can't be written removes maintenance.json:
+// what was there never outlives nodeadm's refusal. The write is made to
+// fail by turning maintenance.json into an empty directory while nodeadm
+// answers (the rename onto it fails; the removal takes it).
+func TestHostCareRefusedWriteFailsRemovesGrant(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.hc.set(func(h *fakeHC) { h.maint = "granted" })
+	r.round()
+	if r.maintenance().State != "granted" {
+		t.Fatal("no grant")
+	}
+	mf := r.p(HostCareDir + "/" + hcMaintenanceFile)
+	r.nodeadm.set(func(f *hcNodeadm) {
+		f.maintOn = func() (int, string) { return 409, `{"error":"refused","kind":"rate_limited"}` }
+		f.hook = func(path string) {
+			if path == "/node/v1/hostcare/maintenance" {
+				os.Remove(mf)
+				os.Mkdir(mf, 0o700)
+			}
+		}
+	})
+	r.clk.add(5 * time.Minute)
+	r.round()
+	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+		t.Fatalf("maintenance.json left: %s", r.read(HostCareDir+"/"+hcMaintenanceFile))
+	}
+	if !strings.Contains(r.log.String(), "maintenance.json isn't written") {
+		t.Fatalf("log %q", r.log.String())
+	}
+}
+
 // refused_writes_refused_file: outside_window and rate_limited, strict
 // §21.7 (until null, the text in why, no kind key).
 func TestHostCareRefusedWritesRefusedFile(t *testing.T) {
@@ -535,7 +567,8 @@ func TestHostCareLoopFinishesDirGoneLeftovers(t *testing.T) {
 		if r.state() != HostCareOff || !r.gone() {
 			t.Fatalf("down %v: state %q", down, r.state())
 		}
-		if got := r.nodeadm.paths(); !slices.Equal(got, []string{"POST /v1/hostcare/off"}) {
+		// R16: the window's end first, always.
+		if got := r.nodeadm.paths(); !slices.Equal(got, []string{"POST /v1/hostcare/maintenance", "POST /v1/hostcare/off"}) {
 			t.Fatalf("down %v: calls %v", down, got)
 		}
 		if r.exists(hcOffPending) != down {
@@ -635,11 +668,42 @@ func TestHostCarePostBootHealthyEndsWindow(t *testing.T) {
 	r.on()
 	r.hc.set(func(h *fakeHC) { h.lastResult = "pending" })
 	r.a.PostBoot(context.Background())
-	if !slices.Equal(r.hc.subs(), []string{"status --json", "post-boot --health ok"}) {
+	if !slices.Equal(r.hc.subs(), []string{"status --json", "post-boot --health ok", "status --json"}) {
 		t.Fatalf("hostcare %v", r.hc.subs())
 	}
 	if b := r.nodeadm.bodies("POST /v1/hostcare/maintenance"); !slices.Equal(b, []string{`{"on":false}`}) {
 		t.Fatalf("calls %v", r.nodeadm.paths())
+	}
+	// R18 M3: post-boot exits 0 but the status doesn't say this reboot
+	// was healthy (still pending, or unhealthy): the window stays.
+	for _, res := range []string{"pending", "unhealthy"} {
+		r = newHCRig(t)
+		r.on()
+		r.hc.set(func(h *fakeHC) { h.lastResult, h.postBootResult = "pending", res })
+		r.a.PostBoot(context.Background())
+		if r.hc.ran("post-boot --health ok") != 1 || r.nodeadm.count("POST /v1/hostcare/maintenance") != 0 {
+			t.Fatalf("%s: %v %v", res, r.hc.subs(), r.nodeadm.paths())
+		}
+		if !strings.Contains(r.log.String(), "didn't record this reboot as healthy") {
+			t.Fatalf("%s: log %q", res, r.log.String())
+		}
+	}
+	// Healthy, but another reboot's (reboot.last.at moved): the window stays.
+	r = newHCRig(t)
+	r.on()
+	r.hc.set(func(h *fakeHC) {
+		h.lastResult = "pending"
+		h.hook = func(sub string) {
+			if sub == "post-boot --health ok" {
+				h.mu.Lock()
+				h.lastAtShift = -time.Hour
+				h.mu.Unlock()
+			}
+		}
+	})
+	r.a.PostBoot(context.Background())
+	if r.hc.ran("post-boot --health ok") != 1 || r.nodeadm.count("POST /v1/hostcare/maintenance") != 0 {
+		t.Fatalf("another reboot: %v %v", r.hc.subs(), r.nodeadm.paths())
 	}
 	// No reboot marker: nothing.
 	r = newHCRig(t)

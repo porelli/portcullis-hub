@@ -84,7 +84,15 @@ func (a *Agent) removeLeftover(path string, say func(string)) error {
 		say(path + " is a symlink: only the link was removed")
 		return nil
 	}
-	mps, err := mountsUnder(a.cfg.HostCare.Mountinfo, full)
+	// R18 M2: the mount table names resolved paths: resolve the parents
+	// (path itself is no symlink, checked above).
+	rp, err := filepath.EvalSymlinks(filepath.Dir(full))
+	if err != nil {
+		return fmt.Errorf("%s: its parent doesn't resolve: %w", path, unwrapPath(err))
+	}
+	resolved := filepath.Join(rp, filepath.Base(full))
+	mi := a.cfg.HostCare.Mountinfo
+	mps, err := mountsUnder(mi, resolved)
 	if err != nil {
 		return err
 	}
@@ -92,21 +100,22 @@ func (a *Agent) removeLeftover(path string, say func(string)) error {
 		return fmt.Errorf("%s has a mount at or under it (%s): it wasn't removed", path, strings.Join(mps, ", "))
 	}
 	if !fi.IsDir() {
-		if err := os.Remove(full); err != nil {
+		if err := os.Remove(resolved); err != nil {
 			return fmt.Errorf("removing %s: %w", path, unwrapPath(err))
 		}
 		return nil
 	}
-	if err := removeTree(full); err != nil {
+	if err := removeTree(resolved, mi); err != nil {
 		return fmt.Errorf("removing %s: %w", path, err)
 	}
 	return nil
 }
 
-// removeTree removes the directory full and everything in it through
-// directory descriptors, never following a symlink or leaving its
-// filesystem.
-func removeTree(full string) error {
+// removeTree removes the directory full (parents resolved) and everything
+// in it through directory descriptors, never following a symlink, leaving
+// its filesystem or descending into a mount point (mountinfo re-read for
+// each directory: a bind mount from the same filesystem too).
+func removeTree(full, mountinfo string) error {
 	pfd, err := unix.Open(filepath.Dir(full), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return err
@@ -122,14 +131,14 @@ func removeTree(full string) error {
 		unix.Close(fd)
 		return err
 	}
-	if err := removeChildren(fd, uint64(st.Dev)); err != nil { // Dev's type differs by OS
+	if err := removeChildren(fd, uint64(st.Dev), full, mountinfo); err != nil { // Dev's type differs by OS
 		return err
 	}
 	return unix.Unlinkat(pfd, base, unix.AT_REMOVEDIR)
 }
 
-// removeChildren empties the directory fd (closed here).
-func removeChildren(fd int, dev uint64) error {
+// removeChildren empties the directory fd at dir (closed here).
+func removeChildren(fd int, dev uint64, dir, mountinfo string) error {
 	d := os.NewFile(uintptr(fd), "")
 	defer d.Close()
 	names, err := d.Readdirnames(-1)
@@ -153,11 +162,19 @@ func removeChildren(fd int, dev uint64) error {
 		if uint64(st.Dev) != dev {
 			return fmt.Errorf("%s is on another filesystem: not crossed", n)
 		}
+		child := dir + "/" + n
+		mps, err := mountsUnder(mountinfo, child)
+		if err != nil {
+			return err
+		}
+		if len(mps) > 0 {
+			return fmt.Errorf("%s has a mount at or under it: not descended", child)
+		}
 		cfd, err := unix.Openat(fd, n, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		if err != nil {
 			return err
 		}
-		if err := removeChildren(cfd, dev); err != nil {
+		if err := removeChildren(cfd, dev, child, mountinfo); err != nil {
 			return err
 		}
 		if err := unix.Unlinkat(fd, n, unix.AT_REMOVEDIR); err != nil {

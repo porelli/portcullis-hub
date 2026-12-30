@@ -30,6 +30,10 @@ func (a *Agent) hcDisable(ctx context.Context, haveState bool, say func(string))
 		say("the nodeagent state (state.json) is unreadable and hostcare's binary or config is missing: nothing was changed")
 		return disableResult{code: 1}
 	}
+	// R18 M4: already off (no marker either): nothing is created.
+	if !a.present(HostCareDir) && !a.present(hcStateDir) && cfgMissing && binMissing && !a.present(hcDisabling) {
+		return disableResult{done: true}
+	}
 	// Step 0: the disable-in-progress marker, kept until step 6 is done.
 	if err := a.writeMarker(hcDisabling); err != nil {
 		say(err.Error())

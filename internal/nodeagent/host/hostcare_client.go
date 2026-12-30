@@ -153,6 +153,9 @@ func (a *Agent) installHostcare(ctx context.Context, sum, from string) error {
 		if err := copyNoFollow(from, tmp, maxHostcareBinary); err != nil {
 			return err
 		}
+		if a.hcAfterCopy != nil {
+			a.hcAfterCopy()
+		}
 		have, err := fileSHA256(tmp)
 		if err != nil {
 			return err

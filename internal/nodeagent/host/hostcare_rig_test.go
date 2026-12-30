@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -234,18 +235,45 @@ type fakeHC struct {
 	// maint is the status's maintenance.state, lastResult the reboot's
 	// last result ("" = no last reboot).
 	maint, lastResult string
+	postBootResult    string
+	lastAtShift       time.Duration // moves reboot.last.at (another reboot's)
 	// leaveTree: disable succeeds but leaves HostCareDir.
 	leaveTree bool
 	// hook runs first on every hostcare call.
 	hook func(sub string)
+	// unit lists the unit calls in order: systemctl's verb, or "run" for
+	// a systemd-run.
+	unit []string
 }
 
+func (h *fakeHC) units() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]string(nil), h.unit...)
+}
+
+// hcRunPrefix is systemd-run's fixed argv before hostcare's own (R17).
+var hcRunPrefix = []string{"--wait", "--pipe", "--collect", "--quiet", "--unit=portcullis-nodeagent-hostcare", "--"}
+
 func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
-	if c.Name != h.r.p(HostCareBinary) {
+	if c.Name == "systemctl" && len(c.Args) == 2 && c.Args[1] == hcUnit+".service" {
+		h.mu.Lock()
+		h.unit = append(h.unit, c.Args[0])
+		h.mu.Unlock()
+		return nil, nil
+	}
+	if c.Name != "systemd-run" {
 		return h.next.Run(ctx, c)
 	}
+	n := len(hcRunPrefix)
+	if len(c.Args) < n+2 || !slices.Equal(c.Args[:n], hcRunPrefix) || c.Args[n] != h.r.p(HostCareBinary) {
+		h.r.t.Errorf("systemd-run argv %q", c.Args)
+		return nil, &ExitError{Name: "systemd-run", Code: 1}
+	}
+	c.Args = c.Args[n+1:]
 	sub := strings.Join(c.Args, " ")
 	h.mu.Lock()
+	h.unit = append(h.unit, "run")
 	h.calls = append(h.calls, sub)
 	code := 0
 	if q := h.codes[c.Args[0]]; len(q) > 0 {
@@ -260,7 +288,11 @@ func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
 		entered <- c.Args[0]
 	}
 	if gate != nil {
-		<-gate
+		select {
+		case <-gate:
+		case <-ctx.Done(): // systemd-run killed: the unit is left running
+			return nil, ctx.Err()
+		}
 	}
 	if code != 0 {
 		return []byte("hostcare: " + c.Args[0] + " failed\n"), &ExitError{Name: "hostcare", Code: code}
@@ -285,6 +317,17 @@ func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
 		os.RemoveAll(r.p(hcStateDir))
 	case "status":
 		return h.status(), nil
+	case "post-boot":
+		// hostcare's follow_up: a pending reboot gets the health's result
+		// (postBootResult, when set, is recorded instead).
+		h.mu.Lock()
+		if h.lastResult == "pending" {
+			h.lastResult = map[bool]string{true: "healthy", false: "unhealthy"}[c.Args[len(c.Args)-1] == "ok"]
+			if h.postBootResult != "" {
+				h.lastResult = h.postBootResult
+			}
+		}
+		h.mu.Unlock()
 	}
 	return nil, nil
 }
@@ -323,7 +366,7 @@ func (h *fakeHC) set(fn func(h *fakeHC)) {
 // status is a valid kubernetes status of n2 at the clock's time.
 func (h *fakeHC) status() []byte {
 	h.mu.Lock()
-	maint, last := h.maint, h.lastResult
+	maint, last, shift := h.maint, h.lastResult, h.lastAtShift
 	h.mu.Unlock()
 	s := h.r.statusTpl
 	now := h.r.clk.Now()
@@ -338,7 +381,7 @@ func (h *fakeHC) status() []byte {
 	}
 	s.Reboot.Last = nil
 	if last != "" {
-		s.Reboot.Last = &hostcare.LastReboot{At: now.Add(-time.Minute), By: "hostcare", Result: last, Detail: "the reboot"}
+		s.Reboot.Last = &hostcare.LastReboot{At: now.Add(-time.Minute + shift), By: "hostcare", Result: last, Detail: "the reboot"}
 	}
 	b, err := hostcare.EncodeStatus(s)
 	if err != nil {
@@ -362,6 +405,13 @@ type hcRig struct {
 func newHCRig(t *testing.T) *hcRig {
 	t.Helper()
 	r := &hcRig{rig: newRig(t, "agent"), clk: &testClock{t: time.Now().UTC().Truncate(time.Second)}}
+	// The mount table names resolved paths (the removal resolves parents):
+	// the root resolved too (macOS: /var is /private/var).
+	root, err := filepath.EvalSymlinks(r.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.root, r.a.cfg.Root, r.a.fs = root, root, fsys{root}
 	r.bin = []byte("#!/bin/sh\n# the hostcare nodeadm serves\n")
 	r.nodeadm = &hcNodeadm{sum: sha256hex(r.bin), bin: r.bin, ready: true}
 	r.nodeadm.srv = httptest.NewTLSServer(http.HandlerFunc(r.nodeadm.handler))

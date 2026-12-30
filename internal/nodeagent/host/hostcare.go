@@ -161,13 +161,34 @@ func (a *Agent) hostCareState() (HostCareState, error) {
 		return HostCareOff, nil
 	}
 	if d && p && c && b {
-		if raw, err := a.fs.read(hcConfig); err == nil && len(raw) <= hostcare.MaxConfig {
+		if raw, err := a.readBounded(hcConfig, hostcare.MaxConfig); err == nil {
 			if cfg, err := hostcare.DecodeConfig(raw); err == nil && cfg.HoldsCore == st.Adopted {
 				return HostCareOn, nil
 			}
 		}
 	}
 	return HostCareIncomplete, nil
+}
+
+// readBounded reads a regular file of at most max bytes (R18 M6: never
+// more than max+1 read).
+func (a *Agent) readBounded(path string, max int) ([]byte, error) {
+	f, err := os.OpenFile(a.fs.p(path), os.O_RDONLY|unix.O_NONBLOCK, 0) // a FIFO never blocks
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s isn't a regular file", path)
+	}
+	b, err := io.ReadAll(io.LimitReader(f, int64(max)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > max {
+		return nil, fmt.Errorf("%s is too large", path)
+	}
+	return b, nil
 }
 
 var offIDRe = regexp.MustCompile(`^[0-9a-f]{16}\n$`)
@@ -248,11 +269,44 @@ func (a *Agent) hcLock(ctx context.Context, wait time.Duration) (func(), error) 
 	}
 }
 
-// hcCmd runs `hostcare <sub> [args]` (fixed subcommands only): its output
-// and exit code (0 done).
+// hcUnit is the fixed transient unit every hostcare call runs as (R17).
+const hcUnit = "portcullis-nodeagent-hostcare"
+
+// hcUnitStopWait bounds the systemctl calls around a hostcare unit.
+const hcUnitStopWait = 2 * time.Minute
+
+// hcCmd runs `hostcare <sub> [args]` (fixed subcommands only, nothing
+// secret) as the transient systemd unit hcUnit (R17): hostcare gets the
+// same unsandboxed root environment a Docker-host timer gives it, not the
+// nodeagent unit's sandbox. Callers hold the host-care lock, so a unit of
+// that name is a leftover (a nodeagent that died mid-call): stopped and
+// reset first. `systemd-run --wait` exits with the unit's exit code (6
+// busy comes through). When ctx ends first, the unit is stopped.
 func (a *Agent) hcCmd(ctx context.Context, args ...string) ([]byte, int) {
-	out, err := a.cfg.Run.Run(ctx, Cmd{Name: a.fs.p(HostCareBinary), Args: args})
+	return a.hcCmdIn(ctx, nil, args...)
+}
+
+// hcCmdIn is hcCmd with stdin (passed through by --pipe).
+func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]byte, int) {
+	a.hcUnitCtl("stop")
+	a.hcUnitCtl("reset-failed")
+	argv := append([]string{"--wait", "--pipe", "--collect", "--quiet", "--unit=" + hcUnit, "--", a.fs.p(HostCareBinary)}, args...)
+	out, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemd-run", Args: argv, Stdin: stdin})
+	if ctx.Err() != nil {
+		a.hcUnitCtl("stop")
+		if err == nil {
+			err = ctx.Err()
+		}
+	}
 	return out, exitCode(err)
+}
+
+// hcUnitCtl runs `systemctl <verb> hcUnit.service` on its own deadline
+// (ctx may have ended); a unit that isn't loaded is no error.
+func (a *Agent) hcUnitCtl(verb string) {
+	ctx, cancel := context.WithTimeout(context.Background(), hcUnitStopWait)
+	defer cancel()
+	a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{verb, hcUnit + ".service"}})
 }
 
 // ownConfig is the config the nodeagent writes itself (holds_core false:

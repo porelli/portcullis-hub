@@ -198,6 +198,40 @@ func TestUpgradeReplacesHostcare(t *testing.T) {
 	}
 }
 
+// R18 M7: a hostcare replacement while the host-care lock is held (a
+// round or a local switch running) answers 503 and changes nothing;
+// nodeadm's retry after the lock is free replaces it.
+func TestUpgradeHostcare503WhileLocked(t *testing.T) {
+	r := newUpgradeRig(t)
+	writeFile(t, r.root, HostCareBinary, "old hostcare\n", 0o755)
+	s := r.server()
+	c := r.client(r.ca, na.CNNodeadm)
+	rel, err := r.a.hcLock(context.Background(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out := do(t, c, "POST", s.URL+"/v1/agent/upgrade", r.body(r.agentSum, r.hcSum))
+	if code != 503 {
+		t.Fatalf("under the lock: %d %s", code, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(r.root, HostCareBinary)); string(b) != "old hostcare\n" {
+		t.Fatalf("replaced under the lock: %q", b)
+	}
+	r.mu.Lock()
+	gets := slices.Clone(r.gets)
+	r.mu.Unlock()
+	if slices.Contains(gets, "/node/hostcare-"+runtime.GOARCH) {
+		t.Fatalf("downloaded under the lock: %v", gets)
+	}
+	rel()
+	if code, out := do(t, c, "POST", s.URL+"/v1/agent/upgrade", r.body(r.agentSum, r.hcSum)); code != 200 || !strings.Contains(out, `"state":"upgraded"`) {
+		t.Fatalf("after the lock: %d %s", code, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(r.root, HostCareBinary)); string(b) != string(r.newHC) {
+		t.Fatalf("hostcare %q", b)
+	}
+}
+
 // upgrade_hostcare_only_no_restart (P4): only hostcare changed →
 // "upgraded", the nodeagent's unit isn't restarted; with the nodeagent
 // changed too it is.

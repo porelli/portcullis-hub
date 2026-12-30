@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -560,14 +561,14 @@ func TestHostCareLocalEnableBinaryFileCopiedFirst(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "hostcare")
 	os.WriteFile(src, r.bin, 0o755)
 	r.nodeadm.set(func(f *hcNodeadm) { f.bin = []byte("never downloaded") })
-	r.hc.set(func(h *fakeHC) {
-		h.hook = func(sub string) {
-			if sub == "enable" {
-				os.WriteFile(src, []byte("replaced after the copy"), 0o755)
-			}
-		}
-	})
-	if code, out := r.enable(EnableOptions{BinaryFile: src}); code != 0 {
+	// The source is replaced between the copy and the hash: the hash is
+	// the copy's, so the right binary is installed (and run) all the same.
+	replaced := false
+	r.a.hcAfterCopy = func() {
+		replaced = true
+		os.WriteFile(src, []byte("replaced after the copy"), 0o755)
+	}
+	if code, out := r.enable(EnableOptions{BinaryFile: src}); code != 0 || !replaced {
 		t.Fatalf("enable: %d %q", code, out)
 	}
 	if got := r.read(HostCareBinary); got != string(r.bin) {
@@ -667,16 +668,156 @@ func TestHostCareOffSeenReadNoFollow(t *testing.T) {
 	}
 }
 
+// R18 M1: an off order whose id isn't 16 lowercase hex is never seen
+// (an empty id would otherwise match "no off-seen file"): it runs.
+func TestHostCareOffOrderMalformedIDIsUnseen(t *testing.T) {
+	for _, id := range []string{"", "0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0"} {
+		r := newHCRig(t)
+		r.on()
+		r.offOrder(id)
+		r.round()
+		if r.hc.ran("disable") != 1 || r.state() != HostCareOff {
+			t.Errorf("id %q: the order didn't run: %v", id, r.hc.subs())
+		}
+	}
+}
+
+// unitRec records every command; systemd-run answers err (or blocks
+// until ctx ends when block).
+type unitRec struct {
+	err   error
+	block bool
+	calls []Cmd
+}
+
+func (u *unitRec) Run(ctx context.Context, c Cmd) ([]byte, error) {
+	u.calls = append(u.calls, c)
+	if c.Name != "systemd-run" {
+		return nil, &ExitError{Name: c.Name, Code: 5} // "not loaded": ignored
+	}
+	if u.block {
+		<-ctx.Done()
+		return nil, errors.New("systemd-run: signal: killed")
+	}
+	return []byte("out\n"), u.err
+}
+
+func (u *unitRec) argvs() []string {
+	var s []string
+	for _, c := range u.calls {
+		s = append(s, c.Name+" "+strings.Join(c.Args, " "))
+	}
+	return s
+}
+
+// R17: every hostcare call is the transient unit: a leftover stopped and
+// reset first, the exact systemd-run argv (nothing secret), stdin passed
+// through, the exit code unchanged.
+func TestHostCareUnitArgvAndExitCodes(t *testing.T) {
+	r := newHCRig(t)
+	rec := &unitRec{err: &ExitError{Name: "systemd-run", Code: 6}}
+	r.a.cfg.Run = rec
+	out, code := r.a.hcCmdIn(context.Background(), []byte("doc"), "enable", "--settings-stdin")
+	if code != 6 || string(out) != "out\n" {
+		t.Fatalf("%d %q", code, out)
+	}
+	want := []string{
+		"systemctl stop portcullis-nodeagent-hostcare.service",
+		"systemctl reset-failed portcullis-nodeagent-hostcare.service",
+		"systemd-run --wait --pipe --collect --quiet --unit=portcullis-nodeagent-hostcare -- " + r.p(HostCareBinary) + " enable --settings-stdin",
+	}
+	if got := rec.argvs(); !slices.Equal(got, want) {
+		t.Fatalf("argv\n%q\nwant\n%q", got, want)
+	}
+	if string(rec.calls[2].Stdin) != "doc" || rec.calls[2].Env != nil {
+		t.Fatalf("stdin %q env %q", rec.calls[2].Stdin, rec.calls[2].Env)
+	}
+	for _, c := range []struct {
+		err  error
+		code int
+	}{
+		{nil, 0},
+		{&ExitError{Name: "systemd-run", Code: 1}, 1},
+		{&ExitError{Name: "systemd-run", Code: 6}, 6},
+		{&ExitError{Name: "systemd-run", Code: 255}, 255},
+		{errors.New("systemd-run: no such file"), 1},
+	} {
+		rec := &unitRec{err: c.err}
+		r.a.cfg.Run = rec
+		if _, code := r.a.hcCmd(context.Background(), "run"); code != c.code {
+			t.Errorf("%v: exit %d, want %d", c.err, code, c.code)
+		}
+	}
+}
+
+// R17: nodeagent's deadline ends first: the unit is stopped (systemctl on
+// its own deadline), the call failed.
+func TestHostCareUnitStoppedOnTimeout(t *testing.T) {
+	r := newHCRig(t)
+	rec := &unitRec{block: true}
+	r.a.cfg.Run = rec
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, code := r.a.hcCmd(ctx, "run"); code == 0 {
+		t.Fatal("a timed-out call answered 0")
+	}
+	got := rec.argvs()
+	if len(got) != 4 || got[3] != "systemctl stop portcullis-nodeagent-hostcare.service" {
+		t.Fatalf("calls %q", got)
+	}
+	// A call that ends in time stops nothing after it.
+	rec = &unitRec{}
+	r.a.cfg.Run = rec
+	r.a.hcCmd(context.Background(), "run")
+	if n := len(rec.argvs()); n != 3 {
+		t.Fatalf("calls %q", rec.argvs())
+	}
+}
+
+// R17: the loop's calls go through the unit, each after the leftover's
+// stop and reset.
+func TestHostCareLoopCallsAreUnits(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.round()
+	u := r.hc.units()
+	if len(u) == 0 || len(u)%3 != 0 {
+		t.Fatalf("units %q", u)
+	}
+	for i := 0; i < len(u); i += 3 {
+		if !slices.Equal(u[i:i+3], []string{"stop", "reset-failed", "run"}) {
+			t.Fatalf("units %q", u)
+		}
+	}
+}
+
+// unitShim stands in for systemd on the Mac: systemd-run's fixed argv
+// checked, then the command after `--` run through the real ExecRunner
+// (stdin passed, as --pipe does); systemctl on the unit is a no-op.
+type unitShim struct{ t *testing.T }
+
+func (s unitShim) Run(ctx context.Context, c Cmd) ([]byte, error) {
+	if c.Name == "systemctl" {
+		return nil, nil
+	}
+	n := len(hcRunPrefix)
+	if c.Name != "systemd-run" || len(c.Args) <= n || !slices.Equal(c.Args[:n], hcRunPrefix) {
+		s.t.Errorf("not a hostcare unit: %s %q", c.Name, c.Args)
+		return nil, errors.New("unexpected")
+	}
+	return ExecRunner{}.Run(ctx, Cmd{Name: c.Args[n], Args: c.Args[n+1:], Stdin: c.Stdin})
+}
+
 // TestHostCareRealExecutable: a real fake hostcare executable (a shell
-// script nodeadm serves, run through ExecRunner): its exit codes reach the
-// nodeagent's (6 busy on enable, cleaned up; 1 on disable, its stderr
-// passed through, nothing removed).
+// script nodeadm serves, run through ExecRunner behind unitShim): its exit
+// codes reach the nodeagent's (6 busy on enable, cleaned up; 1 on
+// disable, its stderr passed through, nothing removed).
 func TestHostCareRealExecutable(t *testing.T) {
 	r := newHCRig(t)
 	script := "#!/bin/sh\ncase \"$1\" in\nenable) echo 'hostcare: busy' >&2; exit 6;;\ndisable) echo 'hostcare: prior.json is invalid: fix it by hand' >&2; exit 1;;\nesac\nexit 0\n"
 	r.bin = []byte(script)
 	r.nodeadm.set(func(f *hcNodeadm) { f.bin, f.sum = r.bin, sha256hex(r.bin) })
-	r.a.cfg.Run = ExecRunner{}
+	r.a.cfg.Run = unitShim{t}
 	code, out := r.enable(EnableOptions{})
 	if code != 6 || !strings.Contains(out, msgHostcareBusy) || !r.gone() {
 		t.Fatalf("enable: %d %q", code, out)

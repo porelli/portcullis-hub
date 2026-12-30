@@ -147,6 +147,9 @@ type Agent struct {
 	rtt    rttCache
 	uninst sync.Once
 	hc     hcLoop
+	// hcAfterCopy (tests only, nil in use) runs between --binary-file's
+	// copy and the copy's hash.
+	hcAfterCopy func()
 }
 
 // New is an agent on cfg (the state is loaded by Load).

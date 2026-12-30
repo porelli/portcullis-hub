@@ -75,15 +75,12 @@ func (a *Agent) hostCareRound(ctx context.Context) {
 		a.hcPendingNotice(ctx)
 	case HostCareIncomplete:
 		a.hcPendingNotice(ctx)
-		held := a.hcWindowHeld()
 		r := a.hcDisable(ctx, true, say)
 		if !r.done {
 			a.log.Warn("host care: finishing the off stopped (the next round tries again)", "exit", r.code)
 			return
 		}
-		if held {
-			a.hcEndWindow(ctx)
-		}
+		a.hcEndWindow(ctx) // R16: always
 		a.hcNotice(ctx)
 		a.hcReset()
 	case HostCareOn:
@@ -111,17 +108,15 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 		a.log.Warn("host care: nodeadm's answer", "err", gerr.Error())
 	}
 	// 2: an off order not yet seen.
-	if gerr == nil && ans.Off.Valid && ans.Off.V.ID != a.readOffSeen() {
+	// R18 M1: an id that isn't 16 lowercase hex is never "seen".
+	if gerr == nil && ans.Off.Valid && (!offIDRe.MatchString(ans.Off.V.ID+"\n") || ans.Off.V.ID != a.readOffSeen()) {
 		a.log.Info("host care: an off order", "actor", ans.Off.V.Actor)
-		held := a.hcWindowHeld()
 		r := a.hcDisable(ctx, true, say)
 		if !r.done {
 			a.log.Warn("host care: the off order's disable stopped (the next round finishes it)", "exit", r.code)
 			return
 		}
-		if held {
-			a.hcEndWindow(ctx)
-		}
+		a.hcEndWindow(ctx) // R16: always
 		a.hcReset()
 		return
 	}
@@ -354,6 +349,15 @@ func (a *Agent) hcMaintenanceOn(ctx context.Context) bool {
 		return false
 	}
 	if !a.hcWriteMaintenance(m) {
+		if m.State == "refused" {
+			// R18 M5: never leave an older grant behind a failed refusal.
+			if err := os.Remove(a.fs.p(HostCareDir + "/" + hcMaintenanceFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				a.log.Warn("host care: maintenance.json isn't removed", "err", unwrapPath(err).Error())
+			}
+			a.hc.mu.Lock()
+			a.hc.maint = ""
+			a.hc.mu.Unlock()
+		}
 		return false
 	}
 	changed := prevState != m.State
@@ -387,12 +391,9 @@ func (a *Agent) PostBoot(ctx context.Context) {
 	if state, err := a.hostCareState(); err != nil || state != HostCareOn {
 		return
 	}
-	out, code := a.hcCmd(ctx, "status", "--json")
-	if code != 0 {
-		return
-	}
-	s, err := hostcare.DecodeStatus(out)
-	if err != nil || s.Reboot.Last == nil || s.Reboot.Last.Result != "pending" {
+	// Every hostcare call runs under the lock (R17: the fixed unit name).
+	s, ok := a.hcPendingReboot(ctx)
+	if !ok {
 		return
 	}
 	ready := false
@@ -428,11 +429,54 @@ func (a *Agent) PostBoot(ctx context.Context) {
 		a.log.Warn("host care: hostcare post-boot failed", "exit", code, "out", string(trimNL(out)))
 		return
 	}
-	if ready {
-		a.hcEndWindow(ctx)
-	} else {
+	if !ready {
 		a.log.Warn("host care: the node isn't ready after the reboot: the window ends at its maximum")
+		return
 	}
+	// R18 M3: end the window only when post-boot recorded this reboot as
+	// healthy (hostcare keeps the marker's at as reboot.last.at).
+	if !a.hcPostBootHealthy(ctx, s.Reboot.Last.At) {
+		a.log.Warn("host care: post-boot didn't record this reboot as healthy: the window ends at its maximum")
+		return
+	}
+	a.hcEndWindow(ctx)
+}
+
+// hcPendingReboot reads `hostcare status --json` under the lock (taken
+// and released here): the status when its last reboot is pending.
+func (a *Agent) hcPendingReboot(ctx context.Context) (hostcare.Status, bool) {
+	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
+	if err != nil {
+		a.log.Warn("host care: the post-boot check waits for the lock", "err", err.Error())
+		return hostcare.Status{}, false
+	}
+	defer rel()
+	if state, err := a.hostCareState(); err != nil || state != HostCareOn {
+		return hostcare.Status{}, false
+	}
+	out, code := a.hcCmd(ctx, "status", "--json")
+	if code != 0 {
+		return hostcare.Status{}, false
+	}
+	s, err := hostcare.DecodeStatus(out)
+	if err != nil || s.Reboot.Last == nil || s.Reboot.Last.Result != "pending" {
+		return hostcare.Status{}, false
+	}
+	return s, true
+}
+
+// hcPostBootHealthy re-reads the status: reboot.last is the pending
+// reboot's (same at), now healthy.
+func (a *Agent) hcPostBootHealthy(ctx context.Context, at time.Time) bool {
+	out, code := a.hcCmd(ctx, "status", "--json")
+	if code != 0 {
+		return false
+	}
+	s, err := hostcare.DecodeStatus(out)
+	if err != nil || s.Reboot.Last == nil {
+		return false
+	}
+	return s.Reboot.Last.Result == "healthy" && s.Reboot.Last.At.Equal(at)
 }
 
 func utcSecond(t time.Time) time.Time { return t.UTC().Truncate(time.Second) }
