@@ -625,10 +625,11 @@ func (h *Hub) writeGateFiles(m *directory.Membership, mErr error) error {
 			}
 			return errors.Join(err, werr)
 		}
-		if errors.Is(err, errGateRefused) {
-			// The same membership builds the same refused file: the
-			// resync check waits for a change. A failed publish is
-			// retried at the next check instead (nothing recorded).
+		if errors.Is(err, errGateRefused) || errors.Is(err, publish.ErrTooLarge) {
+			// The same membership builds the same refused (or oversized)
+			// file: the resync check waits for a change. A failed
+			// publish is retried at the next check instead (nothing
+			// recorded).
 			h.setGateBuiltFrom(m)
 		}
 		return err
