@@ -208,55 +208,106 @@ func TestNodeadmSourceSeqFromStoredPlusOne(t *testing.T) {
 	}
 }
 
-// NextSeq (R23, R27): max(stored, the Hub's last) + 1 while nodeadm has
-// settings stored; a node's applied / refused seq counts only after a
+// NextSeq (R23, R27, R30): max(stored, the Hub's last) + 1 while nodeadm
+// has settings stored; a node's applied / refused seq counts only after a
 // nodeadm reset (nothing stored) and only up to MaxSeq/2, so no node can
-// push the cluster's seq near §21.1's bound.
+// push the cluster's seq near §21.1's bound; the result is never above
+// MaxSeq: at the bound it is ErrSeqExhausted.
 func TestNodeadmAnswerNextSeqBounded(t *testing.T) {
 	f := nodeadmFixture(t)
-	if got := f.ans.NextSeq(0); got != 8 {
+	next := func(hubLast uint64) uint64 {
+		t.Helper()
+		got, err := f.ans.NextSeq(hubLast)
+		if err != nil {
+			t.Fatalf("NextSeq(%d): %v", hubLast, err)
+		}
+		if got < 1 || got > MaxSeq {
+			t.Fatalf("NextSeq(%d) = %d: outside 1..MaxSeq", hubLast, got)
+		}
+		return got
+	}
+	if got := next(0); got != 8 {
 		t.Fatalf("stored 7: %d", got)
 	}
-	if got := f.ans.NextSeq(30); got != 31 {
+	if got := next(30); got != 31 {
 		t.Fatalf("the Hub wrote 30: %d", got)
 	}
 	// Stored settings: a node's seq never counts, near the bound or not.
 	for _, q := range []uint64{12, MaxSeq / 2, MaxSeq - 1, MaxSeq} {
 		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, q, nil)
-		if got := f.ans.NextSeq(0); got != 8 {
+		if got := next(0); got != 8 {
 			t.Fatalf("stored 7, n1 applied %d: %d", q, got)
 		}
 		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, func(s *Status) {
 			s.Settings.Refused = &Refused{Seq: &q, Why: "seq_not_newer"}
 		})
-		if got := f.ans.NextSeq(0); got != 8 {
+		if got := next(0); got != 8 {
 			t.Fatalf("stored 7, n1 refused %d: %d", q, got)
 		}
 	}
 	// The reset case: nothing stored, the nodes' seqs count up to MaxSeq/2.
 	f.ans.Settings = nil
 	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, nil)
-	if got := f.ans.NextSeq(0); got != 8 {
+	if got := next(0); got != 8 {
 		t.Fatalf("reset, n1 at 7: %d", got)
 	}
-	if got := f.ans.NextSeq(20); got != 21 {
+	if got := next(20); got != 21 {
 		t.Fatalf("reset, n1 at 7, the Hub wrote 20: %d", got)
 	}
 	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, MaxSeq/2, nil)
-	if got := f.ans.NextSeq(0); got != MaxSeq/2+1 {
+	if got := next(0); got != MaxSeq/2+1 {
 		t.Fatalf("reset, n1 at MaxSeq/2: %d", got)
 	}
 	for _, q := range []uint64{MaxSeq/2 + 1, MaxSeq - 1, MaxSeq} {
 		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, q, nil)
-		if got := f.ans.NextSeq(0); got != 1 {
+		if got := next(0); got != 1 {
 			t.Fatalf("reset, n1 at %d: %d", q, got)
+		}
+		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, func(s *Status) {
+			s.Settings.Refused = &Refused{Seq: &q, Why: "seq_not_newer"}
+		})
+		if got := next(0); got != 8 {
+			t.Fatalf("reset, n1 refused %d: %d", q, got)
 		}
 	}
 	// An off node's report never counts.
 	f.ans.Nodes[0].Enabled = false
 	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 9, nil)
-	if got := f.ans.NextSeq(0); got != 1 {
+	if got := next(0); got != 1 {
 		t.Fatalf("reset, n1 off: %d", got)
+	}
+}
+
+// R30: the bound itself. Stored MaxSeq−1 gives MaxSeq (accepted by
+// Validate); stored MaxSeq or the Hub's last at MaxSeq is ErrSeqExhausted,
+// never a seq above the bound.
+func TestNodeadmAnswerNextSeqExhausted(t *testing.T) {
+	f := nodeadmFixture(t)
+	f.ans.Settings = kubeSettings(MaxSeq - 1)
+	got, err := f.ans.NextSeq(0)
+	if err != nil || got != MaxSeq {
+		t.Fatalf("stored MaxSeq-1: %d %v", got, err)
+	}
+	if s := (Settings{V: 1, Seq: got, Mode: "C", Window: Window{Days: []string{"sun"}, Start: "03:00", Minutes: 120},
+		GraceDays: 14, Updates: "security", WrittenAt: fileNow, Actor: "alice"}); s.Validate() != nil {
+		t.Fatalf("MaxSeq refused: %v", s.Validate())
+	}
+	f.ans.Settings = kubeSettings(MaxSeq)
+	if got, err := f.ans.NextSeq(0); !errors.Is(err, ErrSeqExhausted) || got != 0 {
+		t.Fatalf("stored MaxSeq: %d %v", got, err)
+	}
+	f.ans.Settings = kubeSettings(7)
+	if got, err := f.ans.NextSeq(MaxSeq); !errors.Is(err, ErrSeqExhausted) || got != 0 {
+		t.Fatalf("the Hub's last at MaxSeq: %d %v", got, err)
+	}
+	f.ans.Settings = nil
+	if got, err := f.ans.NextSeq(MaxSeq); !errors.Is(err, ErrSeqExhausted) || got != 0 {
+		t.Fatalf("reset, the Hub's last at MaxSeq: %d %v", got, err)
+	}
+	// SettingsSeq (the last seq) never overflows either.
+	f.ans.Settings = kubeSettings(MaxSeq)
+	if seq, err := nodeSource(f, "n1").SettingsSeq(context.Background()); err != nil || seq != MaxSeq {
+		t.Fatalf("SettingsSeq at the bound: %d %v", seq, err)
 	}
 }
 

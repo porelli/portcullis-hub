@@ -236,6 +236,41 @@ func TestHostHostCareTwins(t *testing.T) {
 	}
 }
 
+// R30: with nodeadm's stored seq at §21.1's bound, a save through the API
+// and through the control socket are both 409 seq exhausted, audited
+// refused, and nothing reaches nodeadm.
+func TestHostCareSettingsSeqExhausted409(t *testing.T) {
+	e := newClusterEnv(t)
+	set := hostcare.Settings{V: 1, Seq: hostcare.MaxSeq, Mode: "C", Window: hostcare.Window{Days: []string{"sun"}, Start: "03:00", Minutes: 120},
+		GraceDays: 14, Updates: "security", WrittenAt: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), Actor: "alice"}
+	e.na.hcMu.Lock()
+	e.na.hcSet = &set
+	e.na.hcMu.Unlock()
+	r, b := doAs(t, e.hub, "root", "PUT", "/api/servers/n1/hostcare/settings", hostCareSettings)
+	if r.StatusCode != 409 || !strings.Contains(b, hub.HostCareSeqExhaustedText) {
+		t.Fatalf("API = %d %s", r.StatusCode, b)
+	}
+	srv := httptest.NewServer(HostHandler(e.s.Hub))
+	defer srv.Close()
+	doc := `{"v":1,"seq":1,"mode":"A","window":{"days":["sun"],"start":"04:00","minutes":90},"grace_days":3,"updates":"all","written_at":"2026-12-28T00:00:00Z","actor":"cli:pc"}`
+	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/host/hostcare/settings", strings.NewReader(doc))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 409 || !strings.Contains(string(body), hub.HostCareSeqExhaustedText) {
+		t.Fatalf("control socket = %d %s", resp.StatusCode, body)
+	}
+	if got := e.auditActions(t, "host.settings"); !slices.Equal(got, []string{"host.settings:refused:root:cluster", "host.settings:refused:cli:pc:cluster"}) {
+		t.Fatalf("audit %v", got)
+	}
+	if c := e.na.hostCareCalls(); slices.Contains(c, "put") {
+		t.Fatalf("written: %v", c)
+	}
+}
+
 // The node switch's body in the API description.
 func TestOpenAPIHostCareNodeRoute(t *testing.T) {
 	spec := loadOpenAPI(t)

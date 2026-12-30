@@ -68,6 +68,11 @@ func (n hubNodeadm) PutRunningOps(ctx context.Context, o hostcare.RunningOps) er
 const HostCareOnNodeText = "host care is turned on on the node itself: ./portcullis host enable on the install host, " +
 	"sudo nodeagent hostcare enable on another node, or the join command's --hostcare"
 
+// HostCareSeqExhaustedText is the 409 (exit 1 from `hub hostcare
+// settings`) once the cluster's settings seq is at its bound (R30,
+// seq_exhausted; the reset path is NodeadmAnswer.NextSeq's).
+const HostCareSeqExhaustedText = "host-care settings seq is exhausted: see the reset path"
+
 // hostCareKubeErr is a nodeadm host-care error as the routes answer it.
 func hostCareKubeErr(node string, err error) error {
 	switch {
@@ -82,9 +87,10 @@ func hostCareKubeErr(node string, err error) error {
 }
 
 // writeClusterHostCareSettings stores the cluster's settings in nodeadm
-// with the next seq (NodeadmAnswer.NextSeq, R23 / R27: above nodeadm's
-// stored seq and this Hub's last write; the nodes' only after a nodeadm
-// reset, bounded) and returns that seq, also when refused (0 when unknown). node,
+// with the next seq (NodeadmAnswer.NextSeq, R23 / R27 / R30: above
+// nodeadm's stored seq and this Hub's last write; the nodes' only after a
+// nodeadm reset, bounded; at the bound 409 seq exhausted, nothing
+// written) and returns that seq, also when refused (0 when unknown). node,
 // when not "", is the node the save came from: refused while it is off.
 func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Actor, node string, in SettingsInput) (uint64, error) {
 	if !h.kubeOn() {
@@ -106,7 +112,12 @@ func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Acto
 			return 0, hostCareKubeErr(node, err)
 		}
 	}
-	s := hostcare.Settings{V: 1, Seq: ans.NextSeq(h.hostcare.seq), Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
+	seq, err := ans.NextSeq(h.hostcare.seq)
+	if err != nil {
+		// R30: fail closed, nothing written (NextSeq's reset path).
+		return 0, statusErr(http.StatusConflict, "%s", HostCareSeqExhaustedText)
+	}
+	s := hostcare.Settings{V: 1, Seq: seq, Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
 		Updates: in.Updates, WrittenAt: hostCareTime(h.now()), Actor: a.User}
 	if err := s.Validate(); err != nil {
 		return s.Seq, statusErr(http.StatusBadRequest, "invalid host care settings: %w", err)

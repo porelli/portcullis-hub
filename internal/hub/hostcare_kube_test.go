@@ -233,7 +233,10 @@ func TestHostCareKubeSeqBoundedAcrossSaves(t *testing.T) {
 		want   [2]uint64
 	}{
 		{"stored, node at MaxSeq-1", true, hostcare.MaxSeq - 1, [2]uint64{8, 9}},
+		{"stored, node at MaxSeq", true, hostcare.MaxSeq, [2]uint64{8, 9}},
 		{"no stored, node at MaxSeq/2+1", false, hostcare.MaxSeq/2 + 1, [2]uint64{1, 2}},
+		{"no stored, node at MaxSeq-1", false, hostcare.MaxSeq - 1, [2]uint64{1, 2}},
+		{"no stored, node at MaxSeq", false, hostcare.MaxSeq, [2]uint64{1, 2}},
 		{"reset, node at 7", false, 7, [2]uint64{8, 9}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -249,6 +252,48 @@ func TestHostCareKubeSeqBoundedAcrossSaves(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// R30: stored MaxSeq−1 → the save writes MaxSeq; then (stored MaxSeq) and
+// with the Hub's last at MaxSeq every save is 409 seq exhausted, audited
+// refused, nothing written — from the browser and from the CLI.
+func TestHostCareKubeSeqExhausted(t *testing.T) {
+	f := newKubeHostCareFixture(t)
+	a := f.audit()
+	f.na.hcMu.Lock()
+	f.na.hcAns.Settings.Seq = hostcare.MaxSeq - 1
+	f.na.hcMu.Unlock()
+	if seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); err != nil || seq != hostcare.MaxSeq {
+		t.Fatalf("stored MaxSeq-1: %d %v", seq, err)
+	}
+	puts := func() int { return strings.Count(strings.Join(f.na.hostCareCalls(), " "), "put") }
+	before := puts()
+	if _, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); statusOf(err) != 409 || !strings.Contains(err.Error(), HostCareSeqExhaustedText) {
+		t.Fatalf("stored MaxSeq: %v", err)
+	}
+	if e := a.last(); e.Action != "host.settings" || e.Result != "refused" || e.Target != "cluster" {
+		t.Fatalf("audit %+v", e)
+	}
+	doc := `{"v":1,"seq":1,"mode":"A","window":{"days":["sun"],"start":"04:00","minutes":90},"grace_days":3,"updates":"all","written_at":"2020-01-01T00:00:00Z","actor":"cli:pc"}`
+	if _, err := f.h.SetClusterHostCareSettings(context.Background(), []byte(doc)); statusOf(err) != 409 || !strings.Contains(err.Error(), HostCareSeqExhaustedText) {
+		t.Fatalf("cli, stored MaxSeq: %v", err)
+	}
+	if e := a.last(); e.Actor != "cli:pc" || e.Result != "refused" {
+		t.Fatalf("cli audit %+v", e)
+	}
+	// nodeadm reset but the Hub's last write is at the bound.
+	f.na.hcMu.Lock()
+	f.na.hcAns.Settings = nil
+	f.na.hcMu.Unlock()
+	if f.h.hostcare.seq != hostcare.MaxSeq {
+		t.Fatalf("the Hub's last = %d", f.h.hostcare.seq)
+	}
+	if _, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); statusOf(err) != 409 || !strings.Contains(err.Error(), HostCareSeqExhaustedText) {
+		t.Fatalf("hubLast MaxSeq: %v", err)
+	}
+	if puts() != before {
+		t.Fatalf("written after exhaustion: %v", f.na.hostCareCalls())
 	}
 }
 

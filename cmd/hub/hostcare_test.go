@@ -148,3 +148,16 @@ func TestHubHostCareCLISettingsAndStatus(t *testing.T) {
 		t.Fatalf("text: %d %q", code, stdout.String())
 	}
 }
+
+// R30: the Hub's 409 seq exhausted is exit 1 with its text, nothing on
+// stdout.
+func TestHubHostCareCLISettingsSeqExhausted(t *testing.T) {
+	sock, _ := hostCareSocket(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+		http.Error(w, hub.HostCareSeqExhaustedText, http.StatusConflict)
+	})
+	var stdout, stderr bytes.Buffer
+	if code := hostCareMain([]string{"settings"}, strings.NewReader(`{"v":1}`), &stdout, &stderr, sock); code != 1 ||
+		strings.TrimSpace(stderr.String()) != hub.HostCareSeqExhaustedText || stdout.Len() != 0 {
+		t.Fatalf("exhausted: %d %q %q", code, stdout.String(), stderr.String())
+	}
+}

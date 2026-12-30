@@ -15,6 +15,9 @@ var (
 	// ErrSeqNotNewer: nodeadm already stores settings with a seq at least
 	// the written one's (seq_not_newer).
 	ErrSeqNotNewer = errors.New("settings seq not newer than nodeadm's")
+	// ErrSeqExhausted (seq_exhausted, R30): the cluster's last settings
+	// seq is at §21.1's bound; no next seq exists (NextSeq's reset path).
+	ErrSeqExhausted = errors.New("seq_exhausted: the settings seq is at its bound")
 )
 
 // NodeadmAnswer is nodeadm's GET /v1/hostcare (§20.2), decoded strictly by
@@ -118,16 +121,36 @@ func (n NodeadmNode) status() (Status, error) {
 	return s, nil
 }
 
-// NextSeq is the seq the Hub writes next (R23, R27), hubLast being the
-// seq the Hub last wrote: max(stored, hubLast) + 1 while nodeadm has
+// NextSeq is the seq the Hub writes next (R23, R27, R30), hubLast being
+// the seq the Hub last wrote: max(stored, hubLast) + 1 while nodeadm has
 // settings stored (§21.3). Only after a nodeadm reset (nothing stored)
 // do the on nodes' applied and refused seqs count, so a node that still
 // holds the old seq doesn't refuse the next one as not newer, and only up
 // to MaxSeq/2: a node's report can't push the cluster's seq near §21.1's
-// bound, where every later save would be bad_seq.
-func (a NodeadmAnswer) NextSeq(hubLast uint64) uint64 {
+// bound.
+//
+// It is never above MaxSeq: once the last seq is at the bound it is
+// ErrSeqExhausted and nothing may be written (fail closed). That is
+// unreachable through saves (only the Hub writes nodeadm's stored seq, one
+// step at a time). The reset path, if it is ever hit: turn host care off
+// on every node (`hub hostcare cluster off --actor cli:<user>`: each
+// node's disable removes its applied seq), clear the cluster settings in
+// nodeadm's state — the Secret nodeadm-state of the core namespace, key
+// state.json, field hostcare.settings set to null — with the CLI's
+// identity, restart the Hub (its last write is kept in memory), then save
+// again: the seq restarts at 1.
+func (a NodeadmAnswer) NextSeq(hubLast uint64) (uint64, error) {
+	if last := a.lastSeq(hubLast); last < MaxSeq {
+		return last + 1, nil
+	}
+	return 0, ErrSeqExhausted
+}
+
+// lastSeq is NextSeq's last seq: max(stored, hubLast), or after a nodeadm
+// reset max(hubLast, the on nodes' seqs up to MaxSeq/2).
+func (a NodeadmAnswer) lastSeq(hubLast uint64) uint64 {
 	if a.Settings != nil {
-		return max(a.Settings.Seq, hubLast) + 1
+		return max(a.Settings.Seq, hubLast)
 	}
 	last := hubLast
 	for _, n := range a.Nodes {
@@ -148,7 +171,7 @@ func (a NodeadmAnswer) NextSeq(hubLast uint64) uint64 {
 			}
 		}
 	}
-	return last + 1
+	return last
 }
 
 // NodeadmSource is a Kubernetes node's Source: everything goes through
@@ -175,14 +198,14 @@ func (s *NodeadmSource) Status(ctx context.Context) (View, error) {
 	return a.View(s.node, s.now())
 }
 
-// SettingsSeq is the cluster's last seq: the next save is NextSeq's, one
-// above it (R27).
+// SettingsSeq is the cluster's last seq (NextSeq's, R27): the next save is
+// one above it, or ErrSeqExhausted at the bound (R30).
 func (s *NodeadmSource) SettingsSeq(ctx context.Context) (uint64, error) {
 	a, err := s.api.HostCare(ctx)
 	if err != nil {
 		return 0, err
 	}
-	return a.NextSeq(0) - 1, nil
+	return a.lastSeq(0), nil
 }
 
 // WriteSettings stores the cluster's settings in nodeadm.
