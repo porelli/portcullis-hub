@@ -140,6 +140,10 @@ type Error struct {
 	// Kind is the agent's error_kind (agentapi.ErrorKind*): the only
 	// part of a worker's failure the Hub classifies on (final review B2).
 	Kind string
+	// DocKind is the reader id of a host care document the agent refused
+	// (agentapi.Error.DocKind, contract §21.1), kept only with a passed
+	// status and only as [a-z0-9_], at most 40 characters ("" otherwise).
+	DocKind string
 	// RetryAfter is a 429's Retry-After (whole seconds, at most a
 	// minute; 0: none sent).
 	RetryAfter time.Duration
@@ -185,6 +189,20 @@ func transportErr(err error) error {
 		return &Error{Status: http.StatusBadGateway, Msg: ErrIdentityMismatch.Error(), err: ErrIdentityMismatch}
 	}
 	return &Error{Status: http.StatusBadGateway, Msg: "the worker can't be reached: " + clip(err.Error()), err: err}
+}
+
+// readerID is an agent's §21 reader id if it looks like one (1–40 of
+// [a-z0-9_]), else "": a worker is untrusted, so nothing else of it is kept.
+func readerID(s string) string {
+	if len(s) == 0 || len(s) > 40 {
+		return ""
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
+			return ""
+		}
+	}
+	return s
 }
 
 func clip(s string) string {
@@ -376,6 +394,9 @@ func (c *client) do(ctx context.Context, method, p string, q url.Values, body io
 		}
 		ae := c.agentError(resp.StatusCode, msg)
 		ae.Kind = e.Kind
+		if passedStatuses[resp.StatusCode] {
+			ae.DocKind = readerID(e.DocKind)
+		}
 		if resp.StatusCode == http.StatusTooManyRequests {
 			ae.RetryAfter = retryAfter(resp.Header.Get("Retry-After"))
 		}

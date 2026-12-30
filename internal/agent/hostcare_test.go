@@ -101,6 +101,15 @@ func hcAPI(t *testing.T, on bool, now time.Time) (*API, string) {
 	return f.api, dir
 }
 
+// hcMust fails the test at once on a setup error: no negative case may pass
+// because its setup silently didn't happen (final review M1-4).
+func hcMust(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func hcDo(a http.Handler, method, path string, body []byte) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, bytes.NewReader(body))
 	rec := httptest.NewRecorder()
@@ -170,13 +179,13 @@ func TestHostCareNeverCreatesDir(t *testing.T) {
 			t.Errorf("symlinked dir, %s: %d %s", p, rec.Code, rec.Body)
 		}
 	}
-	if ents, _ := os.ReadDir(elsewhere); len(ents) != 0 {
-		t.Errorf("wrote through the symlinked dir: %v", ents)
+	if ents, err := os.ReadDir(elsewhere); err != nil || len(ents) != 0 {
+		t.Errorf("wrote through the symlinked dir: %v %v", ents, err)
 	}
 	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
 		t.Errorf("status through a symlinked dir: %d", rec.Code)
 	}
-	os.Remove(dir)
+	hcMust(t, os.Remove(dir))
 	if err := os.WriteFile(dir, nil, 0o640); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +215,8 @@ func TestHostCareSettingsWritten0640(t *testing.T) {
 	if bytes.Equal(b, sent) || string(b) != hcSettings {
 		t.Errorf("settings.json = %s, want the re-encoding %s", b, hcSettings)
 	}
-	fi, _ := os.Lstat(filepath.Join(dir, "settings.json"))
+	fi, err := os.Lstat(filepath.Join(dir, "settings.json"))
+	hcMust(t, err)
 	if fi.Mode() != 0o640 {
 		t.Errorf("mode %v", fi.Mode())
 	}
@@ -218,7 +228,8 @@ func TestHostCareSettingsWritten0640(t *testing.T) {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
 		}
 	}
-	ents, _ := os.ReadDir(dir)
+	ents, err := os.ReadDir(dir)
+	hcMust(t, err)
 	var names []string
 	for _, e := range ents {
 		names = append(names, e.Name())
@@ -228,7 +239,7 @@ func TestHostCareSettingsWritten0640(t *testing.T) {
 	}
 	// A symlink in the target's place is refused, never followed.
 	target := filepath.Join(t.TempDir(), "x")
-	os.Remove(filepath.Join(dir, "request.json"))
+	hcMust(t, os.Remove(filepath.Join(dir, "request.json")))
 	if err := os.Symlink(target, filepath.Join(dir, "request.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -300,8 +311,8 @@ func TestHostCareRequestFuture400(t *testing.T) {
 }
 
 // TestHostCareVectorsAtAgent: every shared vector case through its PUT
-// route, the clock at the case's now: valid → 204, too_large → 413, every
-// other → 400 with the case's why as kind. The agent doesn't apply the
+// route, the clock at the case's now: valid → 204, every other (too_large
+// included, ruling R26) → 400 with the case's why as kind. The agent doesn't apply the
 // host's seq rule (§21.3), so a seq_not_newer case is a valid document
 // to it.
 func TestHostCareVectorsAtAgent(t *testing.T) {
@@ -323,9 +334,6 @@ func TestHostCareVectorsAtAgent(t *testing.T) {
 				}
 			default:
 				want := 400
-				if *c.Why == "too_large" {
-					want = 413
-				}
 				_, kind := hcErr(t, rec)
 				if rec.Code != want || kind != *c.Why {
 					t.Errorf("%s %q: want %d %s, got %d %s", doc, c.Name, want, *c.Why, rec.Code, rec.Body)
@@ -335,18 +343,22 @@ func TestHostCareVectorsAtAgent(t *testing.T) {
 	}
 }
 
-// TestHostCareRunningOpsCap413: 64 KiB is accepted, one byte more is 413
-// (kind too_large) and nothing is written.
-func TestHostCareRunningOpsCap413(t *testing.T) {
+// TestHostCareRunningOpsCap400 (the plan's TestHostCareRunningOpsCap413,
+// renamed by ruling R26, which supersedes R6): 64 KiB is accepted, one byte
+// more is 400 with kind too_large (§21.1: every invalid document is 400)
+// and nothing is written.
+func TestHostCareRunningOpsCap400(t *testing.T) {
 	a, dir := hcAPI(t, true, hcAt)
 	ops := hcPuts["/v1/hostcare/running-ops"]
 	atCap := append(append([]byte{}, ops...), bytes.Repeat([]byte(" "), hostcare.MaxRunningOps-len(ops))...)
 	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", atCap); rec.Code != 204 {
 		t.Fatalf("at the cap: %d %s", rec.Code, rec.Body)
 	}
-	os.Remove(filepath.Join(dir, "running-ops.json"))
+	if err := os.Remove(filepath.Join(dir, "running-ops.json")); err != nil {
+		t.Fatal(err)
+	}
 	rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", append(atCap, ' '))
-	if _, kind := hcErr(t, rec); rec.Code != 413 || kind != "too_large" {
+	if _, kind := hcErr(t, rec); rec.Code != 400 || kind != "too_large" {
 		t.Errorf("over the cap: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := os.Lstat(filepath.Join(dir, "running-ops.json")); !os.IsNotExist(err) {
@@ -380,7 +392,7 @@ func TestAgentStatusTooLargeRefused(t *testing.T) {
 		t.Fatalf("the at-cap vector is %d bytes", len(atCap))
 	}
 	p := filepath.Join(dir, "status.json")
-	os.WriteFile(p, atCap, 0o644)
+	hcMust(t, os.WriteFile(p, atCap, 0o644))
 	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 200 || rec.Body.Len() != hostcare.MaxStatus {
 		t.Errorf("at the cap: %d (%d bytes)", rec.Code, rec.Body.Len())
 	}
@@ -389,7 +401,7 @@ func TestAgentStatusTooLargeRefused(t *testing.T) {
 		"invalid":     []byte(`{"v":1}`),
 		"unknown key": bytes.Replace(hcStatusBytes(t, hcFullStatus), []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1),
 	} {
-		os.WriteFile(p, b, 0o644)
+		hcMust(t, os.WriteFile(p, b, 0o644))
 		rec := hcDo(a, "GET", "/v1/hostcare/status", nil)
 		if msg, _ := hcErr(t, rec); rec.Code != 502 || msg != "host care's status is unreadable" {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
@@ -402,23 +414,26 @@ func TestAgentStatusTooLargeRefused(t *testing.T) {
 func TestHostCareStatusSymlinkRefused(t *testing.T) {
 	a, dir := hcAPI(t, true, hcAt)
 	src := filepath.Join(dir, "real.json")
-	os.WriteFile(src, hcStatusBytes(t, hcFullStatus), 0o644)
+	hcMust(t, os.WriteFile(src, hcStatusBytes(t, hcFullStatus), 0o644))
 	p := filepath.Join(dir, "status.json")
-	if err := os.Symlink(src, p); err != nil {
-		t.Fatal(err)
+	// The symlink's target is a valid status (served as a plain file): only
+	// O_NOFOLLOW refuses it.
+	hcMust(t, os.Link(src, p))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 200 {
+		t.Fatalf("the plain status: %d %s", rec.Code, rec.Body)
 	}
+	hcMust(t, os.Remove(p))
+	hcMust(t, os.Symlink(src, p))
 	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
 		t.Errorf("symlink: %d %s", rec.Code, rec.Body)
 	}
-	os.Remove(p)
-	if err := syscall.Mkfifo(p, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	hcMust(t, os.Remove(p))
+	hcMust(t, syscall.Mkfifo(p, 0o644))
 	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
 		t.Errorf("fifo: %d %s", rec.Code, rec.Body)
 	}
-	os.Remove(p)
-	os.Mkdir(p, 0o755)
+	hcMust(t, os.Remove(p))
+	hcMust(t, os.Mkdir(p, 0o755))
 	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
 		t.Errorf("directory: %d %s", rec.Code, rec.Body)
 	}
@@ -451,7 +466,7 @@ func hcGolden(t *testing.T, name string) string {
 // metrics_golden.prom for the full status (no server label: link adds it).
 func TestHostCareMetricsGolden(t *testing.T) {
 	_, dir := hcAPI(t, true, hcAt)
-	os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcFullStatus), 0o644)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcFullStatus), 0o644))
 	got := hcMetrics(t, filepath.Dir(dir))
 	if want := hcGolden(t, "metrics_golden.prom"); !strings.HasSuffix(got, "\n"+want) || strings.Count(got, "portcullis_host_") != strings.Count(want, "portcullis_host_") {
 		t.Errorf("metrics don't end with the golden:\n%s", got)
@@ -461,7 +476,7 @@ func TestHostCareMetricsGolden(t *testing.T) {
 // TestHostCareMetricsGoldenNone (FR7): settings source none.
 func TestHostCareMetricsGoldenNone(t *testing.T) {
 	_, dir := hcAPI(t, true, hcAt)
-	os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcNoneStatus), 0o644)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcNoneStatus), 0o644))
 	got := hcMetrics(t, filepath.Dir(dir))
 	if want := hcGolden(t, "metrics_golden_none.prom"); !strings.HasSuffix(got, "\n"+want) || strings.Count(got, "portcullis_host_") != strings.Count(want, "portcullis_host_") {
 		t.Errorf("metrics don't end with the none golden:\n%s", got)
@@ -476,12 +491,12 @@ func TestHostCareMetricsNoStatus(t *testing.T) {
 	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
 		t.Errorf("off: %s", got)
 	}
-	os.Mkdir(dir, 0o750)
+	hcMust(t, os.Mkdir(dir, 0o750))
 	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
 		t.Errorf("no status: %s", got)
 	}
 	full := hcStatusBytes(t, hcFullStatus)
-	os.WriteFile(filepath.Join(dir, "status.json"), full[:len(full)-1], 0o644)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), full[:len(full)-1], 0o644))
 	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
 		t.Errorf("unreadable status: %s", got)
 	}

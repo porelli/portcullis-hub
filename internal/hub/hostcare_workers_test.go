@@ -16,6 +16,7 @@ import (
 
 	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/hostcare"
+	agentrt "github.com/portcullis/hub/internal/runtime/agent"
 	"github.com/portcullis/hub/internal/runtime/runtimetest"
 	"github.com/portcullis/hub/internal/state"
 )
@@ -31,6 +32,10 @@ type hcWorker struct {
 	settings  []hostcare.Settings
 	requests  []hostcare.Request
 	pushes    []hostcare.RunningOps
+	// entered and hold, when set, make a settings PUT hang: it sends its
+	// seq on entered, then waits for hold to close.
+	entered chan uint64
+	hold    chan struct{}
 }
 
 func (w *hcWorker) HostCareStatus(context.Context) ([]byte, error) {
@@ -40,6 +45,13 @@ func (w *hcWorker) HostCareStatus(context.Context) ([]byte, error) {
 }
 
 func (w *hcWorker) HostCarePutSettings(_ context.Context, s hostcare.Settings) error {
+	w.hmu.Lock()
+	entered, hold := w.entered, w.hold
+	w.hmu.Unlock()
+	if entered != nil {
+		entered <- s.Seq
+		<-hold // a hung worker, until the test lets it go
+	}
 	w.hmu.Lock()
 	defer w.hmu.Unlock()
 	if w.putErr == nil {
@@ -351,6 +363,100 @@ func TestHostCareWorkerSettingsAndReboot(t *testing.T) {
 	_, err = f.h.SetHostCareSettings(ctx, hostCareAdmin, "nas", settingsInput())
 	if statusOf(err) != 409 || !errors.Is(err, hostcare.ErrOff) || !strings.Contains(err.Error(), "off on nas") {
 		t.Fatalf("off save: %v", err)
+	}
+}
+
+// TestHostCareWorkerRefusalKindReachesAPI (final review I1): an agent's
+// refusal of a document (400 with a reader id) is a 502 naming the id and,
+// for a clock check, the clocks; never the agent's own words. A refused
+// push logs the id as its class.
+func TestHostCareWorkerRefusalKindReachesAPI(t *testing.T) {
+	f := newHostCareFixture(t)
+	w := f.addWorker(t, "nas")
+	refused := func(kind string) error {
+		return &agentrt.Error{Status: 400, AgentStatus: 400, Msg: "secret agent words", DocKind: kind}
+	}
+	w.set(func(w *hcWorker) { w.status, w.putErr = f.workerStatus(t, "nas", f.now(), 7), refused("future") })
+	ctx := context.Background()
+	_, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "nas", settingsInput())
+	want := "server nas's agent refused host care's input: the agent answered 400 (future); check that the primary's and this server's clocks agree"
+	if statusOf(err) != http.StatusBadGateway || err == nil || err.Error() != want {
+		t.Fatalf("future: %v", err)
+	}
+	w.set(func(w *hcWorker) { w.putErr = refused("too_large") })
+	_, err = f.h.RequestHostReboot(ctx, hostCareAdmin, "nas", "now")
+	if statusOf(err) != http.StatusBadGateway || err == nil || err.Error() != "server nas's agent refused host care's input: the agent answered 400 (too_large)" {
+		t.Fatalf("too_large: %v", err)
+	}
+	w.set(func(w *hcWorker) { w.putErr = refused("stale") })
+	logs := captureLog(t)
+	f.h.hostCareWorkerTick(ctx, "nas")
+	if out := logs.String(); !strings.Contains(out, "cannot push the running operations to nas: the agent answered 400 (stale)") || strings.Contains(out, "secret") {
+		t.Fatalf("log = %s", out)
+	}
+}
+
+// TestHostCareSaveLockPerServer (final review M-a): a worker whose settings
+// PUT hangs holds only its own save lock: another worker's save and the
+// primary's go through; a second save to the hung worker waits for the
+// first and takes the next seq.
+func TestHostCareSaveLockPerServer(t *testing.T) {
+	f := newHostCareFixture(t)
+	nas := f.addWorker(t, "nas")
+	pi := f.addWorker(t, "pi")
+	entered, hold := make(chan uint64, 2), make(chan struct{})
+	nas.set(func(w *hcWorker) { w.status, w.entered, w.hold = f.workerStatus(t, "nas", f.now(), 7), entered, hold })
+	pi.set(func(w *hcWorker) { w.status = f.workerStatus(t, "pi", f.now(), 3) })
+	f.mount(t)
+	f.writeStatus(t, 4)
+	ctx := context.Background()
+	type result struct {
+		seq uint64
+		err error
+	}
+	first, second := make(chan result, 1), make(chan result, 1)
+	go func() {
+		seq, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "nas", settingsInput())
+		first <- result{seq, err}
+	}()
+	if seq := <-entered; seq != 8 {
+		t.Fatalf("first nas seq %d", seq)
+	}
+	go func() {
+		seq, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "nas", settingsInput())
+		second <- result{seq, err}
+	}()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if seq, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "pi", settingsInput()); err != nil || seq != 4 {
+			t.Errorf("pi: %d %v", seq, err)
+		}
+		if seq, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "primary", settingsInput()); err != nil || seq != 5 {
+			t.Errorf("primary: %d %v", seq, err)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("another server's save waited for the hung worker")
+	}
+	select {
+	case <-entered:
+		t.Fatal("a second save to the hung worker didn't wait for the first")
+	case r := <-second:
+		t.Fatalf("a second save to the hung worker didn't wait: %+v", r)
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(hold)
+	if r := <-first; r.err != nil || r.seq != 8 {
+		t.Fatalf("first nas: %+v", r)
+	}
+	if seq := <-entered; seq != 9 {
+		t.Fatalf("second nas seq %d", seq)
+	}
+	if r := <-second; r.err != nil || r.seq != 9 {
+		t.Fatalf("second nas: %+v", r)
 	}
 }
 

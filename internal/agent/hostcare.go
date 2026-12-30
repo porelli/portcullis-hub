@@ -67,20 +67,18 @@ func openHostCareDir(dir string) (int, error) {
 }
 
 // hostCareDocError is the body of a refused §21 document (§21.1 "Refusing
-// a document over the API"): the text and the reader id.
-func hostCareDocError(w http.ResponseWriter, code int, doc, id string) {
-	b, _ := json.Marshal(struct {
-		Error string `json:"error"`
-		Kind  string `json:"kind"`
-	}{"the " + doc + " document is invalid: " + id, id})
+// a document over the API"): 400, the text and the reader id, in the
+// shared agentapi.Error shape the Hub decodes strictly.
+func hostCareDocError(w http.ResponseWriter, doc, id string) {
+	b, _ := json.Marshal(agentapi.Error{Error: "the " + doc + " document is invalid: " + id, DocKind: id})
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(code)
+	w.WriteHeader(http.StatusBadRequest)
 	w.Write(b)
 }
 
 // hostCarePut is a PUT of one §21 document: decoded strictly within its
-// cap (413 too_large over it; 400 with the reader id when invalid), the
+// cap (400 too_large over it, ruling R26; 400 with the reader id when invalid), the
 // clock checks at the agent's own clock, then the typed value re-encoded
 // and written as <dir>/<file>, 0640 in the appfiles group (10001), 204.
 func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now time.Time) ([]byte, error)) http.HandlerFunc {
@@ -97,7 +95,7 @@ func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now
 		defer unix.Close(fd)
 		b, err := agentapi.ReadCapped(r.Body, int64(max))
 		if errors.Is(err, agentapi.ErrTooLarge) {
-			hostCareDocError(w, http.StatusRequestEntityTooLarge, doc, "too_large")
+			hostCareDocError(w, doc, "too_large")
 			return
 		}
 		if err != nil {
@@ -107,7 +105,7 @@ func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now
 		out, err := reencode(b, a.now())
 		var de *hostcare.DocError
 		if errors.As(err, &de) {
-			hostCareDocError(w, http.StatusBadRequest, doc, de.ID)
+			hostCareDocError(w, doc, de.ID)
 			return
 		}
 		if err != nil {

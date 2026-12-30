@@ -33,8 +33,22 @@ const (
 // hostCareState is host care's memory in this process.
 type hostCareState struct {
 	// seq is the last settings seq this process wrote for the primary
-	// (contract §21.3), under hostcareMu; a worker's is its WorkerSource's.
+	// (contract §21.3), under the primary's save lock; a worker's is its
+	// WorkerSource's.
 	seq uint64
+	// savesMu guards saves, one lock per server id serialising that
+	// server's settings saves (final review M-a: a hung worker never
+	// delays another server's save). A lock is kept for the process's
+	// life, never dropped while a save may hold it.
+	//
+	// Lock order: a save lock is outermost. It is taken holding no other
+	// lock (savesMu only for the map lookup, released before the save lock
+	// is taken), and the save then takes, one at a time and never two
+	// together, h.mu (read), the registry's mu, unreadableMu, workersMu and
+	// a WorkerSource's mu. No code takes a save lock while holding any of
+	// them.
+	savesMu sync.Mutex
+	saves   map[string]*sync.Mutex
 	// unreadableMu guards unreadable, per server the last unreadable
 	// status class logged (none while the status reads).
 	unreadableMu sync.Mutex
@@ -195,8 +209,9 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	if err != nil {
 		return 0, err
 	}
-	h.hostcareMu.Lock()
-	defer h.hostcareMu.Unlock()
+	save := h.hostCareSaveLock(server)
+	save.Lock()
+	defer save.Unlock()
 	view, err := h.hostCareStatus(ctx, src)
 	if err != nil {
 		return 0, err
@@ -236,6 +251,23 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 		h.hostcare.seq = s.Seq
 	}
 	return s.Seq, nil
+}
+
+// hostCareSaveLock is server's settings save lock (hostCareState.saves; its
+// lock order is documented there). Only ids HostCareSource knows reach it.
+func (h *Hub) hostCareSaveLock(server string) *sync.Mutex {
+	m := &h.hostcare
+	m.savesMu.Lock()
+	defer m.savesMu.Unlock()
+	l := m.saves[server]
+	if l == nil {
+		if m.saves == nil {
+			m.saves = map[string]*sync.Mutex{}
+		}
+		l = &sync.Mutex{}
+		m.saves[server] = l
+	}
+	return l
 }
 
 // RequestHostReboot asks server's host care for a reboot, "now" or in the
@@ -298,6 +330,15 @@ func hostCareWriteErr(server string, err error) error {
 			msg: "server " + server + " is offline: host care's input can't reach it"}}
 	}
 	var ae *agentrt.Error
+	if errors.As(err, &ae) && ae.DocKind != "" {
+		// The agent refused the document (§21.1): 502, fixed text and the
+		// reader id only; a clock check names the likely cause.
+		msg := "server " + server + "'s agent refused host care's input: " + hostCareAgentClass(err)
+		if ae.DocKind == "future" || ae.DocKind == "stale" {
+			msg += "; check that the primary's and this server's clocks agree"
+		}
+		return &StatusError{Status: http.StatusBadGateway, Err: errors.New(msg)}
+	}
 	if errors.As(err, &ae) {
 		return fmt.Errorf("cannot write host care's input: %s", hostCareAgentClass(err))
 	}
@@ -329,6 +370,9 @@ func hostCareAgentClass(err error) string {
 		return "failed"
 	case ae.AgentStatus == 0:
 		return "unreachable"
+	case ae.DocKind != "":
+		// A refused §21 document: its reader id (future, stale, too_large…).
+		return fmt.Sprintf("the agent answered %d (%s)", ae.AgentStatus, clipRunes(sanitizeKind(ae.DocKind), 40))
 	case ae.Kind != "":
 		return fmt.Sprintf("the agent answered %d (%s)", ae.AgentStatus, clipRunes(sanitizeKind(ae.Kind), 40))
 	}

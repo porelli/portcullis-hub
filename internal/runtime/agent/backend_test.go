@@ -619,6 +619,65 @@ func TestBackendHostCareRoutes(t *testing.T) {
 	}
 }
 
+// TestBackendHostCareRefusalKind (final review I1, R26): the real agent's
+// refusal of a §21 document, 400 {"error", "kind"} (§21.1), reaches the Hub
+// with its reader id as DocKind: the clock checks (future, stale), a
+// strict-decode fault, and an over-cap body (too_large, 400 not 413).
+func TestBackendHostCareRefusalKind(t *testing.T) {
+	w := newWorker(t)
+	b, _ := w.Backend(nil)
+	ctx := context.Background()
+	if err := os.Mkdir(filepath.Join(w.DataDir, "hostcare"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	s, r, o := hostCareDocs()
+	r.At = r.At.Add(10 * time.Minute)
+	o.WrittenAt = o.WrittenAt.Add(-11 * time.Minute)
+	o.Ops[0].StartedAt = o.WrittenAt
+	settings, err := hostcare.EncodeSettings(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		call func() error
+		kind string
+	}{
+		"future request":    {func() error { return b.HostCarePutRequest(ctx, r) }, "future"},
+		"stale running-ops": {func() error { return b.HostCarePutRunningOps(ctx, o) }, "stale"},
+		"unknown key": {func() error {
+			return b.HostCarePutForTest(ctx, "HostCareSettings", bytes.Replace(settings, []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1))
+		}, "unknown_key"},
+		"settings over the cap": {func() error {
+			return b.HostCarePutForTest(ctx, "HostCareSettings", append(settings, bytes.Repeat([]byte(" "), hostcare.MaxSettings)...))
+		}, "too_large"},
+		"running-ops over the cap": {func() error {
+			_, _, ok := hostCareDocs()
+			body, err := hostcare.EncodeRunningOps(ok)
+			if err != nil {
+				return err
+			}
+			return b.HostCarePutForTest(ctx, "HostCareRunningOps", append(body, bytes.Repeat([]byte(" "), hostcare.MaxRunningOps)...))
+		}, "too_large"},
+	} {
+		err := c.call()
+		var ae *agentrt.Error
+		if !errors.As(err, &ae) || ae.AgentStatus != http.StatusBadRequest || ae.Status != http.StatusBadRequest || ae.DocKind != c.kind || ae.Kind != "" {
+			t.Errorf("%s: %#v", name, err)
+			continue
+		}
+		if errors.Is(err, hostcare.ErrOff) || errors.Is(err, agentrt.ErrOlderAgent) || !strings.Contains(ae.Msg, c.kind) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Strictness kept: an error body with any other key is no message and
+	// no kind.
+	w.Respond(`/hostcare/settings$`, 1, http.StatusBadRequest, []byte(`{"error":"x","kind":"future","extra":1}`))
+	var ae *agentrt.Error
+	if err := b.HostCarePutSettings(ctx, s); !errors.As(err, &ae) || ae.DocKind != "" || ae.Kind != "" || ae.Msg == "x" {
+		t.Errorf("unknown key in the error body: %#v", err)
+	}
+}
+
 // TestBackendHostCareOlderAgent: the agent's catch-all 404 on any host
 // care route is ErrOlderAgent; a 404 the route itself answers isn't.
 func TestBackendHostCareOlderAgent(t *testing.T) {
