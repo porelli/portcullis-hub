@@ -221,10 +221,34 @@ func TestHostCareKubeSettingsClusterWide(t *testing.T) {
 	if seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); err != nil || seq != 31 {
 		t.Fatalf("above memory: %d %v", seq, err)
 	}
-	// R23: a node reporting a seq at the bound can't lock settings out.
-	f.na.setEnabled("n1", true, f.kubeStatusDoc(t, "n1", hostcare.MaxSeq))
-	if seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput()); err != nil || seq != 32 || f.na.hcAns.Settings.Seq != 32 {
-		t.Fatalf("huge node seq: %d %v", seq, err)
+}
+
+// R23 / R27: no node report can push the cluster's seq to §21.1's bound;
+// two saves in a row are both accepted in every case.
+func TestHostCareKubeSeqBoundedAcrossSaves(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		stored bool
+		node   uint64
+		want   [2]uint64
+	}{
+		{"stored, node at MaxSeq-1", true, hostcare.MaxSeq - 1, [2]uint64{8, 9}},
+		{"no stored, node at MaxSeq/2+1", false, hostcare.MaxSeq/2 + 1, [2]uint64{1, 2}},
+		{"reset, node at 7", false, 7, [2]uint64{8, 9}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newKubeHostCareFixture(t)
+			if !c.stored {
+				f.na.hcAns.Settings = nil
+			}
+			f.na.setEnabled("n1", true, f.kubeStatusDoc(t, "n1", c.node))
+			for i, want := range c.want {
+				seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "n1", settingsInput())
+				if err != nil || seq != want || f.na.hcAns.Settings.Seq != want {
+					t.Fatalf("save %d: %d %v, want %d", i+1, seq, err, want)
+				}
+			}
+		})
 	}
 }
 

@@ -82,8 +82,9 @@ func hostCareKubeErr(node string, err error) error {
 }
 
 // writeClusterHostCareSettings stores the cluster's settings in nodeadm
-// with the next seq (NodeadmAnswer.NextSeq, R23: above nodeadm's stored
-// seq, the on nodes' and this Hub's last write; bounded) and returns that seq, also when refused (0 when unknown). node,
+// with the next seq (NodeadmAnswer.NextSeq, R23 / R27: above nodeadm's
+// stored seq and this Hub's last write; the nodes' only after a nodeadm
+// reset, bounded) and returns that seq, also when refused (0 when unknown). node,
 // when not "", is the node the save came from: refused while it is off.
 func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Actor, node string, in SettingsInput) (uint64, error) {
 	if !h.kubeOn() {

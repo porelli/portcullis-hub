@@ -208,9 +208,10 @@ func TestNodeadmSourceSeqFromStoredPlusOne(t *testing.T) {
 	}
 }
 
-// NextSeq (R23): max(stored, on nodes' applied / refused, the Hub's last)
-// + 1; a node reporting a seq at §21.1's bound can't push the next seq
-// past it: then it is max(stored, the Hub's last) + 1.
+// NextSeq (R23, R27): max(stored, the Hub's last) + 1 while nodeadm has
+// settings stored; a node's applied / refused seq counts only after a
+// nodeadm reset (nothing stored) and only up to MaxSeq/2, so no node can
+// push the cluster's seq near §21.1's bound.
 func TestNodeadmAnswerNextSeqBounded(t *testing.T) {
 	f := nodeadmFixture(t)
 	if got := f.ans.NextSeq(0); got != 8 {
@@ -219,26 +220,43 @@ func TestNodeadmAnswerNextSeqBounded(t *testing.T) {
 	if got := f.ans.NextSeq(30); got != 31 {
 		t.Fatalf("the Hub wrote 30: %d", got)
 	}
-	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 12, nil)
-	if got := f.ans.NextSeq(0); got != 13 {
-		t.Fatalf("n1 applied 12: %d", got)
+	// Stored settings: a node's seq never counts, near the bound or not.
+	for _, q := range []uint64{12, MaxSeq / 2, MaxSeq - 1, MaxSeq} {
+		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, q, nil)
+		if got := f.ans.NextSeq(0); got != 8 {
+			t.Fatalf("stored 7, n1 applied %d: %d", q, got)
+		}
+		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, func(s *Status) {
+			s.Settings.Refused = &Refused{Seq: &q, Why: "seq_not_newer"}
+		})
+		if got := f.ans.NextSeq(0); got != 8 {
+			t.Fatalf("stored 7, n1 refused %d: %d", q, got)
+		}
 	}
-	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, MaxSeq, nil)
+	// The reset case: nothing stored, the nodes' seqs count up to MaxSeq/2.
+	f.ans.Settings = nil
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, nil)
 	if got := f.ans.NextSeq(0); got != 8 {
-		t.Fatalf("n1 reports the bound: %d, want stored+1", got)
+		t.Fatalf("reset, n1 at 7: %d", got)
 	}
-	if got := f.ans.NextSeq(40); got != 41 {
-		t.Fatalf("n1 reports the bound, the Hub wrote 40: %d", got)
+	if got := f.ans.NextSeq(20); got != 21 {
+		t.Fatalf("reset, n1 at 7, the Hub wrote 20: %d", got)
 	}
-	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 7, func(s *Status) {
-		r := uint64(MaxSeq)
-		s.Settings.Refused = &Refused{Seq: &r, Why: "seq_not_newer"}
-	})
-	if got := f.ans.NextSeq(0); got != 8 {
-		t.Fatalf("n1 refused the bound: %d", got)
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, MaxSeq/2, nil)
+	if got := f.ans.NextSeq(0); got != MaxSeq/2+1 {
+		t.Fatalf("reset, n1 at MaxSeq/2: %d", got)
 	}
-	if got := (Settings{V: 1, Seq: f.ans.NextSeq(0)}); got.Seq > MaxSeq {
-		t.Fatalf("past the bound: %d", got.Seq)
+	for _, q := range []uint64{MaxSeq/2 + 1, MaxSeq - 1, MaxSeq} {
+		f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, q, nil)
+		if got := f.ans.NextSeq(0); got != 1 {
+			t.Fatalf("reset, n1 at %d: %d", q, got)
+		}
+	}
+	// An off node's report never counts.
+	f.ans.Nodes[0].Enabled = false
+	f.ans.Nodes[0].Status = kubeStatus(t, "n1", fileNow, 9, nil)
+	if got := f.ans.NextSeq(0); got != 1 {
+		t.Fatalf("reset, n1 off: %d", got)
 	}
 }
 
