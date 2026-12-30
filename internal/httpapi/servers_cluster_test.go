@@ -53,7 +53,7 @@ func (f *clusterNodeadm) IssueCode(_ context.Context, r nodeadm.CodeRequest) (no
 	h := strings.Repeat("b", 64)
 	return nodeadm.CodeAnswer{Code: servers.JoinCodeSecret(servers.JoinCodeV2{V: 2, Kind: "cluster", Endpoint: "https://example.org/node", Servers: []string{"10.215.0.1"},
 		ServerID: r.ServerID, Role: r.Role, Class: r.Class, Site: r.Site, CASHA256: f.ca, ScriptSHA256: h, AgentSHA256: servers.AgentSHA256{AMD64: h, ARM64: h},
-		MeshIP: r.MeshIP, Secret: "q5idMrnFv0N4pQ2KjXHAzmYEjbEkpmCaKEHY_moMciM"}.EncodeV2()), ExpiresAt: time.Now().Add(15 * time.Minute).UTC().Format(time.RFC3339)}, nil
+		HostcareSHA256: servers.AgentSHA256{AMD64: h, ARM64: h}, MeshIP: r.MeshIP, Secret: "q5idMrnFv0N4pQ2KjXHAzmYEjbEkpmCaKEHY_moMciM"}.EncodeV2()), ExpiresAt: time.Now().Add(15 * time.Minute).UTC().Format(time.RFC3339)}, nil
 }
 
 func (f *clusterNodeadm) Cluster(context.Context) (nodeadm.Snapshot, error) {

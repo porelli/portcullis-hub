@@ -38,9 +38,13 @@ const (
 	K3sKubeconfig = "/etc/rancher/k3s/k3s.yaml"
 	K3sBinary     = "/usr/local/bin/k3s"
 	AgentBinary   = "/usr/local/lib/portcullis/nodeagent"
-	UnitName      = "portcullis-nodeagent.service"
-	unitFile      = "/etc/systemd/system/" + UnitName
-	APIPort       = 7443
+	// HostCareBinary is hostcare's binary (0755 0:0) and HostCareDir its
+	// in_dir and out_dir (0:0 0700) on a node with host care on.
+	HostCareBinary = "/usr/local/lib/portcullis/hostcare"
+	HostCareDir    = StateDir + "/hostcare"
+	UnitName       = "portcullis-nodeagent.service"
+	unitFile       = "/etc/systemd/system/" + UnitName
+	APIPort        = 7443
 )
 
 var idRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
@@ -106,6 +110,8 @@ type Config struct {
 	// addresses) and ProbeRoute maps a probe's target (tests; item B).
 	ProbeListen func() (*net.UDPConn, error)
 	ProbeRoute  func(netip.AddrPort) netip.AddrPort
+	// HostCare holds the host-care timings and mount table (hostcare.go).
+	HostCare HostCareDeps
 }
 
 // Iface is one host interface.
@@ -140,6 +146,7 @@ type Agent struct {
 	opMu   sync.Mutex // the k3s steps, one at a time
 	rtt    rttCache
 	uninst sync.Once
+	hc     hcLoop
 }
 
 // New is an agent on cfg (the state is loaded by Load).
@@ -165,6 +172,7 @@ func New(cfg Config) *Agent {
 	if cfg.Dial == nil {
 		cfg.Dial = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
 	}
+	cfg.HostCare.defaults()
 	a := &Agent{cfg: cfg, fs: fsys{cfg.Root}, log: cfg.Log}
 	if cfg.Addresses == nil {
 		a.cfg.Addresses = a.k3sAddresses

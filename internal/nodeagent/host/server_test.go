@@ -158,7 +158,8 @@ func TestNodeagentCallVectors(t *testing.T) {
 			body = `{"mesh_ip":"10.215.0.3","node":"n3"}`
 		case "agent_upgrade":
 			var q na.AgentUpgrade
-			if err := decode([]byte(body), &q); err != nil || q.AMD64 != v["amd64"] || q.ARM64 != v["arm64"] {
+			if err := decode([]byte(body), &q); err != nil || q.AMD64 != v["amd64"] || q.ARM64 != v["arm64"] ||
+				q.HostcareAMD64 != v["hostcare_amd64"] || q.HostcareARM64 != v["hostcare_arm64"] {
 				t.Errorf("%s: %v", v["name"], err)
 			}
 		case "mesh_revoke":

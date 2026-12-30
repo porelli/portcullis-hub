@@ -226,7 +226,8 @@ func newJoinRig(t *testing.T, proofOK bool) *joinRig {
 	code := servers.JoinCodeV2{V: 2, Kind: "cluster", Endpoint: fn.server.URL + "/node", Servers: []string{"10.215.0.1"},
 		ServerID: "n4", Role: "agent", Class: "cloud", Site: "edge", CASHA256: pkinode.DERSHA256(ca.cert.Raw),
 		ScriptSHA256: strings.Repeat("a", 64), AgentSHA256: servers.AgentSHA256{AMD64: strings.Repeat("b", 64), ARM64: strings.Repeat("c", 64)},
-		MeshIP: "10.215.0.4", Secret: base64.RawURLEncoding.EncodeToString(fn.secret)}
+		HostcareSHA256: servers.AgentSHA256{AMD64: strings.Repeat("d", 64), ARM64: strings.Repeat("e", 64)},
+		MeshIP:         "10.215.0.4", Secret: base64.RawURLEncoding.EncodeToString(fn.secret)}
 	r := &rig{t: t, root: root, ca: ca, wg: wg, run: run, log: lb}
 	r.a = New(Config{Root: root, Version: "0.0.0-test", Run: run, WG: wg, Log: slog.New(slog.NewTextHandler(lb, nil)),
 		Interfaces: func() ([]Iface, error) { return []Iface{{Name: "eth0", Addrs: []string{"10.0.0.7/24"}}}, nil },
@@ -349,6 +350,21 @@ func TestJoinFreshStopsNothing(t *testing.T) {
 	}
 	if strings.Contains(j.out.String(), "earlier identity") || strings.Contains(j.out.String(), "earlier join") {
 		t.Fatalf("a fresh join spoke of an earlier one: %q", j.out.String())
+	}
+}
+
+// TestJoinNeverWritesHostCareConfig (host-care plan 05, join_never_writes_config):
+// a join leaves /etc/portcullis-hostcare absent, host care off.
+func TestJoinNeverWritesHostCareConfig(t *testing.T) {
+	j := newJoinRig(t, true)
+	if err := j.join(); err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(j.root, hcConfigDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s after a join: %v", hcConfigDir, err)
+	}
+	if s, err := j.a.hostCareState(); err != nil || s != HostCareOff {
+		t.Fatalf("after a join: %q %v", s, err)
 	}
 }
 

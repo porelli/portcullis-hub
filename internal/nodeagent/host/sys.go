@@ -62,11 +62,33 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return buf.Bytes(), fmt.Errorf("%s exited %d", filepath.Base(c.Name), ee.ExitCode())
+			return buf.Bytes(), &ExitError{Name: filepath.Base(c.Name), Code: ee.ExitCode()}
 		}
 		return buf.Bytes(), fmt.Errorf("%s: %v", filepath.Base(c.Name), errors.Unwrap(err))
 	}
 	return buf.Bytes(), nil
+}
+
+// ExitError is a program that ran and exited non-zero (its code: hostcare's
+// exit codes mean something, contract §21.14).
+type ExitError struct {
+	Name string
+	Code int
+}
+
+func (e *ExitError) Error() string { return fmt.Sprintf("%s exited %d", e.Name, e.Code) }
+
+// exitCode is err's exit code: 0 for nil, the code of an ExitError, and 1
+// for a program that couldn't be run at all.
+func exitCode(err error) int {
+	var ee *ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ee) && ee.Code > 0:
+		return ee.Code
+	}
+	return 1
 }
 
 type limitedBuffer struct {
