@@ -9,7 +9,7 @@
  * shows. If the server list can't be read, the primary's card still shows.
  */
 import * as React from 'react';
-import { hasHostCare } from '../../../lib/host-care/model';
+import { hasHostCare, isWorker } from '../../../lib/host-care/model';
 import { useServers } from '../../../lib/hub-settings/servers/queries';
 import { ServerHostCard } from './server-host-card';
 
@@ -33,7 +33,7 @@ export function HostCareSection() {
         What host care reports from each server&apos;s operating system: updates, reboots, disks and kernel errors.
       </p>
       {servers.map((s) => (
-        <ServerHostCard key={s.id} id={s.id} name={s.name || s.id} />
+        <ServerHostCard key={s.id} id={s.id} name={s.name || s.id} offline={isWorker(s.id) && s.state === 'offline'} />
       ))}
     </section>
   );

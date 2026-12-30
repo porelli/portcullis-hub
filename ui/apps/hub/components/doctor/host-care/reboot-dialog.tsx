@@ -43,7 +43,7 @@ import {
   cancelFreshAuth,
   toast,
 } from '@portcullis/ui';
-import { rebootEarliestRun, type HostCareModel, type HostCareStatus, type HostCareWhen } from '../../../lib/host-care/model';
+import { isWorker, rebootEarliestRun, type HostCareModel, type HostCareStatus, type HostCareWhen } from '../../../lib/host-care/model';
 import { useRequestReboot } from '../../../lib/host-care/queries';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
 import { CodeText } from './code-text';
@@ -197,7 +197,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, f
       <DialogContent data-hc-reboot-dialog={when} className="max-h-dvh overflow-y-auto">
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
-          <DialogDescription>{whatHappens(when, server === 'primary', windowStart, inWindow)}</DialogDescription>
+          <DialogDescription>{whatHappens(when, !isWorker(server), windowStart, inWindow)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <p data-hc-limit="">{LIMIT_TEXT}</p>

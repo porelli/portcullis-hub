@@ -91,13 +91,18 @@ export interface HostCareModel {
   earliestRun: string | null;
 }
 
+/** A worker's card: any server but the primary (cluster nodes have none until plan 05). */
+export function isWorker(server: string): boolean {
+  return server !== 'primary';
+}
+
 /**
  * The servers list's rows the section reads: the primary, and the workers
  * that are ready or offline (not enrolling, removing or revoked); no cluster
  * node (plan 05's).
  */
 export function hasHostCare(s: { id: string; kind?: string; state?: string }): boolean {
-  if (s.id === 'primary') return true;
+  if (!isWorker(s.id)) return true;
   return s.kind !== 'cluster-node' && (s.state === 'ready' || s.state === 'offline');
 }
 
@@ -217,7 +222,7 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
   // The Hub's now at the time of its answer.
   const hubNow = Date.parse(v.read_at) || now.getTime();
   const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
-  const worker = v.server !== 'primary';
+  const worker = isWorker(v.server);
   const m: HostCareModel = {
     server: v.server,
     state: v.state,

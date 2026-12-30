@@ -114,11 +114,29 @@ test('worker reboot dialog says apps down, no backup', async ({ page }) => {
   expect(routes.posts).toHaveLength(1);
 });
 
+const OFFLINE_LINE = "This server is offline: settings and reboot requests can't reach it until it's back.";
+
+async function expectNoWrites(worker: Locator) {
+  await expect(worker.locator('[data-hc-offline]')).toHaveText(OFFLINE_LINE);
+  for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window'])
+    await expect(worker.getByRole('button', { name })).toBeDisabled();
+}
+
 test('an offline worker shows its last status as stale', async ({ page }) => {
   await open(page, 'worker_offline_stale');
   const worker = card(page, ATTIC_PI.id);
   await expect(worker.locator('[data-hc-badge]').first()).toHaveText('Stale');
   await expect(worker.locator('[data-hc-stale]')).toHaveText("status is 5 hours old (by the Hub's clock)");
+  await expectNoWrites(worker);
+  // The primary's writes stay on.
+  await expect(card(page).getByRole('button', { name: 'Reboot now' })).toBeEnabled();
+});
+
+test('an offline worker with no last status offers no writes', async ({ page }) => {
+  await open(page, 'worker_offline_unreadable');
+  const worker = card(page, ATTIC_PI.id);
+  await expect(worker.locator('[data-hc-state]')).toHaveText("Can't read host care's status.");
+  await expectNoWrites(worker);
 });
 
 test('scheduled reboot shows time, zone and announcement', async ({ page }) => {

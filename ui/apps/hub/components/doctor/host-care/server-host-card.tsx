@@ -12,6 +12,9 @@
  *   ./portcullis host enable".
  * - Older agent (a worker): the name and the line that says to upgrade it,
  *   no writes (the Hub sends it nothing).
+ * - An offline worker (the server list's state): what was last read stays,
+ *   the three writes are disabled and one line says why (the Hub refuses
+ *   them: nothing is kept for later).
  * - Unreadable: the name and "Can't read host care's status." (no class:
  *   the API carries none), the Hub's own pending settings and request
  *   (known whatever the host's status), and the writes (the dialog warns).
@@ -42,6 +45,8 @@ import { HostSettingsSheet } from './host-settings-sheet';
 import { KernelGroups } from './kernel-groups';
 import { RebootDialog } from './reboot-dialog';
 
+export const OFFLINE_TEXT = "This server is offline: settings and reboot requests can't reach it until it's back.";
+
 const CARD = 'min-w-0 space-y-3 rounded-lg border border-border bg-surface p-4';
 const WARN = 'rounded border border-warn/40 bg-warn/10 px-3 py-2 text-sm [overflow-wrap:anywhere]';
 
@@ -55,7 +60,7 @@ const REFUSED: Record<NonNullable<HostCareModel['settingsRefused']>['why'], stri
 
 const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
 
-export function ServerHostCard({ id, name }: { id: string; name: string }) {
+export function ServerHostCard({ id, name, offline = false }: { id: string; name: string; offline?: boolean }) {
   const q = useHostCare(id);
   if (isNotFound(q.error)) return null;
   if (!q.data) {
@@ -71,6 +76,7 @@ export function ServerHostCard({ id, name }: { id: string; name: string }) {
     <Body
       id={id}
       name={name}
+      offline={offline}
       view={q.data}
       failed={q.isError ? q.error.message : null}
       readAt={q.dataUpdatedAt}
@@ -90,17 +96,20 @@ function ReadFailed({ message, readAt }: { message: string; readAt?: string }) {
 function Body({
   id,
   name,
+  offline,
   view,
   failed,
   readAt,
 }: {
   id: string;
   name: string;
+  offline: boolean;
   view: HostCareView;
   failed: string | null;
   readAt: number;
 }) {
   const time = useHubTime();
+  const offlineId = React.useId();
   const [sheet, setSheet] = React.useState(false);
   const [reboot, setReboot] = React.useState<HostCareWhen | null>(null);
   const m = toHostCareModel(view, new Date(), name);
@@ -118,17 +127,24 @@ function Body({
   }
   const status = view.status;
   const windowStart = status?.reboot.window_next ? zonedTime(status.tz, status.reboot.window_next.start) : null;
-  // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog).
+  // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog),
+  // disabled while the worker is offline.
+  const off = { disabled: offline, 'aria-describedby': offline ? offlineId : undefined };
   const actions = (
     <>
+      {offline ? (
+        <p id={offlineId} data-hc-offline="" className={WARN}>
+          {OFFLINE_TEXT}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" write variant="outline" size="sm" onClick={() => setSheet(true)}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setSheet(true)}>
           Change settings
         </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('now')}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setReboot('now')}>
           Reboot now
         </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('window')}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setReboot('window')}>
           Reboot in the next window
         </Button>
       </div>
