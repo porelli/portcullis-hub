@@ -91,9 +91,14 @@ export interface HostCareModel {
   earliestRun: string | null;
 }
 
-/** The servers list's rows the section reads: the primary and the workers, no cluster node (plan 05's). */
-export function hasHostCare(s: { kind?: string }): boolean {
-  return s.kind !== 'cluster-node';
+/**
+ * The servers list's rows the section reads: the primary, and the workers
+ * that are ready or offline (not enrolling, removing or revoked); no cluster
+ * node (plan 05's).
+ */
+export function hasHostCare(s: { id: string; kind?: string; state?: string }): boolean {
+  if (s.id === 'primary') return true;
+  return s.kind !== 'cluster-node' && (s.state === 'ready' || s.state === 'offline');
 }
 
 const OLDER_AGENT = "This server's agent is older than the Hub: `./portcullis worker upgrade` on it";

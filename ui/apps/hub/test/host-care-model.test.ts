@@ -294,7 +294,19 @@ describe('host care model', () => {
     );
   });
 
-  it('the primary and the workers have host care, not the cluster nodes', () => {
-    expect([{ kind: '' }, {}, { kind: 'worker' }, { kind: 'cluster-node' }].map(hasHostCare)).toEqual([true, true, true, false]);
+  it('cards for the primary and ready or offline workers only', () => {
+    const rows = [
+      { id: 'primary', state: 'ready' },
+      { id: 'ready-worker', kind: 'worker', state: 'ready' },
+      { id: 'offline-worker', kind: 'worker', state: 'offline' },
+      { id: 'enrolling-worker', kind: 'worker', state: 'enrolling' },
+      { id: 'removing-worker', kind: 'worker', state: 'removing' },
+      { id: 'revoked-worker', kind: 'worker', state: 'revoked' },
+      { id: 'other-worker', kind: 'worker', state: 'something-new' },
+      { id: 'n1', kind: 'cluster-node', state: 'ready' },
+    ];
+    expect(rows.filter(hasHostCare).map((r) => r.id)).toEqual(['primary', 'ready-worker', 'offline-worker']);
+    // The primary whatever its row says: the fallback row when the list can't be read has no state.
+    expect(hasHostCare({ id: 'primary' })).toBe(true);
   });
 });
