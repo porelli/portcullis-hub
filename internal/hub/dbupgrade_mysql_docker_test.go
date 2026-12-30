@@ -112,19 +112,44 @@ func (d *dkMyEnv) dbContainer() string {
 // sql runs statements as the app's user (waits until the server answers).
 func (d *dkMyEnv) sql(q string) string {
 	d.t.Helper()
-	var last string
+	last := "the service's container was never running"
 	for i := 0; i < 120; i++ {
 		if c := d.dbContainer(); c != "" {
 			out, err := exec.Command("docker", "exec", "-e", "MYSQL_PWD=test-only-password", c, d.e.client, "-N", "-B", "-uapp", "app", "-e", q).CombinedOutput()
 			if err == nil {
 				return strings.TrimSpace(string(out))
 			}
-			last = string(out)
+			last = fmt.Sprintf("%v: %s", err, out)
 		}
 		time.Sleep(2 * time.Second)
 	}
-	d.t.Fatalf("sql %q: %s", q, last)
+	d.t.Fatalf("sql %q: %s\n%s", q, last, d.dbState())
 	return ""
+}
+
+// dbState is what a failed sql says about the service's containers
+// (running or not): each one's state, exit code, OOM kill and the end of
+// its log. The CI failures (2026-12-21 mariadb, 2026-12-29 mysql) found
+// no running container for four minutes right after the upgrade op ended
+// OK, and left no trace of why.
+func (d *dkMyEnv) dbState() string {
+	ids, _ := exec.Command("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+projectName(d.id), "--filter", "label=com.docker.compose.service=dbm-db").Output()
+	var b strings.Builder
+	for _, id := range strings.Fields(string(ids)) {
+		st, _ := exec.Command("docker", "inspect", "-f", "{{.Name}} {{.Config.Image}} status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}", id).CombinedOutput()
+		logs, _ := exec.Command("docker", "logs", "--tail", "40", id).CombinedOutput()
+		fmt.Fprintf(&b, "container %s\n", strings.TrimSpace(string(st)))
+		for _, l := range strings.Split(string(logs), "\n") {
+			// The entrypoint prints its generated root password: never logged.
+			if !strings.Contains(strings.ToUpper(l), "PASSWORD") {
+				fmt.Fprintf(&b, "  %s\n", l)
+			}
+		}
+	}
+	if b.Len() == 0 {
+		return "no container of the service exists"
+	}
+	return b.String()
 }
 
 const dkMyDigest = "set session group_concat_max_len = 16777216; select concat(sha2(group_concat(concat(id, '=', name) order by id separator ','), 256), ':', count(*)) from items"

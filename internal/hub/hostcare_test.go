@@ -51,21 +51,38 @@ func (f *hostCareFixture) mount(t *testing.T) {
 	}
 }
 
-// loop runs the publisher with a ticker the test drives. tick returns once
-// the loop took it, so a second tick proves the first pass ended.
+// loop runs the publisher with a ticker the test drives and nothing else:
+// op record changes start no pass. It returns once the first pass ended,
+// and tick returns once the pass its tick started ended, so between calls
+// no pass runs and the test may change the files freely.
 func (f *hostCareFixture) loop(t *testing.T) (tick func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan time.Time)
+	passes := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		f.h.runHostCareOps(ctx, ch)
+		f.h.runHostCareOps(ctx, ch, nil, func() {
+			select {
+			case passes <- struct{}{}:
+			case <-ctx.Done():
+			}
+		})
 	}()
 	t.Cleanup(func() {
 		cancel()
 		<-done
 	})
+	ended := func() {
+		t.Helper()
+		select {
+		case <-passes:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the pass doesn't end")
+		}
+	}
+	ended()
 	return func() {
 		t.Helper()
 		select {
@@ -73,7 +90,24 @@ func (f *hostCareFixture) loop(t *testing.T) (tick func()) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the loop takes no tick")
 		}
+		ended()
 	}
+}
+
+// loopChanges runs the publisher as RunHostCareOps does: a pass on every op
+// record change, no ticks.
+func (f *hostCareFixture) loopChanges(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.h.runHostCareOps(ctx, nil, f.h.hostcareOpsChanged, nil)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
 }
 
 // waitOps polls running-ops.json for up to 1 s until ok accepts it.
@@ -158,7 +192,7 @@ func TestRunningOpsCapped256(t *testing.T) {
 func TestRunHostCareOpsWritesWithin1sOfChange(t *testing.T) {
 	f := newHostCareFixture(t)
 	f.mount(t)
-	f.loop(t)
+	f.loopChanges(t)
 	f.waitOps(t, func(o hostcare.RunningOps) bool { return len(o.Ops) == 0 })
 	// A saved record; no tick.
 	f.h.recordOp("grafana", runningRec("a1b2c3d4e5f60718", f.now()))
@@ -194,7 +228,7 @@ func TestRunHostCareOpsNeverCreatesDir(t *testing.T) {
 		t.Fatalf("the directory was made: %v", err)
 	}
 	if n := strings.Count(logs.String(), "host care"); n != 0 {
-		t.Fatalf("%d log lines while off", n)
+		t.Fatalf("%d log lines while off:\n%s", n, logs.String())
 	}
 }
 
@@ -205,7 +239,13 @@ func TestRunHostCareOpsWritesOnceMounted(t *testing.T) {
 	f.mount(t)
 	f.clock.Add(60)
 	tick()
-	f.waitOps(t, func(o hostcare.RunningOps) bool { return o.WrittenAt.Equal(f.now()) })
+	b, err := os.ReadFile(filepath.Join(f.dir, "running-ops.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o, err := hostcare.DecodeRunningOps(b, f.now()); err != nil || !o.WrittenAt.Equal(f.now()) {
+		t.Fatalf("running-ops.json = %s, %v", b, err)
+	}
 }
 
 func TestRunHostCareOpsLogsWriteErrorOnce(t *testing.T) {
@@ -221,7 +261,7 @@ func TestRunHostCareOpsLogsWriteErrorOnce(t *testing.T) {
 		tick()
 	}
 	if n := strings.Count(logs.String(), "host care"); n != 1 {
-		t.Fatalf("%d log lines, want 1", n)
+		t.Fatalf("%d log lines, want 1:\n%s", n, logs.String())
 	}
 }
 
@@ -236,31 +276,29 @@ func TestRunHostCareOpsLogsAgainAfterRecovery(t *testing.T) {
 	}
 	block()
 	logs := captureLog(t)
-	tick := f.loop(t)
-	tick()
-	tick() // the first pass after the start has ended
+	// Every change below happens while no pass runs (loop, tick): a pass
+	// that saw a half-made change would fail with another class.
+	tick := f.loop(t) // failed, logged
+	tick()            // failed again, not logged
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	tick()
-	f.waitOps(t, func(hostcare.RunningOps) bool { return true })
-	tick() // that pass has ended: nothing is writing
-	tick()
-	// A pass still running may put the file back before the mkdir: retry.
-	for end := time.Now().Add(time.Second); ; {
-		os.Remove(path)
-		err := os.Mkdir(path, 0o750)
-		if err == nil {
-			break
-		}
-		if time.Now().After(end) {
-			t.Fatal(err)
-		}
+	tick() // written: recovered
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	tick()
-	tick()
+	if _, err := hostcare.DecodeRunningOps(b, f.now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	block()
+	tick() // failed, logged again
+	tick() // failed again, not logged
 	if n := strings.Count(logs.String(), "host care"); n != 2 {
-		t.Fatalf("%d log lines, want 2", n)
+		t.Fatalf("%d log lines, want 2:\n%s", n, logs.String())
 	}
 }
 
