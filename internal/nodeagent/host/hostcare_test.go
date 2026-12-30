@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -682,25 +683,44 @@ func TestHostCareOffOrderMalformedIDIsUnseen(t *testing.T) {
 	}
 }
 
-// unitRec records every command; systemd-run answers err (or blocks
-// until ctx ends when block).
+// unitRec records every command; `systemctl show` answers state
+// ("" = inactive; showErr: systemctl fails), systemd-run answers out / err
+// (or blocks until ctx ends when block).
 type unitRec struct {
-	err   error
-	block bool
-	calls []Cmd
+	state   string
+	showErr bool
+	out     string
+	err     error
+	block   bool
+	calls   []Cmd
 }
 
 func (u *unitRec) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	u.calls = append(u.calls, c)
+	if c.Name == "systemctl" && len(c.Args) > 0 && c.Args[0] == "show" {
+		if u.showErr {
+			return nil, &ExitError{Name: "systemctl", Code: 1}
+		}
+		if u.state == "" {
+			return []byte("inactive\n"), nil
+		}
+		return []byte(u.state + "\n"), nil
+	}
 	if c.Name != "systemd-run" {
-		return nil, &ExitError{Name: c.Name, Code: 5} // "not loaded": ignored
+		return nil, nil
 	}
 	if u.block {
 		<-ctx.Done()
 		return nil, errors.New("systemd-run: signal: killed")
 	}
+	if u.out != "" {
+		return []byte(u.out), u.err
+	}
 	return []byte("out\n"), u.err
 }
+
+// hcShow is the ActiveState read's argv.
+const hcShow = "systemctl show -p ActiveState --value portcullis-nodeagent-hostcare.service"
 
 func (u *unitRec) argvs() []string {
 	var s []string
@@ -710,9 +730,9 @@ func (u *unitRec) argvs() []string {
 	return s
 }
 
-// R17: every hostcare call is the transient unit: a leftover stopped and
-// reset first, the exact systemd-run argv (nothing secret), stdin passed
-// through, the exit code unchanged.
+// R17 / R19: every hostcare call is the transient unit: the unit's state
+// read first (never a stop), the exact systemd-run argv (nothing secret),
+// stdin passed through, the exit code unchanged.
 func TestHostCareUnitArgvAndExitCodes(t *testing.T) {
 	r := newHCRig(t)
 	rec := &unitRec{err: &ExitError{Name: "systemd-run", Code: 6}}
@@ -722,15 +742,14 @@ func TestHostCareUnitArgvAndExitCodes(t *testing.T) {
 		t.Fatalf("%d %q", code, out)
 	}
 	want := []string{
-		"systemctl stop portcullis-nodeagent-hostcare.service",
-		"systemctl reset-failed portcullis-nodeagent-hostcare.service",
+		hcShow,
 		"systemd-run --wait --pipe --collect --quiet --unit=portcullis-nodeagent-hostcare -- " + r.p(HostCareBinary) + " enable --settings-stdin",
 	}
 	if got := rec.argvs(); !slices.Equal(got, want) {
 		t.Fatalf("argv\n%q\nwant\n%q", got, want)
 	}
-	if string(rec.calls[2].Stdin) != "doc" || rec.calls[2].Env != nil {
-		t.Fatalf("stdin %q env %q", rec.calls[2].Stdin, rec.calls[2].Env)
+	if string(rec.calls[1].Stdin) != "doc" || rec.calls[1].Env != nil {
+		t.Fatalf("stdin %q env %q", rec.calls[1].Stdin, rec.calls[1].Env)
 	}
 	for _, c := range []struct {
 		err  error
@@ -750,42 +769,166 @@ func TestHostCareUnitArgvAndExitCodes(t *testing.T) {
 	}
 }
 
-// R17: nodeagent's deadline ends first: the unit is stopped (systemctl on
-// its own deadline), the call failed.
-func TestHostCareUnitStoppedOnTimeout(t *testing.T) {
+const hcStop = "systemctl stop portcullis-nodeagent-hostcare.service"
+
+// R19 N1: a leftover unit still running (a nodeagent restarted mid-run,
+// a killed CLI) is busy: exit 6, nothing run, never stopped; a failed one
+// is reset, then the call runs; an unreadable state runs nothing.
+func TestHostCareUnitLeftoverStates(t *testing.T) {
 	r := newHCRig(t)
-	rec := &unitRec{block: true}
+	for _, st := range []string{"active", "activating", "deactivating", "reloading"} {
+		rec := &unitRec{state: st}
+		r.a.cfg.Run = rec
+		if _, code := r.a.hcCmd(context.Background(), "run"); code != 6 {
+			t.Errorf("%s: exit %d", st, code)
+		}
+		if got := rec.argvs(); !slices.Equal(got, []string{hcShow}) {
+			t.Errorf("%s: calls %q", st, got)
+		}
+	}
+	rec := &unitRec{state: "failed"}
 	r.a.cfg.Run = rec
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	if _, code := r.a.hcCmd(ctx, "run"); code == 0 {
-		t.Fatal("a timed-out call answered 0")
+	if _, code := r.a.hcCmd(context.Background(), "run"); code != 0 {
+		t.Fatalf("failed: exit %d", code)
 	}
 	got := rec.argvs()
-	if len(got) != 4 || got[3] != "systemctl stop portcullis-nodeagent-hostcare.service" {
-		t.Fatalf("calls %q", got)
+	if len(got) != 3 || got[0] != hcShow || got[1] != "systemctl reset-failed portcullis-nodeagent-hostcare.service" || !strings.HasPrefix(got[2], "systemd-run ") {
+		t.Fatalf("failed: calls %q", got)
 	}
-	// A call that ends in time stops nothing after it.
-	rec = &unitRec{}
+	for _, rec := range []*unitRec{{showErr: true}, {state: "weird"}} {
+		r.a.cfg.Run = rec
+		if _, code := r.a.hcCmd(context.Background(), "run"); code != 1 || len(rec.calls) != 1 {
+			t.Errorf("unreadable %+v: exit %d, calls %q", rec, code, rec.argvs())
+		}
+	}
+	// systemd-run's own "already exists" (a unit started meanwhile) is 6;
+	// its other failures are 1 and logged apart from hostcare's (N3).
+	rec = &unitRec{out: "Failed to start transient service unit: Unit portcullis-nodeagent-hostcare.service already exists.\n", err: &ExitError{Name: "systemd-run", Code: 1}}
 	r.a.cfg.Run = rec
-	r.a.hcCmd(context.Background(), "run")
-	if n := len(rec.argvs()); n != 3 {
-		t.Fatalf("calls %q", rec.argvs())
+	if _, code := r.a.hcCmd(context.Background(), "run"); code != 6 {
+		t.Fatalf("already exists: exit %d", code)
+	}
+	rec = &unitRec{out: "Failed to connect to bus: No such file or directory\n", err: &ExitError{Name: "systemd-run", Code: 1}}
+	r.a.cfg.Run = rec
+	if _, code := r.a.hcCmd(context.Background(), "run"); code != 1 {
+		t.Fatalf("no bus: exit %d", code)
+	}
+	if !strings.Contains(r.log.String(), "systemd-run itself failed (hostcare didn't run)") {
+		t.Fatalf("log %q", r.log.String())
+	}
+	n := strings.Count(r.log.String(), "systemd-run itself failed")
+	rec = &unitRec{out: "hostcare: prior.json is invalid\n", err: &ExitError{Name: "systemd-run", Code: 1}}
+	r.a.cfg.Run = rec
+	if _, code := r.a.hcCmd(context.Background(), "run"); code != 1 || strings.Count(r.log.String(), "systemd-run itself failed") != n {
+		t.Fatalf("hostcare's own exit 1 logged as systemd-run's: %d", code)
 	}
 }
 
-// R17: the loop's calls go through the unit, each after the leftover's
-// stop and reset.
+// R19 N1 through the callers: an active leftover makes the loop skip
+// the round, enable exit 6 before any change and disable exit 6 with
+// nothing removed — and nothing is stopped.
+func TestHostCareActiveLeftoverIsBusy(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.hc.set(func(h *fakeHC) { h.unitState = "active" })
+	before := r.hc.ran("run")
+	r.round()
+	if r.hc.ran("run") != before || r.nodeadm.count("POST /v1/hostcare/status") != 0 {
+		t.Fatalf("the round ran: %v %v", r.hc.subs(), r.nodeadm.paths())
+	}
+	code, out := r.disable()
+	if code != 6 || !strings.Contains(out, msgHostcareBusy) || !r.exists(HostCareDir) || !r.exists(HostCareBinary) {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if slices.Contains(r.hc.units(), "stop") {
+		t.Fatalf("a live unit was stopped: %q", r.hc.units())
+	}
+	r = newHCRig(t)
+	r.hc.set(func(h *fakeHC) { h.unitState = "activating" })
+	snap := r.snapshot()
+	code, out = r.enable(EnableOptions{})
+	if code != 6 || !strings.Contains(out, msgHostcareBusy) || r.snapshot() != snap || r.nodeadm.paths() != nil {
+		t.Fatalf("enable: %d %q %v", code, out, r.nodeadm.paths())
+	}
+}
+
+// R19 N2: the unit is stopped past the per-call timeout and when a CLI
+// enable / disable's own context ends; never when the service's context
+// ends (its shutdown), nor after a call that ended in time.
+func TestHostCareUnitStopOnlyOnTimeoutOrCLI(t *testing.T) {
+	r := newHCRig(t)
+	stops := func(rec *unitRec) int {
+		n := 0
+		for _, s := range rec.argvs() {
+			if s == hcStop {
+				n++
+			}
+		}
+		return n
+	}
+	// The per-call timeout.
+	r.a.cfg.HostCare.CallTimeout = 50 * time.Millisecond
+	rec := &unitRec{block: true}
+	r.a.cfg.Run = rec
+	if _, code := r.a.hcCmd(context.Background(), "run"); code == 0 || stops(rec) != 1 {
+		t.Fatalf("timeout: %d %q", code, rec.argvs())
+	}
+	r.a.cfg.HostCare.CallTimeout = time.Hour
+	// The service's context ends (nodeagent shutting down): left running.
+	rec = &unitRec{block: true}
+	r.a.cfg.Run = rec
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	if _, code := r.a.hcCmd(ctx, "run"); code == 0 || stops(rec) != 0 {
+		t.Fatalf("service shutdown: %d %q", code, rec.argvs())
+	}
+	cancel()
+	// A CLI's own context ends (Ctrl-C): stopped.
+	rec = &unitRec{block: true}
+	r.a.cfg.Run = rec
+	ctx, cancel = context.WithTimeout(withHostCareCLI(context.Background()), 50*time.Millisecond)
+	if _, code := r.a.hcCmd(ctx, "run"); code == 0 || stops(rec) != 1 {
+		t.Fatalf("CLI cancel: %d %q", code, rec.argvs())
+	}
+	cancel()
+	// In time: nothing after it.
+	rec = &unitRec{}
+	r.a.cfg.Run = rec
+	r.a.hcCmd(context.Background(), "run")
+	if stops(rec) != 0 || len(rec.calls) != 2 {
+		t.Fatalf("in time: %q", rec.argvs())
+	}
+	// Through the CLI entry point: Ctrl-C during disable's hostcare
+	// stops the unit.
+	r = newHCRig(t)
+	r.on()
+	gate := make(chan struct{})
+	r.hc.set(func(h *fakeHC) { h.gate = map[string]chan struct{}{"disable": gate}; h.entered = make(chan string, 4) })
+	ctx, cancel = context.WithCancel(context.Background())
+	done := make(chan int)
+	go func() { done <- r.a.HostCareDisable(ctx, io.Discard) }()
+	<-r.hc.entered
+	cancel()
+	if code := <-done; code == 0 {
+		t.Fatal("a cancelled disable answered 0")
+	}
+	if !slices.Contains(r.hc.units(), "stop") {
+		t.Fatalf("units %q", r.hc.units())
+	}
+	close(gate)
+}
+
+// R17 / R19: the loop's calls go through the unit, each after its state
+// read; nothing is stopped.
 func TestHostCareLoopCallsAreUnits(t *testing.T) {
 	r := newHCRig(t)
 	r.on()
 	r.round()
 	u := r.hc.units()
-	if len(u) == 0 || len(u)%3 != 0 {
+	if len(u) == 0 || len(u)%2 != 0 {
 		t.Fatalf("units %q", u)
 	}
-	for i := 0; i < len(u); i += 3 {
-		if !slices.Equal(u[i:i+3], []string{"stop", "reset-failed", "run"}) {
+	for i := 0; i < len(u); i += 2 {
+		if !slices.Equal(u[i:i+2], []string{"show", "run"}) {
 			t.Fatalf("units %q", u)
 		}
 	}
@@ -798,6 +941,9 @@ type unitShim struct{ t *testing.T }
 
 func (s unitShim) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	if c.Name == "systemctl" {
+		if len(c.Args) > 0 && c.Args[0] == "show" {
+			return []byte("inactive\n"), nil
+		}
 		return nil, nil
 	}
 	n := len(hcRunPrefix)

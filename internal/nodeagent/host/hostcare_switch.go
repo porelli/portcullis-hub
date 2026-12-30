@@ -25,6 +25,7 @@ type EnableOptions struct {
 // HostCareEnable is `nodeagent hostcare enable`: host care turned on from
 // off (on: "already on", exit 0; incomplete: exit 1; nothing changed).
 func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writer) int {
+	ctx = withHostCareCLI(ctx) // Ctrl-C stops the unit it started (R19)
 	say := func(s string) { fmt.Fprintln(out, s) }
 	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
 	if err != nil {
@@ -35,6 +36,13 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		return 1
 	}
 	defer rel()
+	// R19: an earlier hostcare unit still running (a killed CLI, a
+	// restarted nodeagent): busy before anything changes, so the cleanup
+	// of a failed enable never runs under it.
+	if hcUnitBusy[a.hcUnitState()] {
+		say(msgHostcareBusy)
+		return 6
+	}
 	state, err := a.hostCareState()
 	if err != nil {
 		say(err.Error())
@@ -181,6 +189,7 @@ func checkConfigStdin(b []byte, st State) error {
 // then (step 6 done, state.json readable) the window ended and the
 // local-off notice sent.
 func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
+	ctx = withHostCareCLI(ctx) // Ctrl-C stops the unit it started (R19)
 	say := func(s string) { fmt.Fprintln(out, s) }
 	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
 	if err != nil {

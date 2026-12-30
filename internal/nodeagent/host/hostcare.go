@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,6 +96,9 @@ type HostCareDeps struct {
 	// BootWait bounds the post-boot wait for node_ready (15 min), BootPoll
 	// its GET interval (10 s).
 	BootWait, BootPoll time.Duration
+	// CallTimeout bounds one hostcare call (2 h; hostcare caps a package
+	// install at 30 min itself): past it the unit is stopped (R19).
+	CallTimeout time.Duration
 	// Mountinfo is the mount table the leftover removal reads
 	// (/proc/self/mountinfo; never under Config.Root).
 	Mountinfo string
@@ -112,6 +116,7 @@ func (d *HostCareDeps) defaults() {
 	def(&d.LockWait, 60*time.Second)
 	def(&d.BootWait, 15*time.Minute)
 	def(&d.BootPoll, 10*time.Second)
+	def(&d.CallTimeout, 2*time.Hour)
 	if d.Mountinfo == "" {
 		d.Mountinfo = "/proc/self/mountinfo"
 	}
@@ -275,30 +280,100 @@ const hcUnit = "portcullis-nodeagent-hostcare"
 // hcUnitStopWait bounds the systemctl calls around a hostcare unit.
 const hcUnitStopWait = 2 * time.Minute
 
+// hcCLIKey marks a CLI enable / disable's context: when it ends (Ctrl-C)
+// the unit it started is stopped (R19). The service's context is never
+// marked: its shutdown leaves a running hostcare alone.
+type hcCLIKey struct{}
+
+func withHostCareCLI(ctx context.Context) context.Context {
+	return context.WithValue(ctx, hcCLIKey{}, true)
+}
+
+// errHCCallTimeout is the per-call timeout's cause.
+var errHCCallTimeout = errors.New("the hostcare call took longer than its limit")
+
+// hcRunFailPrefixes are systemd-run's own failure lines (hostcare didn't
+// run): told apart from hostcare's exit 1 in the log (R19 N3).
+var hcRunFailPrefixes = []string{"Failed to start transient service unit", "Failed to connect to bus", "Failed to create bus connection"}
+
 // hcCmd runs `hostcare <sub> [args]` (fixed subcommands only, nothing
 // secret) as the transient systemd unit hcUnit (R17): hostcare gets the
 // same unsandboxed root environment a Docker-host timer gives it, not the
-// nodeagent unit's sandbox. Callers hold the host-care lock, so a unit of
-// that name is a leftover (a nodeagent that died mid-call): stopped and
-// reset first. `systemd-run --wait` exits with the unit's exit code (6
-// busy comes through). When ctx ends first, the unit is stopped.
+// nodeagent unit's sandbox. The unit can outlive the process that started
+// it (a nodeagent restarted mid-run, a killed CLI), so it is never stopped
+// before a run (R19): its ActiveState decides — active, activating,
+// deactivating, reloading (or maintenance, refreshing) is busy: exit 6,
+// nothing run, hostcare's own lock rule; failed is reset first; inactive
+// runs; anything else or an unreadable state runs nothing (exit 1).
+// `systemd-run --wait` exits with the unit's exit code (6 busy comes
+// through); its "already exists" refusal is 6 too. The unit is stopped
+// only past CallTimeout or when a CLI's own context ends.
 func (a *Agent) hcCmd(ctx context.Context, args ...string) ([]byte, int) {
 	return a.hcCmdIn(ctx, nil, args...)
 }
 
 // hcCmdIn is hcCmd with stdin (passed through by --pipe).
 func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]byte, int) {
-	a.hcUnitCtl("stop")
-	a.hcUnitCtl("reset-failed")
+	switch st := a.hcUnitState(); {
+	case st == "inactive":
+	case st == "failed":
+		a.hcUnitCtl("reset-failed")
+	case hcUnitBusy[st]:
+		a.log.Info("host care: a hostcare unit is still running (started before): it runs on, nothing more is started", "state", st)
+		return []byte("hostcare is busy: an earlier run is still going\n"), 6
+	default:
+		a.log.Warn("host care: the hostcare unit's state is unreadable: nothing was run", "state", st)
+		return []byte("the hostcare unit's state is unreadable: nothing was run\n"), 1
+	}
+	cctx, cancel := context.WithTimeoutCause(ctx, a.cfg.HostCare.CallTimeout, errHCCallTimeout)
+	defer cancel()
 	argv := append([]string{"--wait", "--pipe", "--collect", "--quiet", "--unit=" + hcUnit, "--", a.fs.p(HostCareBinary)}, args...)
-	out, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemd-run", Args: argv, Stdin: stdin})
-	if ctx.Err() != nil {
-		a.hcUnitCtl("stop")
+	out, err := a.cfg.Run.Run(cctx, Cmd{Name: "systemd-run", Args: argv, Stdin: stdin})
+	if cctx.Err() != nil {
+		timedOut := errors.Is(context.Cause(cctx), errHCCallTimeout)
+		if cli, _ := ctx.Value(hcCLIKey{}).(bool); timedOut || cli {
+			a.log.Warn("host care: the hostcare call ended early: its unit is stopped", "timeout", timedOut)
+			a.hcUnitCtl("stop")
+		}
 		if err == nil {
-			err = ctx.Err()
+			err = cctx.Err()
+		}
+		return out, exitCode(err)
+	}
+	var ee *ExitError
+	if err != nil && !errors.As(err, &ee) {
+		a.log.Warn("host care: systemd-run itself failed (hostcare didn't run)", "err", err.Error())
+		return out, 1
+	}
+	if err != nil {
+		for _, p := range hcRunFailPrefixes {
+			if !bytes.Contains(out, []byte(p)) {
+				continue
+			}
+			if bytes.Contains(out, []byte("already exists")) || bytes.Contains(out, []byte("already loaded")) {
+				a.log.Info("host care: a hostcare unit started meanwhile: busy")
+				return out, 6
+			}
+			a.log.Warn("host care: systemd-run itself failed (hostcare didn't run)", "exit", ee.Code, "out", string(trimNL(out)))
+			return out, 1
 		}
 	}
 	return out, exitCode(err)
+}
+
+// hcUnitBusy are the ActiveStates of a unit still running.
+var hcUnitBusy = map[string]bool{"active": true, "activating": true, "deactivating": true, "reloading": true, "maintenance": true, "refreshing": true}
+
+// hcUnitState is the unit's ActiveState ("" when systemctl fails): a
+// unit that was never loaded is inactive.
+func (a *Agent) hcUnitState() string {
+	ctx, cancel := context.WithTimeout(context.Background(), hcUnitStopWait)
+	defer cancel()
+	out, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"show", "-p", "ActiveState", "--value", hcUnit + ".service"}})
+	if err != nil {
+		return ""
+	}
+	return string(bytes.TrimSpace(out))
 }
 
 // hcUnitCtl runs `systemctl <verb> hcUnit.service` on its own deadline

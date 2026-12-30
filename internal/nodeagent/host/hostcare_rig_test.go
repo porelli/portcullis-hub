@@ -241,9 +241,11 @@ type fakeHC struct {
 	leaveTree bool
 	// hook runs first on every hostcare call.
 	hook func(sub string)
-	// unit lists the unit calls in order: systemctl's verb, or "run" for
-	// a systemd-run.
-	unit []string
+	// unit lists the unit calls in order: systemctl's verb ("show" for
+	// the ActiveState read), or "run" for a systemd-run; unitState is what
+	// the read answers ("" = inactive).
+	unit      []string
+	unitState string
 }
 
 func (h *fakeHC) units() []string {
@@ -261,6 +263,16 @@ func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
 		h.unit = append(h.unit, c.Args[0])
 		h.mu.Unlock()
 		return nil, nil
+	}
+	if c.Name == "systemctl" && slices.Equal(c.Args, []string{"show", "-p", "ActiveState", "--value", hcUnit + ".service"}) {
+		h.mu.Lock()
+		h.unit = append(h.unit, "show")
+		st := h.unitState
+		h.mu.Unlock()
+		if st == "" {
+			st = "inactive"
+		}
+		return []byte(st + "\n"), nil
 	}
 	if c.Name != "systemd-run" {
 		return h.next.Run(ctx, c)
