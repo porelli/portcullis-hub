@@ -477,6 +477,11 @@ for (const theme of ['dark', 'light'] as const) {
       await expectReadOnly(page.locator('[data-access-actions]').getByRole('button', { name: 'New grant…' }));
       await body(page, 'grants').getByRole('button', { name: 'Edit web-admins…' }).click();
       const sheet = page.locator('[data-ssh-grant-form]');
+      // The Hub's check (web-admins has full sudo) answers first: its note
+      // and the typed field go in above the buttons and move Preview down,
+      // so a click sent before it can land where Preview no longer is.
+      await expect(sheet.locator('[data-ssh-privileged]')).toBeVisible();
+      await expect(sheet.locator('[data-ssh-confirm]')).toBeVisible();
       await sheet.getByRole('button', { name: 'Preview' }).click();
       await expect(sheet.locator('[data-ssh-preview]')).toContainText('Who could reach what with this grant');
       await expectReadOnly(sheet.getByRole('button', { name: 'Save', exact: true }));
