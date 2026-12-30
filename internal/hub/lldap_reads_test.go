@@ -254,9 +254,17 @@ func TestGateResyncBound(t *testing.T) {
 	}
 }
 
-// wholeOnlyPeople hides the narrow read: the VPN loop reads the whole
-// directory, as before 2026-12-30.
+// wholeOnlyPeople answers the narrow read from a whole one: the VPN loop
+// reads the whole directory, as before 2026-12-30.
 type wholeOnlyPeople struct{ People }
+
+func (p wholeOnlyPeople) GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error) {
+	m, err := p.Membership(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return m.Narrowed(group), nil
+}
 
 // TestLLDAPReadsPerMinute measures one minute of the Hub's directory
 // readers on a fake clock: the VPN tick (5 s), the VPN expiry pass
@@ -387,5 +395,41 @@ func TestGateResyncThroughSharedRead(t *testing.T) {
 	waitFor(t, 5*time.Second, "more resync checks", func() bool { return ll.Reads()["users"] >= n+3 })
 	if gate1, err := os.Stat(gatePath); err != nil || !os.SameFile(gate0, gate1) {
 		t.Errorf("an unchanged directory rewrote the gate file (%v)", err)
+	}
+}
+
+// No owner snapshot yet (the first read since the start fails): nothing
+// is published — a publish without one would let every device through.
+func TestVPNNoSnapshotNoPublish(t *testing.T) {
+	v := newDeviceFixture(t, nil)
+	p := v.people
+	p.addGroup("vpn_users", "alice", "bob")
+	v.h.mu.Lock()
+	v.h.st.VPN.UsersGroup = "vpn_users"
+	v.h.mu.Unlock()
+	ctx := context.Background()
+	for i, u := range []string{"alice", "bob"} {
+		if _, err := v.h.AddVPNDevice(ctx, u, "laptop", keyOf(byte(2+i)), okProof); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.removeMember("vpn_users", "bob")
+	v.h.TriggerVPNPublish()
+	if got := vpnDeviceUsers(t, v); !slices.Equal(got, []string{"alice"}) {
+		t.Fatalf("devices = %v", got)
+	}
+	// As after a restart: no snapshot, and the directory fails.
+	v.h.vpnrt.mu.Lock()
+	v.h.vpnrt.members = nil
+	v.h.vpnrt.mu.Unlock()
+	p.set(func(p *fakePeople) { p.err = errors.New("lldap down") })
+	v.h.TriggerVPNPublish()
+	if got := vpnDeviceUsers(t, v); !slices.Equal(got, []string{"alice"}) {
+		t.Fatalf("devices published without an owner snapshot = %v, want alice's only (unchanged)", got)
+	}
+	p.set(func(p *fakePeople) { p.err = nil })
+	v.h.TriggerVPNPublish()
+	if got := vpnDeviceUsers(t, v); !slices.Equal(got, []string{"alice"}) {
+		t.Fatalf("devices once the directory is back = %v", got)
 	}
 }

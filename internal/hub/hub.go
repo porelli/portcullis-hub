@@ -287,6 +287,11 @@ type Groups interface {
 // holding mu (lock order: directory s.mu → Hub.mu).
 type People interface {
 	Membership(ctx context.Context, now time.Time) (*directory.Membership, error)
+	// GroupMembership is Membership narrowed to one group's members (every
+	// user for ""), read now — never a shared recent read — with the same
+	// answer for "member, not expired, which uuid" (the VPN owner check,
+	// directory.Service.GroupMembership).
+	GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error)
 	PrivilegeProblem(ctx context.Context, group string) (string, error)
 }
 

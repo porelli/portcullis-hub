@@ -512,16 +512,10 @@ func (h *Hub) vpnMembership(ctx context.Context) (*directory.Membership, error) 
 	return p.Membership(ctx, h.vpnrt.now())
 }
 
-// groupPeople is the directory's narrow read (directory.Service).
-type groupPeople interface {
-	GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error)
-}
-
 // vpnOwners reads what the owner check needs for VPN users group group
 // (vpnUserOK and the uuid; never under mu): only that group — every LLDAP
 // user's id and uuid for "" — read now, never a shared recent read
-// (directory.GroupMembership: exactly Membership's answer for that
-// group). A directory without the narrow read gives its Membership.
+// (People.GroupMembership: exactly Membership's answer for that group).
 func (h *Hub) vpnOwners(ctx context.Context, group string) (*directory.Membership, error) {
 	h.mu.RLock()
 	p := h.people
@@ -529,10 +523,7 @@ func (h *Hub) vpnOwners(ctx context.Context, group string) (*directory.Membershi
 	if p == nil {
 		return nil, errors.New("the directory isn't connected")
 	}
-	if gp, ok := p.(groupPeople); ok {
-		return gp.GroupMembership(ctx, group, h.vpnrt.now())
-	}
-	return p.Membership(ctx, h.vpnrt.now())
+	return p.GroupMembership(ctx, group, h.vpnrt.now())
 }
 
 // vpnHasDevices: any device the owner check guards — a built-in device,

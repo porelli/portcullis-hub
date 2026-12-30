@@ -46,8 +46,8 @@ func (h *Hub) TriggerVPNPublish() {
 		h.mu.RLock()
 		hasPeople := h.people != nil
 		h.mu.RUnlock()
-		if hasPeople {
-			h.refreshVPNOwners(context.Background())
+		if hasPeople && !h.refreshVPNOwners(context.Background()) {
+			return // devices, and the directory never read: nothing is published
 		}
 		h.publishVPNRetrying()
 	})
@@ -60,25 +60,32 @@ func (h *Hub) TriggerVPNPublish() {
 // left out until the next publish reads (every tick: ≤ 5 s). Devices:
 // the VPN users group only, read now (vpnOwners), so a removal made
 // straight in LLDAP is cut off at the next tick. A failed read keeps the
-// last snapshot (never wider than what is published).
-func (h *Hub) refreshVPNOwners(ctx context.Context) {
+// last snapshot (never wider than what is published); false when there
+// is none yet (a start with LLDAP down): the caller then publishes
+// nothing — the file on disk stays, never one without the owner check.
+func (h *Hub) refreshVPNOwners(ctx context.Context) bool {
 	if !h.vpnHasDevices() {
 		h.vpnrt.mu.Lock()
 		h.vpnrt.members = &directory.Membership{Users: map[string]map[string]int{}, Groups: map[string]directory.MemberGroup{}, Expired: map[string]map[string]bool{}, UUIDs: map[string]string{}}
 		h.vpnrt.mu.Unlock()
-		return
+		return true
 	}
 	h.mu.RLock()
 	group := h.st.VPN.UsersGroup
 	h.mu.RUnlock()
 	m, err := h.vpnOwners(ctx, group)
-	if err != nil {
-		log.Printf("vpn: the directory is unavailable (%v): the last snapshot is used", err)
-		return
-	}
 	h.vpnrt.mu.Lock()
+	defer h.vpnrt.mu.Unlock()
+	if err != nil {
+		if h.vpnrt.members == nil {
+			log.Printf("vpn: the directory is unavailable (%v): %s not published until it can be read", err, vpn.FileName)
+			return false
+		}
+		log.Printf("vpn: the directory is unavailable (%v): the last snapshot is used", err)
+		return true
+	}
 	h.vpnrt.members = m
-	h.vpnrt.mu.Unlock()
+	return true
 }
 
 // Publish retries (I3): a failed write is tried again with backoff (each

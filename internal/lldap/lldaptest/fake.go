@@ -68,13 +68,14 @@ type Server struct {
 	// reads: GraphQL reads by kind ("users", "groups", "group" — one
 	// group by id —, "users-narrow", "groups-narrow"); see Reads.
 	reads map[string]int
-	// OnEdit, if set, is called after every change, before the client
-	// has the answer (it must not call the fake): a GraphQL mutation and
-	// the edit helpers (AddUser, AddGroup,
-	// AddMember, RemoveMember). Tests that edit LLDAP behind the Hub's
-	// back point it at directory.Service.Invalidate, so their next read
-	// isn't the shared recent one (the 5 s window, contract §15.4). Set
-	// it before the fake is used.
+	// OnEdit, if set, is called (outside the fake's lock) after each
+	// edit made with the helpers AddUser, AddGroup, AddMember and
+	// RemoveMember — edits behind the Hub's back, as LLDAP's own UI would
+	// make them; never for the GraphQL mutations the Hub sends, so a Hub
+	// write that doesn't drop the directory's shared read stays visible
+	// to the tests. Tests point it at directory.Service.Invalidate so
+	// their next read isn't the shared recent one (the 5 s window,
+	// contract §15.4). Set it before the fake is used.
 	OnEdit func()
 }
 
@@ -316,9 +317,6 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			Variables map[string]interface{} `json:"variables"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		if strings.HasPrefix(strings.TrimSpace(req.Query), "mutation") {
-			defer s.edited() // under s.mu, before the answer is sent
-		}
 		data, err := s.graphql(user, req.Query, req.Variables)
 		if err != nil {
 			json.NewEncoder(w).Encode(map[string]interface{}{"data": nil, "errors": []map[string]string{{"message": err.Error()}}})

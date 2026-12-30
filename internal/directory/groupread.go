@@ -181,3 +181,28 @@ func (s *Service) readGroup(ctx context.Context, gr GroupReader, name string) (l
 	}
 	return g, true, nil
 }
+
+// Narrowed is m as GroupMembership(group) answers it: group's members
+// only (every user for ""), their uuids and that group's expiries.
+func (m *Membership) Narrowed(group string) *Membership {
+	out := &Membership{Users: map[string]map[string]int{}, Groups: map[string]MemberGroup{}, Expired: map[string]map[string]bool{}, UUIDs: map[string]string{}}
+	for u, gs := range m.Users {
+		id, in := gs[group]
+		switch {
+		case group == "":
+			out.Users[u] = map[string]int{}
+		case in:
+			out.Users[u] = map[string]int{group: id}
+		default:
+			continue
+		}
+		out.UUIDs[u] = m.UUIDs[u]
+		if group != "" && m.Expired[u][group] {
+			out.Expired[u] = map[string]bool{group: true}
+		}
+	}
+	if g, ok := m.Groups[group]; ok {
+		out.Groups[group] = g
+	}
+	return out
+}

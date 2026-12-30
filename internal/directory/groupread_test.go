@@ -1,7 +1,9 @@
 package directory_test
 
 import (
+	"context"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,5 +190,111 @@ func TestGroupMembershipReadsNow(t *testing.T) {
 	}
 	if m, err = e.svc.GroupMembership(ctx, "vpn_users", now); err != nil || len(m.Users) != 0 {
 		t.Fatalf("deleted group = %+v, %v", m, err)
+	}
+}
+
+// writeCheck records every LLDAP write made outside a mutation bracket.
+type writeCheck struct {
+	directory.Directory
+	svc     *directory.Service
+	mu      sync.Mutex
+	writes  int
+	outside []string
+}
+
+func (w *writeCheck) note(op string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.writes++
+	if !w.svc.MutatingForTest() {
+		w.outside = append(w.outside, op)
+	}
+}
+
+func (w *writeCheck) CreateUser(ctx context.Context, id, email, dn string) error {
+	w.note("CreateUser")
+	return w.Directory.CreateUser(ctx, id, email, dn)
+}
+func (w *writeCheck) UpdateUser(ctx context.Context, id string, email, dn *string) error {
+	w.note("UpdateUser")
+	return w.Directory.UpdateUser(ctx, id, email, dn)
+}
+func (w *writeCheck) DeleteUser(ctx context.Context, id string) error {
+	w.note("DeleteUser")
+	return w.Directory.DeleteUser(ctx, id)
+}
+func (w *writeCheck) CreateGroup(ctx context.Context, name string) (int, error) {
+	w.note("CreateGroup")
+	return w.Directory.CreateGroup(ctx, name)
+}
+func (w *writeCheck) DeleteGroup(ctx context.Context, id int) error {
+	w.note("DeleteGroup")
+	return w.Directory.DeleteGroup(ctx, id)
+}
+func (w *writeCheck) AddUserToGroup(ctx context.Context, user string, group int) error {
+	w.note("AddUserToGroup")
+	return w.Directory.AddUserToGroup(ctx, user, group)
+}
+func (w *writeCheck) RemoveUserFromGroup(ctx context.Context, user string, group int) error {
+	w.note("RemoveUserFromGroup")
+	return w.Directory.RemoveUserFromGroup(ctx, user, group)
+}
+func (w *writeCheck) SetPassword(ctx context.Context, user, pw string) error {
+	w.note("SetPassword")
+	return w.Directory.SetPassword(ctx, user, pw)
+}
+func (w *writeCheck) AddUserAttribute(ctx context.Context, name string, isList bool) error {
+	w.note("AddUserAttribute")
+	return w.Directory.AddUserAttribute(ctx, name, isList)
+}
+func (w *writeCheck) DeleteUserAttribute(ctx context.Context, name string) error {
+	w.note("DeleteUserAttribute")
+	return w.Directory.DeleteUserAttribute(ctx, name)
+}
+func (w *writeCheck) SetUserAttributes(ctx context.Context, user string, set map[string][]string, remove []string) error {
+	w.note("SetUserAttributes")
+	return w.Directory.SetUserAttributes(ctx, user, set, remove)
+}
+
+// Every LLDAP write the directory makes is inside a mutation bracket,
+// which moves the load generation: no Hub-made change is ever served
+// from the shared recent read (contract §15.4 "Directory reads").
+func TestLLDAPWritesInsideMutations(t *testing.T) {
+	e, store := evalEnv(t)
+	w := &writeCheck{Directory: e.svc.LLDAP, svc: e.svc}
+	e.svc.LLDAP = w
+	now := time.Now().UTC()
+	must := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	_, err := e.svc.CreateUser(ctx, asRoot, directory.CreateRequest{Username: "zed", Email: "zed@example.org", DisplayName: "Zed", Onboarding: "password", Generate: true})
+	must("CreateUser", err)
+	must("UpdateUser", e.svc.UpdateUser(ctx, asRoot, "bob", strptr("bob2@example.org"), nil))
+	must("SetDetails", e.svc.SetDetails(ctx, asRoot, "bob", map[string][]string{"city": {"Rome"}}))
+	_, err = e.svc.CreateGroup(ctx, asRoot, "team")
+	must("CreateGroup", err)
+	must("AddMember", e.svc.AddMember(ctx, asRoot, "team", directory.MemberAdd{Username: "bob"}))
+	_, err = e.svc.RemoveMember(ctx, asRoot, "team", "bob")
+	must("RemoveMember", err)
+	setRule(t, store, "milan", `city = "Milan"`)
+	evaluate(t, e, now)
+	must("CreateField", e.svc.CreateField(ctx, asRoot, directory.Field{Name: "dept", Label: "Dept", Kind: directory.FieldKindText}))
+	must("DeleteField", e.svc.DeleteField(ctx, asRoot, "dept", "dept"))
+	_, err = e.svc.SetPassword(ctx, asRoot, "carol", "", true, "")
+	must("SetPassword", err)
+	_, err = e.svc.DeleteGroup(ctx, asRoot, "team", "team")
+	must("DeleteGroup", err)
+	_, err = e.svc.DeleteUser(ctx, asRoot, "zed", "zed")
+	must("DeleteUser", err)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.writes < 10 {
+		t.Fatalf("only %d LLDAP writes seen", w.writes)
+	}
+	if len(w.outside) != 0 {
+		t.Fatalf("LLDAP writes outside a mutation (never dropping the shared read): %v", w.outside)
 	}
 }
