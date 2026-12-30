@@ -641,3 +641,44 @@ func TestHostCareLocalDisableWithoutStateJSON(t *testing.T) {
 		}
 	}
 }
+
+// R48 m2: the procedure checks the hostcare unit before step 0, for every
+// caller (the local disable, an off order, the loop's finish of an
+// incomplete node). A unit still running is 6 and an unreadable unit
+// state is 1, with nothing changed: no marker, no download (the binary is
+// missing, so step 1 would fetch it), no removal, no hostcare call.
+func TestHostCareDisableBusyUnitChangesNothing(t *testing.T) {
+	for _, c := range []struct {
+		unit string
+		code int
+	}{{"active", 6}, {"deactivating", 6}, {"weird", 1}} {
+		// The local disable.
+		r := newHCRig(t)
+		r.on()
+		os.Remove(r.p(HostCareBinary))
+		r.hc.set(func(h *fakeHC) { h.unitState = c.unit })
+		before := r.snapshot()
+		code, out := r.disable()
+		if code != c.code || r.snapshot() != before || r.exists(hcDisabling) || r.hc.subs() != nil || r.nodeadm.paths() != nil {
+			t.Fatalf("%s: disable %d %q, calls %v %v", c.unit, code, out, r.hc.subs(), r.nodeadm.paths())
+		}
+		if c.code == 6 && !strings.Contains(out, msgHostcareBusy) {
+			t.Fatalf("%s: %q", c.unit, out)
+		}
+		// The loop's finish of the incomplete node (the binary is missing).
+		r.round()
+		if r.snapshot() != before || r.exists(hcDisabling) || r.hc.subs() != nil || r.nodeadm.paths() != nil {
+			t.Fatalf("%s: the loop's finish changed something: %v %v", c.unit, r.hc.subs(), r.nodeadm.paths())
+		}
+		// An off order on an on node: only the GET.
+		r = newHCRig(t)
+		r.on()
+		r.offOrder("0123456789abcdef")
+		r.hc.set(func(h *fakeHC) { h.unitState = c.unit })
+		before = r.snapshot()
+		r.round()
+		if r.snapshot() != before || r.exists(hcDisabling) || r.hc.subs() != nil || !slices.Equal(r.nodeadm.paths(), []string{"GET /v1/hostcare"}) {
+			t.Fatalf("%s: the off order changed something: %v %v", c.unit, r.hc.subs(), r.nodeadm.paths())
+		}
+	}
+}

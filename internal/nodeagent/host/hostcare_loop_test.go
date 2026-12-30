@@ -435,6 +435,177 @@ func TestHostCareMaintenanceFileRefreshedEachPollWhileGranted(t *testing.T) {
 	}
 }
 
+// holdGrant runs a round that gets nodeadm's grant and returns what the
+// service holds (the CLI runs in its own process: the test restores it).
+func (r *hcRig) holdGrant() *hcHeld {
+	r.t.Helper()
+	r.hc.set(func(h *fakeHC) { h.maint = "wanted" })
+	r.writeStatus(r.hc.status()) // wanted, whether a run is due or not
+	r.round()
+	r.a.hc.mu.Lock()
+	g := r.a.hc.grant
+	r.a.hc.mu.Unlock()
+	if g == nil || r.maintenance().State != "granted" {
+		r.t.Fatal("no grant held")
+	}
+	// hostcare no longer asks: only memory could write granted again.
+	r.hc.set(func(h *fakeHC) { h.maint = "none" })
+	r.writeStatus(r.hc.status())
+	return g
+}
+
+// restoreGrant puts the service's memory back after a CLI call in the
+// same test process (a separate process never touches it).
+func (r *hcRig) restoreGrant(g *hcHeld) {
+	r.a.hc.mu.Lock()
+	r.a.hc.grant, r.a.hc.maint = g, "granted"
+	r.a.hc.mu.Unlock()
+}
+
+// R46: a grant held by the service never survives a separate-process
+// disable and enable between two polls: the new HostCareDir (another
+// inode; the old one is held open, so it can't be reused) drops it, and
+// the next round writes no granted maintenance.json from memory.
+func TestHostCareGrantDroppedForNewHostCareDir(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	g := r.holdGrant()
+	old, err := os.Open(r.p(HostCareDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if code, out := r.disable(); code != 0 {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	if code, out := r.enable(EnableOptions{}); code != 0 {
+		t.Fatalf("enable: %d %q", code, out)
+	}
+	r.restoreGrant(g)
+	r.nodeadm.reset()
+	r.clk.add(5 * time.Minute)
+	r.ranRecently()
+	r.round()
+	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+		t.Fatalf("maintenance.json written from memory: %s", r.read(HostCareDir+"/"+hcMaintenanceFile))
+	}
+	r.a.hc.mu.Lock()
+	held := r.a.hc.grant
+	r.a.hc.mu.Unlock()
+	if held != nil || r.nodeadm.count("POST /v1/hostcare/maintenance") != 0 {
+		t.Fatalf("grant %+v, calls %v", held, r.nodeadm.paths())
+	}
+}
+
+// R46: a round that reads anything but on forgets the grant, so a
+// disable seen between two polls never leaves one for a later enable.
+// The same with an unreadable HostCareDir: the grant is dropped.
+func TestHostCareNotOnRoundForgetsGrant(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	g := r.holdGrant()
+	if code, out := r.disable(); code != 0 {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	r.restoreGrant(g)
+	r.round() // off
+	r.a.hc.mu.Lock()
+	held, maint := r.a.hc.grant, r.a.hc.maint
+	r.a.hc.mu.Unlock()
+	if held != nil || maint != "" {
+		t.Fatalf("the off round kept %+v %q", held, maint)
+	}
+	if code, out := r.enable(EnableOptions{}); code != 0 {
+		t.Fatalf("enable: %d %q", code, out)
+	}
+	r.clk.add(5 * time.Minute)
+	r.ranRecently()
+	r.round()
+	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+		t.Fatalf("maintenance.json written from memory: %s", r.read(HostCareDir+"/"+hcMaintenanceFile))
+	}
+	// An incomplete round forgets it too.
+	g = r.holdGrant()
+	r.write(hcDisabling, "", 0o600)
+	r.hc.setCodes("disable", 1) // the finish stops: the node stays incomplete
+	r.round()
+	r.a.hc.mu.Lock()
+	held = r.a.hc.grant
+	r.a.hc.mu.Unlock()
+	if held != nil {
+		t.Fatalf("the incomplete round kept %+v", held)
+	}
+	// The directory check alone: a grant stored for another inode.
+	r = newHCRig(t)
+	r.on()
+	g = r.holdGrant()
+	other := *g
+	other.ino++
+	r.restoreGrant(&other)
+	os.Remove(r.p(HostCareDir + "/" + hcMaintenanceFile))
+	r.clk.add(5 * time.Minute)
+	r.ranRecently()
+	r.round()
+	if r.exists(HostCareDir + "/" + hcMaintenanceFile) {
+		t.Fatal("a grant for another directory was written")
+	}
+}
+
+// R48 m6: a round whose GET failed posts no status, even after a run.
+func TestHostCareGetFailedPostsNoStatus(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.nodeadm.set(func(f *hcNodeadm) { f.down = true })
+	r.hc.set(func(h *fakeHC) { h.maint = "wanted" })
+	r.round()
+	if r.hc.ran("run") != 1 || r.nodeadm.count("POST /v1/hostcare/status") != 0 {
+		t.Fatalf("hostcare %v, nodeadm %v", r.hc.subs(), r.nodeadm.paths())
+	}
+}
+
+// R48 m7 (U3): an off node's round creates no lock file; with a pending
+// notice it sends only the notice.
+func TestHostCareOffRoundCreatesNoLockFile(t *testing.T) {
+	r := newHCRig(t)
+	r.round()
+	if r.exists(hcLockFile) || r.exists("/run") {
+		t.Fatal("an off round made the lock file")
+	}
+	r.write(hcOffPending, "", 0o600)
+	r.round()
+	if r.exists(hcLockFile) || !slices.Equal(r.nodeadm.paths(), []string{"POST /v1/hostcare/off"}) || r.exists(hcOffPending) {
+		t.Fatalf("calls %v", r.nodeadm.paths())
+	}
+}
+
+// R48 m8: status.json is read bounded, as a regular file and never
+// through a symlink: anything else is no status (nothing posted).
+func TestHostCareStatusReadNoSymlink(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	sf := r.p(HostCareDir + "/" + hcStatusFile)
+	real := r.p("/elsewhere-status.json")
+	if err := os.Rename(sf, real); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, sf); err != nil {
+		t.Fatal(err)
+	}
+	r.ranRecently()
+	r.round()
+	if r.nodeadm.count("POST /v1/hostcare/status") != 0 {
+		t.Fatalf("a symlinked status was posted: %v", r.nodeadm.paths())
+	}
+	os.Remove(sf)
+	big := strings.Repeat(" ", hostcare.MaxStatus+1)
+	r.write(HostCareDir+"/"+hcStatusFile, big, 0o600)
+	r.clk.add(time.Minute)
+	r.round()
+	if r.nodeadm.count("POST /v1/hostcare/status") != 0 {
+		t.Fatalf("an oversized status was posted: %v", r.nodeadm.paths())
+	}
+}
+
 // wanted_requests_window_then_runs.
 func TestHostCareWantedRequestsWindowThenRuns(t *testing.T) {
 	r := newHCRig(t)

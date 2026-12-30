@@ -822,6 +822,24 @@ func TestHostCareUnitLeftoverStates(t *testing.T) {
 	if _, code := r.a.hcCmd(context.Background(), "run"); code != 1 || strings.Count(r.log.String(), "systemd-run itself failed") != n {
 		t.Fatalf("hostcare's own exit 1 logged as systemd-run's: %d", code)
 	}
+	// R48 m1: only exit 1 and only the first line. hostcare's own busy 6
+	// whose later output names a bus or an existing unit stays 6, and
+	// hostcare's exit 1 with such a later line stays its own 1.
+	for _, c := range []struct {
+		out  string
+		code int
+	}{
+		{"hostcare: the package manager is busy\nFailed to connect to bus: No such file or directory\n", 6},
+		{"hostcare: step 2\nFailed to start transient service unit: Unit x.service already exists.\n", 6},
+		{"hostcare: apt said\nFailed to start transient service unit: Unit x.service already exists.\n", 1},
+		{"Failed to connect to bus: No such file or directory\n", 3},
+	} {
+		rec = &unitRec{out: c.out, err: &ExitError{Name: "systemd-run", Code: c.code}}
+		r.a.cfg.Run = rec
+		if _, code := r.a.hcCmd(context.Background(), "run"); code != c.code || strings.Count(r.log.String(), "systemd-run itself failed") != n {
+			t.Fatalf("%q exit %d: got %d", c.out, c.code, code)
+		}
+	}
 }
 
 // R19 N1 through the callers: an active leftover makes the loop skip

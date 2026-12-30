@@ -65,7 +65,7 @@ const (
 const (
 	msgAlreadyOn       = "host care is already on"
 	msgAlreadyOff      = "host care is already off"
-	msgIncomplete      = "an earlier enable or disable didn't finish; run sudo nodeagent hostcare disable"
+	msgIncomplete      = "an earlier enable or disable didn't finish; run sudo " + AgentBinary + " hostcare disable"
 	msgInstallHost     = "this is the install host: turn host care on with ./portcullis host enable"
 	msgHostcareBusy    = "hostcare is busy (another run holds its lock); try again"
 	msgRoundRunning    = "a host-care round is running; try again"
@@ -176,9 +176,9 @@ func (a *Agent) hostCareState() (HostCareState, error) {
 }
 
 // readBounded reads a regular file of at most max bytes (R18 M6: never
-// more than max+1 read).
+// more than max+1 read), never through a symlink at path itself.
 func (a *Agent) readBounded(path string, max int) ([]byte, error) {
-	f, err := os.OpenFile(a.fs.p(path), os.O_RDONLY|unix.O_NONBLOCK, 0) // a FIFO never blocks
+	f, err := os.OpenFile(a.fs.p(path), os.O_RDONLY|unix.O_NONBLOCK|unix.O_NOFOLLOW, 0) // a FIFO never blocks
 	if err != nil {
 		return nil, err
 	}
@@ -345,12 +345,15 @@ func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]by
 		a.log.Warn("host care: systemd-run itself failed (hostcare didn't run)", "err", err.Error())
 		return out, 1
 	}
-	if err != nil {
+	// R48 m1: systemd-run's own failure is its exit 1 with its message on
+	// the first line; hostcare's own output (any exit) never matches.
+	if err != nil && ee.Code == 1 {
+		first, _, _ := bytes.Cut(out, []byte("\n"))
 		for _, p := range hcRunFailPrefixes {
-			if !bytes.Contains(out, []byte(p)) {
+			if !bytes.HasPrefix(first, []byte(p)) {
 				continue
 			}
-			if bytes.Contains(out, []byte("already exists")) || bytes.Contains(out, []byte("already loaded")) {
+			if bytes.Contains(first, []byte("already exists")) || bytes.Contains(first, []byte("already loaded")) {
 				a.log.Info("host care: a hostcare unit started meanwhile: busy")
 				return out, 6
 			}

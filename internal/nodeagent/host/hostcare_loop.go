@@ -9,16 +9,20 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/jsonstrict"
 	na "github.com/portcullis/hub/internal/nodeagent"
 )
 
 // The host-care loop (RunHostCare) and the post-boot check (PostBoot) on
-// a Kubernetes node (host-care plan 05 Task 4). Each round holds the
-// nodeagent host-care lock (a held lock skips the round) and reads the
-// node's state from disk first: off makes no request but a pending
-// notice, incomplete finishes the off, on carries host care.
+// a Kubernetes node (host-care plan 05 Task 4). Each round reads the
+// node's state from disk first, unlocked: off makes no request but a
+// pending notice and takes no lock (no lock file, U3). Otherwise it takes
+// the nodeagent host-care lock (a held lock skips the round) and reads the
+// state again: incomplete finishes the off, on carries host care. A round
+// that reads anything but on forgets the loop's memory (R46).
 
 // hcLoop is the loop's memory (one per process).
 type hcLoop struct {
@@ -31,10 +35,23 @@ type hcLoop struct {
 	maint    string    // maintenance.json's last state ("", granted, refused)
 }
 
-// hcHeld is a granted window.
+// hcHeld is a granted window, and the HostCareDir it was granted for
+// (R46: its dev and inode when the grant was stored; another directory,
+// made by a separate-process disable and enable, drops the grant).
 type hcHeld struct {
-	until time.Time
-	solo  bool
+	until    time.Time
+	solo     bool
+	dev, ino uint64
+}
+
+// hcDirID is HostCareDir's (dev, inode), not following a symlink; false
+// when it can't be read.
+func (a *Agent) hcDirID() (dev, ino uint64, ok bool) {
+	var st unix.Stat_t
+	if err := unix.Lstat(a.fs.p(HostCareDir), &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR {
+		return 0, 0, false
+	}
+	return uint64(st.Dev), uint64(st.Ino), true
 }
 
 // RunHostCare runs a round now and then every Poll until ctx ends; nothing
@@ -58,6 +75,16 @@ func (a *Agent) RunHostCare(ctx context.Context) {
 // hostCareRound is one round of the loop.
 func (a *Agent) hostCareRound(ctx context.Context) {
 	if _, err := a.readNodeState(); err != nil {
+		a.hcReset()
+		return
+	}
+	// R48 m7 (U3): the state is read unlocked first, so an off node's
+	// round creates no lock file; it only resends a pending notice.
+	if state, err := a.hostCareState(); err != nil || state == HostCareOff {
+		a.hcReset() // R46: a round that reads anything but on forgets
+		if err == nil {
+			a.hcPendingNotice(ctx)
+		}
 		return
 	}
 	rel, err := a.hcLock(ctx, 0)
@@ -66,6 +93,9 @@ func (a *Agent) hostCareRound(ctx context.Context) {
 	}
 	defer rel()
 	state, err := a.hostCareState()
+	if err != nil || state != HostCareOn {
+		a.hcReset() // R46
+	}
 	if err != nil {
 		return
 	}
@@ -126,9 +156,12 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 	if gerr == nil {
 		newReq = a.hcWriteInputs(ans, now)
 	}
+	// R46: a held grant is rewritten only into the HostCareDir it was
+	// granted for; another or an unreadable directory drops it.
+	dev, ino, dirOK := a.hcDirID()
 	a.hc.mu.Lock()
 	g := a.hc.grant
-	if g != nil && !g.until.After(now) {
+	if g != nil && (!g.until.After(now) || !dirOK || g.dev != dev || g.ino != ino) {
 		a.hc.grant, g = nil, nil
 	}
 	due := now.Sub(a.hc.lastRun) >= a.cfg.HostCare.RunEvery || newReq
@@ -154,7 +187,9 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 	a.hc.mu.Lock()
 	repost := now.Sub(a.hc.lastPost) >= a.cfg.HostCare.Repost
 	a.hc.mu.Unlock()
-	if ran || repost {
+	// R48 m6: a round whose GET failed posts no status (it didn't read
+	// whether an off order waits).
+	if gerr == nil && (ran || repost) {
 		if err := a.hcPostStatus(ctx); err != nil {
 			a.log.Warn("host care: the status isn't posted", "err", err.Error())
 		}
@@ -164,8 +199,10 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 			if !a.hcRunOnce(ctx) {
 				return
 			}
-			if err := a.hcPostStatus(ctx); err != nil {
-				a.log.Warn("host care: the status isn't posted", "err", err.Error())
+			if gerr == nil {
+				if err := a.hcPostStatus(ctx); err != nil {
+					a.log.Warn("host care: the status isn't posted", "err", err.Error())
+				}
 			}
 		}
 	}
@@ -247,17 +284,14 @@ func (a *Agent) hcReadStatus() (hostcare.Status, error) {
 }
 
 func (a *Agent) hcStatusBytes() ([]byte, hostcare.Status, error) {
-	f, err := os.Open(a.fs.p(HostCareDir + "/" + hcStatusFile))
-	if err != nil {
+	// R48 m8: bounded, no symlink, a regular file only.
+	b, err := a.readBounded(HostCareDir+"/"+hcStatusFile, hostcare.MaxStatus)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		return nil, hostcare.Status{}, errors.New("hostcare wrote no status")
+	case err != nil:
+		return nil, hostcare.Status{}, fmt.Errorf("hostcare's status can't be read: %v", unwrapPath(err))
 	}
-	defer f.Close()
-	b := make([]byte, hostcare.MaxStatus+1)
-	n, _ := readFull(f, b)
-	if n > hostcare.MaxStatus {
-		return nil, hostcare.Status{}, errors.New("hostcare's status is too large")
-	}
-	b = b[:n]
 	s, err := hostcare.DecodeStatus(b)
 	if err != nil {
 		return nil, hostcare.Status{}, fmt.Errorf("hostcare's status is invalid: %v", err)
@@ -335,8 +369,13 @@ func (a *Agent) hcMaintenanceOn(ctx context.Context) bool {
 		}
 		until = until.UTC()
 		m = hostcare.MaintenanceFile{V: 1, State: "granted", Until: &until, At: now, Solo: g.Solo}
+		// R46: held only with the HostCareDir it was granted for.
+		var held *hcHeld
+		if dev, ino, ok := a.hcDirID(); ok {
+			held = &hcHeld{until: until, solo: g.Solo, dev: dev, ino: ino}
+		}
 		a.hc.mu.Lock()
-		a.hc.grant = &hcHeld{until: until, solo: g.Solo}
+		a.hc.grant = held
 		a.hc.mu.Unlock()
 	case http.StatusConflict:
 		why := ans.text
@@ -484,17 +523,4 @@ func utcSecond(t time.Time) time.Time { return t.UTC().Truncate(time.Second) }
 func utcPtr(t time.Time) *time.Time {
 	u := utcSecond(t)
 	return &u
-}
-
-// readFull reads until b is full or EOF.
-func readFull(f *os.File, b []byte) (int, error) {
-	n := 0
-	for n < len(b) {
-		m, err := f.Read(b[n:])
-		n += m
-		if err != nil {
-			return n, err
-		}
-	}
-	return n, nil
 }

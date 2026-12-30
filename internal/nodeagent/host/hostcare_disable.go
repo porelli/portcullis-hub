@@ -34,6 +34,18 @@ func (a *Agent) hcDisable(ctx context.Context, haveState bool, say func(string))
 	if !a.present(HostCareDir) && !a.present(hcStateDir) && cfgMissing && binMissing && !a.present(hcDisabling) {
 		return disableResult{done: true}
 	}
+	// R48 m2 (as enable's R19 check): a hostcare unit still running is
+	// busy and an unreadable unit state fails, both before step 0 —
+	// no marker, no download, no removal (every caller).
+	switch st := a.hcUnitState(); {
+	case st == "inactive" || st == "failed":
+	case hcUnitBusy[st]:
+		say(msgHostcareBusy)
+		return disableResult{code: 6}
+	default:
+		say("the hostcare unit's state is unreadable: nothing was changed")
+		return disableResult{code: 1}
+	}
 	// Step 0: the disable-in-progress marker, kept until step 6 is done.
 	if err := a.writeMarker(hcDisabling); err != nil {
 		say(err.Error())
