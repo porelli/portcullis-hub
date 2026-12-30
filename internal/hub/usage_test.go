@@ -221,6 +221,11 @@ func TestUsageInspectEvery5Min(t *testing.T) {
 	}
 }
 
+// usageSecret is the value TestUsageNeverKeepsEnv hides. It has letters
+// outside [0-9a-f] so it can never turn up inside a hex pointer address
+// that %+v prints (flaky-tests #29: "abc" matched one, 0x…abc…).
+const usageSecret = "Zq-sekret-Wx"
+
 func TestUsageNeverKeepsEnv(t *testing.T) {
 	var logs syncBuffer
 	prev := log.Writer()
@@ -228,10 +233,10 @@ func TestUsageNeverKeepsEnv(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(prev) })
 	e := newUsageEnv(t, "a")
 	u := uunit("a1", "portcullis-a", "web", 1, "running")
-	u.Labels["io.example.secret"] = "SECRET_TOKEN=abc"
+	u.Labels["io.example.secret"] = "SECRET_TOKEN=" + usageSecret
 	e.setUnits(u)
-	e.rt.Infos = map[string]runtime.UnitInfo{"a1": {ID: "a1", Labels: map[string]string{"x": "SECRET_TOKEN=abc"}, Image: "SECRET_TOKEN=abc"}}
-	e.rt.StatsErr = map[string]error{"a1": errors.New("engine said SECRET_TOKEN=abc")}
+	e.rt.Infos = map[string]runtime.UnitInfo{"a1": {ID: "a1", Labels: map[string]string{"x": "SECRET_TOKEN=" + usageSecret}, Image: "SECRET_TOKEN=" + usageSecret}}
+	e.rt.StatsErr = map[string]error{"a1": errors.New("engine said SECRET_TOKEN=" + usageSecret)}
 	e.sweep()
 	e.rt.StatsErr = nil
 	e.stats("a1", 1, 1)
@@ -246,14 +251,14 @@ func TestUsageNeverKeepsEnv(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(b), "abc") {
+		if strings.Contains(string(b), usageSecret) {
 			t.Errorf("%s keeps the secret: %s", name, b)
 		}
-		if strings.Contains(fmt.Sprintf("%+v", v), "abc") {
+		if strings.Contains(fmt.Sprintf("%+v", v), usageSecret) {
 			t.Errorf("%s keeps the secret", name)
 		}
 	}
-	if strings.Contains(logs.String(), "abc") {
+	if strings.Contains(logs.String(), usageSecret) {
 		t.Errorf("the log keeps the secret: %s", logs.String())
 	}
 }
