@@ -14,6 +14,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/fsutil"
+	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/nodeadm"
 )
@@ -259,8 +260,59 @@ func HostHandler(h *hub.Hub) http.Handler {
 	if h.ClusterNodesMode() {
 		// Kubernetes only (§20: nothing of it on Docker or Podman; M6).
 		hostClusterNodes(mux, h)
+		hostHostCare(mux, h)
 	}
 	return mux
+}
+
+// hostHostCare is `hub hostcare …` (contract §21.16 "Hub control
+// socket"), the clients of `./portcullis host …` on the Kubernetes install
+// host: off only (there is no on, U2), the cluster's settings, the nodes'
+// status. Audited as the same actions as the Hub's routes, with the
+// operator's actor cli:<user>.
+func hostHostCare(mux *http.ServeMux, h *hub.Hub) {
+	mux.HandleFunc("POST /host/hostcare/off", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		var b struct {
+			Node  string `json:"node"`
+			Actor string `json:"actor"`
+		}
+		if !hostBody(w, r, &b, `{"node": "<id>"|"*", "actor": "cli:<user>"}`) {
+			return
+		}
+		if !hostcare.ValidCLIActor(b.Actor) {
+			http.Error(w, "the actor must be cli:<user>", http.StatusBadRequest)
+			return
+		}
+		if err := h.TurnOffHostCare(r.Context(), directory.Human(b.Actor), b.Node); err != nil {
+			hostErr(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("PUT /host/hostcare/settings", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		doc, err := io.ReadAll(http.MaxBytesReader(w, r.Body, hostBodyMax))
+		if err != nil {
+			http.Error(w, "the settings document is over 8 KiB", http.StatusBadRequest)
+			return
+		}
+		seq, err := h.SetClusterHostCareSettings(r.Context(), doc)
+		if err != nil {
+			hostErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]uint64{"seq": seq})
+	})
+	mux.HandleFunc("GET /host/hostcare", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		nodes, err := h.HostCareNodes(r.Context())
+		if err != nil {
+			hostErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]any{"nodes": nodes})
+	})
 }
 
 // hostClusterNodes are the cluster-node twins (contract §20.1; pre-flight

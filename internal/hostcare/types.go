@@ -113,6 +113,15 @@ func validActor(a string) bool {
 	return len(a) <= 64 && (reActorUser.MatchString(a) || reActorCLI.MatchString(a))
 }
 
+// ValidActor is §21.3's actor rule: an LLDAP username or cli:<user>.
+func ValidActor(a string) bool { return validActor(a) }
+
+// ValidCLIActor is §21.3's cli:<operator user> form only.
+func ValidCLIActor(a string) bool { return reActorCLI.MatchString(a) }
+
+// ValidZone is a status's tz rule (§21.6), for nodeadm's pinned zone.
+func ValidZone(z string) bool { return reTZ.MatchString(z) }
+
 // validateContent checks the settings content (§21.3), shared by a settings
 // document and a status's settings.effective. days: the length and values
 // (bad_days) before uniqueness (duplicate_day).

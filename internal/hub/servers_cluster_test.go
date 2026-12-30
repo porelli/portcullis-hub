@@ -26,6 +26,8 @@ import (
 // fakeNodeadm is nodeadm's internal API: a snapshot the test moves on,
 // the calls made, and refusals per call.
 type fakeNodeadm struct {
+	// fakeHostCare: nodeadm's host-care routes (hostcare_kube_test.go).
+	fakeHostCare
 	mu     sync.Mutex
 	snap   nodeadm.Snapshot
 	calls  []string

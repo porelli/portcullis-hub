@@ -29,6 +29,8 @@ import (
 // clusterNodeadm is nodeadm for the route tests: 3 healthy servers, codes
 // for whatever is asked, the calls recorded.
 type clusterNodeadm struct {
+	// clusterHostCare: nodeadm's host-care routes (hostcare_kube_test.go).
+	clusterHostCare
 	mu     sync.Mutex
 	calls  []string
 	nodes  []nodeadm.Node
