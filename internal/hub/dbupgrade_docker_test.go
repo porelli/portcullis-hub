@@ -84,6 +84,7 @@ func newDKEnv(t *testing.T) *dkEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	dkLiveWindows(t)
 	h.Init()
 	d.h = h
 	t.Cleanup(func() {

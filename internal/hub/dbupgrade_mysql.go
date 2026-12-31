@@ -188,3 +188,26 @@ func (h *Hub) rebuildService(ctx context.Context, id string, s dbupgrade.Service
 	p.Done(key)
 	return "", ctx.Err()
 }
+
+// emptyIndex empties a rebuilt engine's index volume in its old image
+// (the rollback's: the new server may have written a format the old one
+// refuses) as the index's owner uid:gid; an empty volume (owner 0:
+// nothing written) needs no job, and root is never used.
+func (h *Hub) emptyIndex(ctx context.Context, id string, s dbupgrade.ServicePlan, uid, gid int) error {
+	if uid == 0 {
+		return nil
+	}
+	img := s.FromImage
+	if img == "" {
+		return fmt.Errorf("no image of %s %s is recorded", dbupgrade.EngineName(s.Engine), s.From)
+	}
+	res, err := h.rtOf(id).RunJob(ctx, dbupgrade.RebuildJob(img, s.Engine, s.Volume, uid, gid, id), nil)
+	if err != nil {
+		return err
+	}
+	o := dbupgrade.ParseOutput(res.Output)
+	if res.ExitCode != 0 || o.Result != "ok" {
+		return fmt.Errorf("exit %d: %s", res.ExitCode, jobReason(o, o.Error, o.Refused))
+	}
+	return nil
+}
