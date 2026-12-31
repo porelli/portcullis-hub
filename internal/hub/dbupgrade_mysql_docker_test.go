@@ -94,6 +94,7 @@ func newDKMyEnv(t *testing.T, e dkMyEngine) *dkMyEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	dkLiveWindows(t)
 	h.Init()
 	d.h = h
 	t.Cleanup(func() {

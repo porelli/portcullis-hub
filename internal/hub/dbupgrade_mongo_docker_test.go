@@ -83,6 +83,7 @@ func newDKMongoEnv(t *testing.T) *dkMongoEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	dkLiveWindows(t)
 	h.Init()
 	d.h = h
 	t.Cleanup(func() {

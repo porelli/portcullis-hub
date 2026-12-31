@@ -16,14 +16,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/portcullis/hub/internal/dbupgrade"
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/docker"
 	"github.com/portcullis/hub/internal/fsutil"
-	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/runtime/kube"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
@@ -565,11 +563,14 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 			m.Upgraded, m.Superusers = map[string]bool{}, map[string]string{}
 		}
 		if dbupgrade.Rebuilt(s.Engine) {
+			// Touched from here: the new server writes its own index
+			// format, which the old one refuses, so a rollback empties
+			// the index again (rollbackDBUpgrade).
+			m.Upgraded[s.Service] = true
+			_ = h.writeDBMarker(id, m)
 			if key, err := h.rebuildService(ctx, id, s, owners[s.Service], p); err != nil {
 				return fail(key, err)
 			}
-			m.Upgraded[s.Service] = true
-			_ = h.writeDBMarker(id, m)
 			continue
 		}
 		if s.Engine != templates.EnginePostgres {
@@ -1046,8 +1047,10 @@ func (h *Hub) trialStart(ctx context.Context, id string, s dbupgrade.ServicePlan
 	return h.runPGJob(ctx, id, trial, owner, dbupgrade.CmdTrial, false, nil)
 }
 
-// verifyDBUpgrade checks the running engine's version (and that it
-// answers), then runs the db_upgraded hooks (contract §11.7 "verify").
+// verifyDBUpgrade is the final check (contract §13.19 "verify"): each
+// service's data record (not PostgreSQL's: its helper checked it), then
+// the server up, answering on the target major and staying up
+// (verifyServiceLive), then the db_upgraded hooks.
 func (h *Hub) verifyDBUpgrade(ctx context.Context, id string, plan dbupgrade.Plan, m *dbMarker) error {
 	h.mu.RLock()
 	v := h.findLocked(id)
@@ -1061,48 +1064,15 @@ func (h *Hub) verifyDBUpgrade(ctx context.Context, id string, plan dbupgrade.Pla
 	}
 	for _, s := range plan.Services {
 		if s.Engine != templates.EnginePostgres {
+			// The data's own record and the finished journal…
 			if err := h.verifyServerRunning(ctx, id, s); err != nil {
 				return err
 			}
-			continue
 		}
-		units, err := h.rtOf(id).List(ctx, runtime.Filter{Instance: id, Service: s.Service})
-		if err != nil {
-			return fmt.Errorf("listing %s: %w", s.Service, err)
-		}
-		var cid string
-		for _, u := range units {
-			if u.State == "running" {
-				cid = u.ID
-			}
-		}
-		if cid == "" {
-			return fmt.Errorf("%s isn't running", s.Service)
-		}
-		su := m.Superusers[s.Service]
-		if su == "" || strings.ContainsAny(su, "\x00\n") {
-			return fmt.Errorf("%s: the upgrade didn't name its superuser", s.Service)
-		}
-		var res *runtime.ExecResult
-		for i := 0; i < 15; i++ {
-			res, err = h.rtOf(id).Exec(ctx, cid, runtime.ExecInput{Cmd: []string{"psql", "-X", "-A", "-t", "-h", "/var/run/postgresql", "-U", su, "-d", "postgres", "-c", "select current_setting('server_version_num')::int / 10000"}, User: strconv.Itoa(m.Owners[s.Service][0]), Timeout: 30 * time.Second})
-			if err == nil && res.ExitCode == 0 {
-				break
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(2 * time.Second):
-			}
-		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", s.Service, err)
-		}
-		if res.ExitCode != 0 {
-			return fmt.Errorf("%s doesn't answer: %s", s.Service, clip(strings.TrimSpace(string(res.Output)), 300))
-		}
-		if got := strings.TrimSpace(string(res.Output)); got != s.To.String() {
-			return fmt.Errorf("%s runs %s %s, not %s", s.Service, dbupgrade.EngineName(s.Engine), got, s.To)
+		// …and the server up, answering as the app's user on the
+		// target major, and staying up (dbupgrade_live.go).
+		if err := h.verifyServiceLive(ctx, id, s, m); err != nil {
+			return err
 		}
 	}
 	// The template's checks (when: [db_upgraded]): every one must pass.
@@ -1189,6 +1159,23 @@ func (h *Hub) rollbackDBUpgrade(id string, p *Progress, why string) error {
 			return held(fmt.Errorf("reading %s: %w", s.Service, err))
 		}
 		pr, perr := dbupgrade.ReadProbeFor(s.Engine, files)
+		if dbupgrade.Rebuilt(s.Engine) {
+			// A derived index (no backup copy): once the op touched it,
+			// the new server may have written its own format into it
+			// (the final check ran it), which the old server refuses to
+			// start on. It is emptied again, in the old image as its
+			// owner, and the old server rebuilds it.
+			if !m.Upgraded[s.Service] {
+				continue
+			}
+			if perr != nil {
+				return held(fmt.Errorf("reading %s: %w", s.Service, perr))
+			}
+			if err := h.emptyIndex(ctx, id, s, pr.UID, pr.GID); err != nil {
+				return held(fmt.Errorf("emptying the index of %s for the old server: %w", s.Service, err))
+			}
+			continue
+		}
 		switch {
 		case perr == nil && pr.Journal == "" && (pr.Major == s.From || !dbupgrade.VersionRecorded(s.Engine)):
 			continue // untouched, or reversed

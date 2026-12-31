@@ -55,6 +55,7 @@ func newDBOpFixture(t *testing.T, files map[string]string) *dbOpFixture {
 	d.engine.addVolume(vikVol, "portcullis-vik", "vik-db-data", 70, fakeFile{Name: "PG_VERSION", Mode: 0600, UID: 70, GID: 70, Body: "17\n"}, fakeFile{Name: "base", Dir: true, Mode: 0700, UID: 70, GID: 70})
 	d.engine.addVolume("portcullis-vik_files", "portcullis-vik", "files", 1000, fakeFile{Name: "doc.txt", Mode: 0644, UID: 1000, GID: 1000, Body: "hello"})
 	setDataVersion(d.h, "vik", 17, pg17Img, "/var/lib/postgresql/data")
+	d.engine.fx().inspectListed = true
 	d.runner.upHook = func(project string) {
 		if project != "portcullis-vik" {
 			return
@@ -84,7 +85,7 @@ func newDBOpFixture(t *testing.T, files map[string]string) *dbOpFixture {
 		if slices.Contains(in.Cmd, "psql") {
 			d.mu.Lock()
 			defer d.mu.Unlock()
-			return &docker.ExecResult{Output: []byte(d.version + "\n")}, nil
+			return &docker.ExecResult{Output: []byte("1 " + d.version + "\n")}, nil
 		}
 		return &docker.ExecResult{Output: []byte("ok\n")}, nil
 	})

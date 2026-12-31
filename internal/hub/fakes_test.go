@@ -1672,16 +1672,19 @@ func (p *fakePeople) ServiceUser() string { return "portcullis-hub" }
 // minimal report of the mode. inspect answers InspectContainer by id;
 // secOpts is the daemon's SecurityOptions.
 type fixerFake struct {
-	fmu        sync.Mutex
-	specs      []docker.RunSpec
-	inputs     [][]byte // the drained In stream of each run (nil = none)
-	run        func(s docker.RunSpec, out func(io.Reader) error) (*docker.RunResult, error)
-	reports    map[string]string
-	inspect    map[string]docker.ContainerInfo
-	inspectErr error
-	inspected  []string
-	secOpts    []string
-	secErr     error
+	fmu     sync.Mutex
+	specs   []docker.RunSpec
+	inputs  [][]byte // the drained In stream of each run (nil = none)
+	run     func(s docker.RunSpec, out func(io.Reader) error) (*docker.RunResult, error)
+	reports map[string]string
+	inspect map[string]docker.ContainerInfo
+	// inspectListed: a listed container without an inspect entry answers
+	// its id alone (restart count 0, no start time).
+	inspectListed bool
+	inspectErr    error
+	inspected     []string
+	secOpts       []string
+	secErr        error
 	// dockerRoot / rootErr answer DockerRootDir ("" = /var/lib/docker).
 	dockerRoot string
 	rootErr    error
@@ -1733,10 +1736,30 @@ func (e *fakeEngine) InspectContainer(ctx context.Context, id string) (docker.Co
 		return docker.ContainerInfo{}, f.inspectErr
 	}
 	ci, ok := f.inspect[id]
+	if !ok && f.inspectListed {
+		e.mu.Lock()
+		for _, c := range e.containers {
+			if c.ID == id {
+				ci, ok = docker.ContainerInfo{ID: id, Labels: c.Labels}, true
+			}
+		}
+		e.mu.Unlock()
+	}
 	if !ok {
 		return docker.ContainerInfo{}, errNoSuchContainer
 	}
 	return ci, nil
+}
+
+// setInspect sets InspectContainer's answer for id.
+func (e *fakeEngine) setInspect(id string, ci docker.ContainerInfo) {
+	f := e.fx()
+	f.fmu.Lock()
+	defer f.fmu.Unlock()
+	if f.inspect == nil {
+		f.inspect = map[string]docker.ContainerInfo{}
+	}
+	f.inspect[id] = ci
 }
 
 func (e *fakeEngine) ListNetworks(ctx context.Context) ([]docker.Network, error) {
