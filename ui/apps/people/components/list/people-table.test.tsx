@@ -22,9 +22,13 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => {
   stubWide(true);
   serve('alice');
+  // Now is in 2026: the "until" dates in 2027 show their year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   push.mockReset();
   vi.unstubAllGlobals();
 });
