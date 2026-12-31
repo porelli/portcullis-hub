@@ -5,6 +5,7 @@
  * Plan 4 mockup's backups.html): the header (Backups, its status line from
  * the archives and the core backup; its primary action Back up an
  * instance…, useBackupNow, also the empty archives' button), the intro,
+ * what the sidebar's badge counts (<AttentionList>, data-attention-list),
  * then the core backup card
  * and the scheduled-backups card side by side from lg (stacked below), with
  * the instance archives under both. Each section reads its own query, so
@@ -19,6 +20,9 @@ import { Button, useQueryParam } from '@portcullis/ui';
 import { headerStatus, totals } from '../../lib/backups/model';
 import { useBackups, useCoreBackup } from '../../lib/backups/queries';
 import { useNow } from '../../lib/time/hub-time';
+import { backupsItems } from '../../lib/backups/badges';
+import { useNavCountsOnPage } from '../../lib/nav/queries';
+import { AttentionList } from '../shell/attention-list';
 import { ArchivesSection } from './archives-section';
 import { useBackupNow } from './backup-now-dialog';
 import { CoreCard } from './core-card';
@@ -36,6 +40,22 @@ function Status() {
     <p data-bk-status="" className="text-sm text-text-muted">
       {headerStatus(totals(list.data), c, now, false)}
     </p>
+  );
+}
+
+/**
+ * What the sidebar's Backups badge counts, one row each (the same read):
+ * the core backup's row jumps to its card here, a skipped schedule's to
+ * Settings → Servers.
+ */
+function BackupsAttention() {
+  const items = backupsItems(useNavCountsOnPage().data);
+  return (
+    <AttentionList
+      area="backups"
+      items={items}
+      hrefOf={(it) => (it.href.startsWith('/backups/') ? '#backups-core' : it.href || null)}
+    />
   );
 }
 
@@ -73,6 +93,7 @@ export function BackupsPage() {
         Where the copies of this server&apos;s data are, as far as the Hub can see: the core backup, the scheduled
         instance backups and every instance archive.
       </p>
+      <BackupsAttention />
       <div className="grid gap-4 lg:grid-cols-2">
         <CoreCard />
         <SchedulesCard />

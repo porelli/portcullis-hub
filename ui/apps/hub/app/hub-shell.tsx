@@ -33,7 +33,7 @@ import { useDrift, useInstanceOps, useInstances, useMissingGroups } from '../lib
 import { backupsNavBadges } from '../lib/backups/badges';
 import { doctorNavBadges } from '../lib/doctor/badges';
 import { settingsNavBadges } from '../lib/hub-settings/attention';
-import { useNavCounts } from '../lib/nav/queries';
+import { useNavCounts, useNavCountsRefresh } from '../lib/nav/queries';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
@@ -120,6 +120,9 @@ const signOut = (variant: 'menuitem' | 'button') => <SignOutForm variant={varian
  */
 function HubNavShell({ children }: { children: React.ReactNode }) {
   const nav = useHubNav();
+  // The badges stay true to their pages: read again on a navigation once
+  // stale, and when an operation ends.
+  useNavCountsRefresh(usePathname() ?? '/');
   const session = useSession();
   const title = session.domain ? `Hub · ${session.domain}` : 'Hub';
   const linkBase = peopleBase(session.people_url);

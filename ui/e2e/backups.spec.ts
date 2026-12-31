@@ -70,8 +70,19 @@ for (const theme of ['dark', 'light'] as const) {
       const tab = page.locator(isPhone(page) ? '#pc-nav-drawer #backups-tab' : '#pc-sidebar #backups-tab');
       const badge = tab.locator('[data-badge=backups]');
       await expect(badge).toHaveText(/^2/);
-      await expect(badge).toHaveAttribute('title', 'the core backup is stale; 1 scheduled run skipped');
+      await expect(badge).toHaveAttribute(
+        'title',
+        "The last offsite core backup is more than 26 hours old. nas-2's scheduled instance backups are skipped: the server is unreachable."
+      );
       if (isPhone(page)) await page.keyboard.press('Escape');
+      // The page marks the same two, each with its link.
+      const marked = page.locator('[data-attention-list=backups] [data-attention]');
+      await expect(marked).toHaveCount(2);
+      await expect(marked.nth(0).getByRole('link', { name: 'Open the core backup' })).toHaveAttribute('href', '#backups-core');
+      await expect(marked.nth(1).getByRole('link', { name: 'Open Settings → Servers' })).toHaveAttribute(
+        'href',
+        '/settings/?section=servers'
+      );
 
       // Both cards: the core facts and the doctor's line; the three servers.
       const core = page.locator('#backups-core[data-bk-core]');

@@ -9926,7 +9926,26 @@ components:
           type: array
           description: Plain text in the Hub's own words, one per rule that counts; [] when count is 0.
           items: {type: string}
-      required: [count, tone, reasons]
+        items:
+          type: array
+          description: Every thing count counts (count is always its length); the Settings page lists each one.
+          items: {$ref: "#/components/schemas/AttentionItem"}
+      required: [count, tone, reasons, items]
+    AttentionItem:
+      type: object
+      description: One thing a navigation badge counts (hub.AttentionItem); the page the badge leads to lists it with what to do.
+      additionalProperties: false
+      properties:
+        key: {type: string, description: 'Stable across reads: "<rule>" or "<rule>:<subject>".'}
+        tone: {type: string, enum: [warn, danger]}
+        title: {type: string, description: What it is (plain text).}
+        action: {type: string, description: What to do (plain text).}
+        href: {type: string, description: The Hub page where it is done ("" = none).}
+        link: {type: string, description: The link's words ("" when href is "").}
+        at:
+          description: The time the title is about (a last backup, a due run); null = none.
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+      required: [key, tone, title, action, href, link, at]
     NavBackups:
       type: object
       additionalProperties: false
@@ -9934,7 +9953,11 @@ components:
         core_stale: {type: boolean}
         core_overdue: {type: boolean}
         skipped_schedules: {type: integer}
-      required: [core_stale, core_overdue, skipped_schedules]
+        items:
+          type: array
+          description: What the Backups badge counts (its count is the length) and the Backups page lists (hub.BackupsAttention).
+          items: {$ref: "#/components/schemas/AttentionItem"}
+      required: [core_stale, core_overdue, skipped_schedules, items]
     NavDoctor:
       type: object
       additionalProperties: false
