@@ -6,9 +6,10 @@
  * sign-in.
  *
  * - "now": the server reboots now if no Portcullis operation runs; the
- *   primary after a core backup, with sign-in down until it is back; on
- *   another server its apps are down and no core backup is needed. A reboot
- *   now never says it waits for the window.
+ *   primary after a core backup, with sign-in down until it is back; a
+ *   Docker or Podman worker with its apps down and no core backup needed; a
+ *   Kubernetes node after a core backup, with its apps down (rebootHost,
+ *   from the model's kube). A reboot now never says it waits for the window.
  * - "window": the same, in the next maintenance window (its start when the
  *   host reported it); inside a window, in the one after the current one
  *   (no time: the status gives only the current window).
@@ -52,14 +53,30 @@ export const LIMIT_TEXT =
   'Host care reboots a server at most once in 24 hours. If it rebooted in the last 24 hours, this request waits until then (a reboot now stays valid for 6 hours, one for the window until that window ends).';
 export const REQUESTED = 'Reboot requested.';
 
+/** Which host a reboot is for: the Docker or Podman primary, one of its workers, or a Kubernetes node. */
+export type RebootHost = 'primary' | 'worker' | 'node';
+
+/** The host a card's server is: on Kubernetes always a node, else the primary or a worker. */
+export function rebootHost(server: string, kube: boolean): RebootHost {
+  if (kube) return 'node';
+  return isWorker(server) ? 'worker' : 'primary';
+}
+
+const DOWN: Record<RebootHost, string> = {
+  primary: 'Sign-in is down until it is back.',
+  worker: 'Its apps are down until it is back; no core backup is needed.',
+  node: 'Its apps are down until it is back.',
+};
+
 /**
  * inWindow: the host's window_next has started (§21.11: it is the current
  * window), and a window request runs in the first window that starts after
  * it (§21.4): the one after this, whose start the status doesn't give.
+ * Only a worker's reboot takes no core backup.
  */
-export function whatHappens(when: HostCareWhen, core: boolean, windowStart: string | null, inWindow = false): string {
-  const backup = core ? ', after a core backup,' : ',';
-  const down = core ? 'Sign-in is down until it is back.' : 'Its apps are down until it is back; no core backup is needed.';
+export function whatHappens(when: HostCareWhen, host: RebootHost, windowStart: string | null, inWindow = false): string {
+  const backup = host === 'worker' ? ',' : ', after a core backup,';
+  const down = DOWN[host];
   if (when === 'now') return `The server reboots now${backup} if no Portcullis operation is running. ${down}`;
   const which = inWindow ? 'the maintenance window after the current one' : `its next maintenance window${windowStart ? ` (${windowStart})` : ''}`;
   return `The server reboots in ${which}${backup} if no Portcullis operation is running then. ${down}`;
@@ -197,7 +214,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, f
       <DialogContent data-hc-reboot-dialog={when} className="max-h-dvh overflow-y-auto">
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
-          <DialogDescription>{whatHappens(when, !isWorker(server), windowStart, inWindow)}</DialogDescription>
+          <DialogDescription>{whatHappens(when, rebootHost(server, model.kube), windowStart, inWindow)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <p data-hc-limit="">{LIMIT_TEXT}</p>

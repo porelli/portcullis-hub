@@ -48,7 +48,10 @@ type hostCareState struct {
 	// is taken), and the save then takes, one at a time and never two
 	// together, h.mu (read), the registry's mu, unreadableMu, workersMu and
 	// a WorkerSource's mu. No code takes a save lock while holding any of
-	// them.
+	// them. The Kubernetes cluster's save (hostCareClusterLock's key) calls
+	// nodeadm while it holds that lock: each call builds its client under
+	// h.cl.mu (nodeadmAPI, one at a time like the others) and then waits on
+	// the network, so a hung nodeadm delays only the next cluster save.
 	savesMu sync.Mutex
 	saves   map[string]*sync.Mutex
 	// unreadableMu guards unreadable, per server the last unreadable
@@ -298,8 +301,10 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	return s.Seq, nil
 }
 
-// hostCareSaveLock is server's settings save lock (hostCareState.saves; its
-// lock order is documented there). Only ids HostCareSource knows reach it.
+// hostCareSaveLock is a settings save lock (hostCareState.saves; its lock
+// order is documented there), keyed by one of two kinds of key: a server id
+// HostCareSource knows (only those reach it), or hostCareClusterLock
+// ("_cluster", never a server id), the Kubernetes cluster's settings.
 func (h *Hub) hostCareSaveLock(server string) *sync.Mutex {
 	m := &h.hostcare
 	m.savesMu.Lock()

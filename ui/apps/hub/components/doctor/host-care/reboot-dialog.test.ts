@@ -15,6 +15,7 @@ import {
   REPORT_ONLY,
   holdText,
   inCurrentWindow,
+  rebootHost,
   rebootNotes,
   staleWarning,
   whatHappens,
@@ -66,17 +67,29 @@ describe('rebootNotes', () => {
   });
 
   it('whatHappens names the next window start, or the one after the current window without a time', () => {
-    expect(whatHappens('window', true, '26 Apr 2026, 03:00 CEST')).toBe(
+    expect(whatHappens('window', 'primary', '26 Apr 2026, 03:00 CEST')).toBe(
       'The server reboots in its next maintenance window (26 Apr 2026, 03:00 CEST), after a core backup, if no Portcullis operation is running then. Sign-in is down until it is back.'
     );
-    expect(whatHappens('window', true, '20 Apr 2026, 10:00 CEST', true)).toBe(
+    expect(whatHappens('window', 'primary', '20 Apr 2026, 10:00 CEST', true)).toBe(
       'The server reboots in the maintenance window after the current one, after a core backup, if no Portcullis operation is running then. Sign-in is down until it is back.'
     );
-    expect(whatHappens('now', false, null, true)).toBe(
+    expect(whatHappens('now', 'worker', null, true)).toBe(
       'The server reboots now, if no Portcullis operation is running. Its apps are down until it is back; no core backup is needed.'
     );
-    expect(whatHappens('window', false, '26 Apr 2026, 03:00 CEST')).toBe(
+    expect(whatHappens('window', 'worker', '26 Apr 2026, 03:00 CEST')).toBe(
       'The server reboots in its next maintenance window (26 Apr 2026, 03:00 CEST), if no Portcullis operation is running then. Its apps are down until it is back; no core backup is needed.'
+    );
+  });
+
+  it('a Kubernetes node keeps the core-backup wording (plan 05), never the worker words', () => {
+    expect(rebootHost('n2', true)).toBe('node');
+    expect(rebootHost('primary', false)).toBe('primary');
+    expect(rebootHost('nas-garage', false)).toBe('worker');
+    expect(whatHappens('now', rebootHost('n2', true), null)).toBe(
+      'The server reboots now, after a core backup, if no Portcullis operation is running. Its apps are down until it is back.'
+    );
+    expect(whatHappens('window', 'node', '26 Apr 2026, 03:00 CEST')).toBe(
+      'The server reboots in its next maintenance window (26 Apr 2026, 03:00 CEST), after a core backup, if no Portcullis operation is running then. Its apps are down until it is back.'
     );
   });
 
