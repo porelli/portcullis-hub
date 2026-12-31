@@ -20,12 +20,22 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
 }));
 
+const oldTZ = process.env.TZ;
 beforeEach(() => {
   // jsdom has no scrollIntoView.
   Element.prototype.scrollIntoView = vi.fn();
+  // The strip and the secrets' dates are the browser's (dayDate, shortDate):
+  // the browser is in UTC here, whatever the runner's zone.
+  process.env.TZ = 'UTC';
+  // Now is the fixtures' day: short dates drop the year only in now's year,
+  // so the real clock must not decide.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
 });
 
 afterEach(() => {
+  if (oldTZ === undefined) delete process.env.TZ;
+  else process.env.TZ = oldTZ;
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();

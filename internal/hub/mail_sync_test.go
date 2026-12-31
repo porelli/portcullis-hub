@@ -107,6 +107,16 @@ func newMailFixtureApps(t *testing.T, apps map[string]map[string]string, others 
 		defer f.nowMu.Unlock()
 		return f.now
 	}
+	// The provider reads the same clock: on the wall clock, an expiry the
+	// Hub computes from f.now (2026-11-15 + 90 days) is "in the past" once
+	// the real date passes it (TestReconcileVoidRestore, from 2027-02).
+	f.mc.Lock(func(s *mailprovidertest.Server) {
+		s.Now = func() time.Time {
+			f.nowMu.Lock()
+			defer f.nowMu.Unlock()
+			return f.now.UTC().Truncate(time.Second)
+		}
+	})
 	f.h.mu.Lock()
 	f.h.st.Mail.Domains = map[string]state.MailDomain{}
 	// A posted certificate key (nothing is sent before one, T28 gap 5).

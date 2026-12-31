@@ -2,7 +2,7 @@
  * Plan 9e Task 5: the shown-once dialog (TestMySignInDownloadDialog,
  * TestMySignInFixRound1's Escape case; Review Focus 1, 2 and 5).
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,6 +14,11 @@ import { stubBlobURLs } from '../../../test/blob-urls';
 import { AXE_RULES } from '../../../test/render-people';
 
 let restoreNav = () => {};
+beforeEach(() => {
+  // Now is the certificate's first day (2026): its 2027 end shows its year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+});
 afterEach(async () => {
   restoreNav();
   cleanup();

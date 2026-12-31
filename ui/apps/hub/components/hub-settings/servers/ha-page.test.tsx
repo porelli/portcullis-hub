@@ -18,9 +18,16 @@ import { ITEM_LABEL } from '../../../lib/hub-settings/servers/ha';
 import { HAPage, HA_BANNER } from './ha-page';
 import { MAINT_UNTIL, mockHA, renderServers, serveServers, writes } from './test-helpers';
 
-beforeEach(() => stubWide(true));
+beforeEach(() => {
+  stubWide(true);
+  // Now is the fixtures' day: short dates drop the year only in now's year,
+  // so the real clock (2027 already in some zone) must not decide.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+});
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
