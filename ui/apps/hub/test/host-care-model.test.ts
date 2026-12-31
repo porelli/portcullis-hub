@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { HostCareStatus, HostCareView } from '../lib/host-care/model';
 import { READ_AT, WRITTEN_AT, status, view, type StatusOver } from './fixtures/host-care';
-import { KUBE_SETTINGS_LINE, rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
+import { hasHostCare, KUBE_SETTINGS_LINE, rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
 
 const NOW = new Date(READ_AT);
 const model = (over: Partial<HostCareView> = {}) => toHostCareModel(view(over), NOW, 'NAS');
@@ -264,6 +264,82 @@ describe('host care model', () => {
     expect(run(null)).toBeNull();
     expect(rebootEarliestRun(null, NOW)).toBeNull();
     expect(withStatus({ reboot: { last: last('2026-04-20T06:00:00Z') } }).earliestRun).toBe('21 Apr 2026, 08:00 CEST');
+  });
+
+  it('worker ops_file_stale wording', () => {
+    const stale = { ...postponed('ops_file_stale'), text: 'the running operations are not known' };
+    const worker = (s: StatusOver) => model({ server: 'nas-garage', status: status({ server: 'nas-garage', carrier: 'worker', ...s }) });
+    expect(worker({ reboot: { ...required, postponed: stale } }).rebootLine).toBe(
+      "Postponed: the primary's Hub hasn't reached this server for over 10 minutes; next try 26 Apr 2026, 03:00 CEST"
+    );
+    // Any other reason keeps the host's words, and the primary keeps them for this one too.
+    expect(worker({ reboot: { ...required, postponed: postponed('backup_failed', null) } }).rebootLine).toBe(
+      'Postponed: the backup failed'
+    );
+    expect(withStatus({ reboot: { ...required, postponed: stale } }).rebootLine).toBe(
+      'Postponed: the running operations are not known; next try 26 Apr 2026, 03:00 CEST'
+    );
+    // A Kubernetes node is no worker (its ops come through nodeadm): the host's words, and its own off line.
+    const node = (over: Partial<HostCareView>) => toHostCareModel(view({ server: 'n2', ...over }), NOW, 'n2', { kube: true });
+    expect(node({ status: status({ server: 'n2', carrier: 'kubernetes', reboot: { ...required, postponed: stale } }) }).rebootLine).toBe(
+      'Postponed: the running operations are not known; next try 26 Apr 2026, 03:00 CEST'
+    );
+    expect(node({ state: 'off', status: null }).stateLine).not.toContain('On that server:');
+  });
+
+  it('older agent wording', () => {
+    const m = model({ server: 'nas-garage', state: 'older_agent', status: null });
+    expect(m.state).toBe('older_agent');
+    expect(m.stateLine).toBe("This server's agent is older than the Hub: `./portcullis worker upgrade` on it");
+    expect(m.rebootLine).toBeNull();
+  });
+
+  it('an offline worker says offline and when its status was last read, not stale', () => {
+    // The Hub's answer for an offline worker is its last good read (read_at), kept as stale.
+    const v = view({ server: 'nas-garage', state: 'stale', status: status({ server: 'nas-garage', carrier: 'worker' }) });
+    const m = toHostCareModel(v, new Date(Date.parse(READ_AT) + 3 * 3_600_000), 'NAS', { offline: true });
+    expect(m.offline).toBe(true);
+    expect(m.state).toBe('stale');
+    expect(m.stateLine).toBe('offline (last read 3 hours ago)');
+    expect(m.staleText).toBe('NAS is offline: its status was last read 3 hours ago, at 20 Apr 2026, 11:01 CEST');
+    expect(m.staleText).not.toMatch(/stale|old \(/);
+    // A page clock behind the Hub's reads "just now", never "in …".
+    expect(toHostCareModel(v, new Date(Date.parse(READ_AT) - 600_000), 'NAS', { offline: true }).stateLine).toBe(
+      'offline (last read just now)'
+    );
+    // The rest of the last status stays.
+    expect(m.settings).not.toBeNull();
+    // Not offline (or the primary): the usual stale words.
+    const online = toHostCareModel(v, NOW, 'NAS');
+    expect(online.offline).toBe(false);
+    expect(online.staleText).toMatch(/^status is .* old \(by the Hub's clock\)$/);
+    expect(toHostCareModel(view({ state: 'stale' }), NOW, 'Primary', { offline: true }).offline).toBe(false);
+    // A Kubernetes node is never an offline worker: its usual stale words.
+    const node = toHostCareModel({ ...v, server: 'n2' }, NOW, 'n2', { kube: true, offline: true });
+    expect(node.offline).toBe(false);
+    expect(node.staleText).toMatch(/^status is .* old \(by the Hub's clock\)$/);
+  });
+
+  it('a worker that is off says where to enable it', () => {
+    expect(model({ server: 'nas-garage', state: 'off', status: null }).stateLine).toBe(
+      'Host care is off on NAS. On that server: `./portcullis host enable`'
+    );
+  });
+
+  it('cards for the primary and ready or offline workers only', () => {
+    const rows = [
+      { id: 'primary', state: 'ready' },
+      { id: 'ready-worker', kind: 'worker', state: 'ready' },
+      { id: 'offline-worker', kind: 'worker', state: 'offline' },
+      { id: 'enrolling-worker', kind: 'worker', state: 'enrolling' },
+      { id: 'removing-worker', kind: 'worker', state: 'removing' },
+      { id: 'revoked-worker', kind: 'worker', state: 'revoked' },
+      { id: 'other-worker', kind: 'worker', state: 'something-new' },
+      { id: 'n1', kind: 'cluster-node', state: 'ready' },
+    ];
+    expect(rows.filter(hasHostCare).map((r) => r.id)).toEqual(['primary', 'ready-worker', 'offline-worker']);
+    // The primary whatever its row says: the fallback row when the list can't be read has no state.
+    expect(hasHostCare({ id: 'primary' })).toBe(true);
   });
 });
 

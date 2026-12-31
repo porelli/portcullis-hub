@@ -3335,7 +3335,7 @@ export interface paths {
         };
         /**
          * A server's host care
-         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name: on Docker or Podman only primary is known, on Kubernetes every cluster node (through nodeadm; primary is 404 there), with its last off, its pinned window time zone and its host-care windows. Admins only; no-store.
+         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name: on Docker or Podman primary and every worker id (through its agent; any other id is 404), a worker's state older_agent when its agent has no host care routes; on Kubernetes every cluster node (through nodeadm; primary and any name nodeadm doesn't list are 404 there, a Kubernetes Hub has no workers), with its last off, its pinned window time zone and its host-care windows. Admins only; no-store.
          */
         get: operations["getServersByIdHostcare"];
         put?: never;
@@ -8804,7 +8804,7 @@ export interface components {
         HostCareView: {
             server: string;
             /** @enum {string} */
-            state: "off" | "on" | "stale" | "unreadable";
+            state: "off" | "on" | "stale" | "unreadable" | "older_agent";
             status: components["schemas"]["HostCareStatus"] | null;
             /** Format: date-time */
             read_at: string;

@@ -131,8 +131,10 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_ha.json":                 &haPageJSON{},
 		"hub/_api_ha_off.json":             &haPageJSON{},
 		// Host care (plan 03 Task 6; ui/e2e/host-care-fixtures.ts): the
-		// primary on with nothing to do (TestUIFixtureHostCare checks it).
-		"hub/_api_servers_primary_hostcare.json": &hostCareAnswer{},
+		// primary on with nothing to do (TestUIFixtureHostCare checks it), and
+		// the list's worker (_api_servers.json) off.
+		"hub/_api_servers_primary_hostcare.json":    &hostCareAnswer{},
+		"hub/_api_servers_nas-garage_hostcare.json": &hostCareAnswer{},
 		// Plan 7e's Settings → AI (ui/e2e/hub-settings-ai-fixtures.ts): the
 		// mockup's settings (served for GET /api/ai/settings), the same
 		// without a gate (routed by the suite), and the two providers with

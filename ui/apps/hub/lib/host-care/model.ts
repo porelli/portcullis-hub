@@ -5,9 +5,15 @@
  * - Off is one line and nothing else; unreadable is one line, never a guess.
  * - Times are shown in the server's zone with its name.
  * - Ages, staleness and the 24 h limit are judged by the Hub's clock
- *   (read_at), never the browser's.
+ *   (read_at), never the browser's. The one exception: an offline
+ *   worker's answer is the Hub's last good read (read_at is when it was),
+ *   so how long ago that was can only be told by the page's clock; the
+ *   line also gives the time itself.
  * - A "reboot now" request may run outside the window, so no line says it
  *   waits for one.
+ * - A Docker or Podman worker (any server but the primary) has its own
+ *   words for off and for ops_file_stale; a Kubernetes node (opts.kube)
+ *   has its own off line, zone, maintenance and windows lines.
  */
 import type { components } from '@portcullis/api';
 import { agoWords, type BadgeProps } from '@portcullis/ui';
@@ -65,8 +71,10 @@ export interface HostCareModel {
   server: string;
   state: HostCareView['state'];
   stateLine: string;
-  /** Only while stale. */
+  /** Only while stale (an offline worker's: offline and when last read). */
   staleText: string | null;
+  /** A worker the server list says is offline, with a kept status (state stale). */
+  offline: boolean;
   readAt: string;
   settings: NonNullable<HostCareStatus['settings']['effective']> | null;
   settingsSource: HostCareStatus['settings']['source'] | null;
@@ -114,6 +122,8 @@ export interface HostCareModelOptions {
   kube?: boolean;
   /** How many nodes the cluster has (the solo note). */
   nodes?: number;
+  /** A Docker or Podman worker the server list says is offline (ignored for the primary and on Kubernetes). */
+  offline?: boolean;
 }
 
 /** The Kubernetes settings sheet's line (§21.16: one document for the cluster). */
@@ -141,6 +151,26 @@ function windowRows(v: HostCareView, clock: Clock): WindowRow[] {
     return { on, off, why, text: `${on} – ${off ?? 'still open'}, ${why}` };
   });
 }
+
+/** On a Docker or Podman Hub, a worker's card: any server but the primary (a Kubernetes node is no worker). */
+export function isWorker(server: string): boolean {
+  return server !== 'primary';
+}
+
+/**
+ * On a Docker or Podman Hub, the servers list's rows the section reads: the
+ * primary, and the workers that are ready or offline (not enrolling,
+ * removing or revoked); never a cluster node (those are Kubernetes's, read
+ * by the section's own filter there).
+ */
+export function hasHostCare(s: { id: string; kind?: string; state?: string }): boolean {
+  if (!isWorker(s.id)) return true;
+  return s.kind !== 'cluster-node' && (s.state === 'ready' || s.state === 'offline');
+}
+
+const OLDER_AGENT = "This server's agent is older than the Hub: `./portcullis worker upgrade` on it";
+/** ops_file_stale on a worker: nothing runs, the running-ops file is just not being pushed. */
+const WORKER_OPS_STALE = "the primary's Hub hasn't reached this server for over 10 minutes";
 
 export function severityTone(s: Severity): SeverityTone {
   return TONES[s];
@@ -198,7 +228,7 @@ function pendingText(r: Reboot, clock: Clock): string | null {
 }
 
 /** The most specific thing to say about the reboot: hold, postponed, scheduled, mode, then pending. */
-function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string): string | null {
+function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string, worker: boolean): string | null {
   const r = s.reboot;
   if (r.hold) return `Hold: ${r.hold.why}. Run \`sudo ./portcullis host clear-hold\` on ${server}`;
   if (r.postponed) {
@@ -210,7 +240,8 @@ function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string
       return r.postponed.until ? `${lead}; next try ${clock.time(r.postponed.until)}` : lead;
     }
     const next = r.postponed.until ? `; next try ${clock.time(r.postponed.until)}` : '';
-    return `Postponed: ${r.postponed.text}${next}`;
+    const why = worker && r.postponed.reason === 'ops_file_stale' ? WORKER_OPS_STALE : r.postponed.text;
+    return `Postponed: ${why}${next}`;
   }
   const modeB = s.settings.effective?.mode === 'B';
   // A requested reboot is shown in every mode (in mode B it is the only way); mode B never schedules one on its own.
@@ -248,7 +279,11 @@ function updatesText(s: HostCareStatus): string {
   return `${counts}; ${heldUntil(s)}: ${u.held.map((h) => h.name).join(', ')}`;
 }
 
-/** serverName is the name the lines call the server by (the server list's). */
+/**
+ * serverName is the name the lines call the server by (the server list's).
+ * opts.offline is the server list's state for a worker (the view carries no
+ * error class, R12): its kept status then reads as offline, not stale.
+ */
 export function toHostCareModel(
   v: HostCareView,
   now: Date,
@@ -259,6 +294,9 @@ export function toHostCareModel(
   const hubNow = Date.parse(v.read_at) || now.getTime();
   const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
   const kube = !!opts.kube;
+  // A Docker or Podman worker; a Kubernetes node is never one.
+  const worker = !kube && isWorker(v.server);
+  const offline = worker && !!opts.offline;
   // Kubernetes: the node's pinned zone first (its window is computed in it), then its report's.
   const nodeClock = clockIn(v.zone ?? status?.tz ?? 'UTC');
   const m: HostCareModel = {
@@ -266,6 +304,7 @@ export function toHostCareModel(
     state: v.state,
     stateLine: v.state,
     staleText: null,
+    offline: false,
     readAt: v.read_at,
     settings: null,
     settingsSource: null,
@@ -295,7 +334,14 @@ export function toHostCareModel(
       if (v.last_off) m.offByLine = `Turned off by ${v.last_off.actor} at ${nodeClock.time(v.last_off.at)}`;
       return m;
     }
-    m.stateLine = `Host care is off on ${serverName}. To turn it on, run \`./portcullis host enable\` on that server.`;
+    const enable = worker
+      ? 'On that server: `./portcullis host enable`'
+      : 'To turn it on, run `./portcullis host enable` on that server.';
+    m.stateLine = `Host care is off on ${serverName}. ${enable}`;
+    return m;
+  }
+  if (v.state === 'older_agent') {
+    m.stateLine = OLDER_AGENT;
     return m;
   }
   if (!status) {
@@ -309,7 +355,15 @@ export function toHostCareModel(
 
   const clock = clockIn(status.tz);
   const written = Date.parse(status.written_at);
-  if (v.state === 'stale' || hubNow - written > STALE_AFTER) {
+  if (offline) {
+    // The Hub's answer is its last good read, kept: read_at is when that was.
+    // A page clock behind the Hub's never says "in …".
+    const ago = agoWords(v.read_at, Math.max(now.getTime(), hubNow));
+    m.state = 'stale';
+    m.offline = true;
+    m.stateLine = `offline (last read ${ago})`;
+    m.staleText = `${serverName} is offline: its status was last read ${ago}, at ${clock.time(v.read_at)}`;
+  } else if (v.state === 'stale' || hubNow - written > STALE_AFTER) {
     const age = ageWords(status.written_at, hubNow);
     m.state = 'stale';
     m.stateLine = `stale (${age})`;
@@ -319,7 +373,7 @@ export function toHostCareModel(
   m.settings = status.settings.effective;
   m.settingsSource = status.settings.source;
   m.settingsRefused = status.settings.refused;
-  m.rebootLine = rebootText(status, clock, hubNow, serverName);
+  m.rebootLine = rebootText(status, clock, hubNow, serverName, worker);
   const pending = pendingText(status.reboot, clock);
   m.pendingLine = pending === m.rebootLine ? null : pending;
   m.requestLine = requestText(status.reboot);

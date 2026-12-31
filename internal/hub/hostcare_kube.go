@@ -104,8 +104,9 @@ func (h *Hub) writeClusterHostCareSettings(ctx context.Context, a directory.Acto
 		return 0, err
 	}
 	api := hubNodeadm{h}
-	h.hostcareMu.Lock()
-	defer h.hostcareMu.Unlock()
+	save := h.hostCareSaveLock(hostCareClusterLock)
+	save.Lock()
+	defer save.Unlock()
 	ans, err := api.HostCare(ctx)
 	if err != nil {
 		return 0, hostCareKubeErr(node, err)

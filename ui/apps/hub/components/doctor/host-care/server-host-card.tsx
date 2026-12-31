@@ -5,11 +5,18 @@
  * §21.16), from useHostCare(id) (every 60 s), as toHostCareModel says it.
  *
  * - Nothing (no card) while the first read runs, and for a 404: a server
- *   the Hub has no host care for (a Docker or Podman worker until plan
- *   04, a name nodeadm doesn't list).
+ *   the Hub has no host care for (on Docker or Podman an id that is neither
+ *   the primary nor a worker, on Kubernetes a name nodeadm doesn't list).
  * - Off: the one line "Host care is off on <name>. To turn it on, run
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
- *   never offers an "on").
+ *   never offers an "on"). A worker's line ends "On that server:
+ *   ./portcullis host enable".
+ * - Older agent (a worker): the name and the line that says to upgrade it,
+ *   no writes (the Hub sends it nothing).
+ * - An offline worker (the server list's state): what was last read stays
+ *   under an Offline badge and "<name> is offline: its status was last
+ *   read <ago>, at <time>" (never "stale"), the three writes are disabled
+ *   and one line says why (the Hub refuses them: nothing is kept for later).
  * - Unreadable: the name and "Can't read host care's status." (no class:
  *   the API carries none), the Hub's own pending settings and request
  *   (known whatever the host's status), and the writes (the dialog warns).
@@ -54,6 +61,8 @@ import { HostSettingsSheet } from './host-settings-sheet';
 import { KernelGroups } from './kernel-groups';
 import { RebootDialog } from './reboot-dialog';
 
+export const OFFLINE_TEXT = "This server is offline: settings and reboot requests can't reach it until it's back.";
+
 const CARD = 'min-w-0 space-y-3 rounded-lg border border-border bg-surface p-4';
 const WARN = 'rounded border border-warn/40 bg-warn/10 px-3 py-2 text-sm [overflow-wrap:anywhere]';
 
@@ -67,7 +76,19 @@ const REFUSED: Record<NonNullable<HostCareModel['settingsRefused']>['why'], stri
 
 const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
 
-export function ServerHostCard({ id, name, kube = false, nodes }: { id: string; name: string; kube?: boolean; nodes?: number }) {
+export function ServerHostCard({
+  id,
+  name,
+  offline = false,
+  kube = false,
+  nodes,
+}: {
+  id: string;
+  name: string;
+  offline?: boolean;
+  kube?: boolean;
+  nodes?: number;
+}) {
   const q = useHostCare(id);
   if (isNotFound(q.error)) return null;
   if (!q.data) {
@@ -83,6 +104,7 @@ export function ServerHostCard({ id, name, kube = false, nodes }: { id: string; 
     <Body
       id={id}
       name={name}
+      offline={offline}
       kube={kube}
       nodes={nodes}
       view={q.data}
@@ -112,6 +134,7 @@ export function turnOffBody(name: string): string {
 function Body({
   id,
   name,
+  offline,
   kube,
   nodes,
   view,
@@ -120,6 +143,7 @@ function Body({
 }: {
   id: string;
   name: string;
+  offline: boolean;
   kube: boolean;
   nodes?: number;
   view: HostCareView;
@@ -127,10 +151,11 @@ function Body({
   readAt: number;
 }) {
   const time = useHubTime();
+  const offlineId = React.useId();
   const qc = useQueryClient();
   const [sheet, setSheet] = React.useState(false);
   const [reboot, setReboot] = React.useState<HostCareWhen | null>(null);
-  const m = toHostCareModel(view, new Date(), name, { kube, nodes });
+  const m = toHostCareModel(view, new Date(), name, { kube, nodes, offline });
   const failedLine = failed !== null ? <ReadFailed message={failed} readAt={time.dateTime(new Date(readAt).toISOString())} /> : null;
 
   if (m.state === 'off') {
@@ -168,17 +193,24 @@ function Body({
   const windowZone = (kube && view.zone) || status?.tz;
   const windowStart =
     status?.reboot.window_next && windowZone ? zonedTime(windowZone, status.reboot.window_next.start) : null;
-  // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog).
+  // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog),
+  // disabled while the worker is offline.
+  const off = { disabled: offline, 'aria-describedby': offline ? offlineId : undefined };
   const actions = (
     <>
+      {offline ? (
+        <p id={offlineId} data-hc-offline="" className={WARN}>
+          {OFFLINE_TEXT}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" write variant="outline" size="sm" onClick={() => setSheet(true)}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setSheet(true)}>
           Change settings
         </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('now')}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setReboot('now')}>
           Reboot now
         </Button>
-        <Button type="button" write variant="outline" size="sm" onClick={() => setReboot('window')}>
+        <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setReboot('window')}>
           Reboot in the next window
         </Button>
         {kube ? (
@@ -226,6 +258,18 @@ function Body({
     </p>
   ) : null;
 
+  if (m.state === 'older_agent') {
+    return (
+      <div data-hc-card={id} className={CARD}>
+        <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
+        {failedLine}
+        <p data-hc-state="older_agent" className={cn('text-sm [overflow-wrap:anywhere]', failed !== null && 'opacity-70')}>
+          <CodeText text={m.stateLine} />
+        </p>
+      </div>
+    );
+  }
+
   if (m.state === 'unreadable') {
     return (
       <div data-hc-card={id} className={CARD}>
@@ -246,7 +290,7 @@ function Body({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
         <Badge variant={m.state === 'stale' ? 'warn' : 'success'} data-hc-badge="">
-          {m.state === 'stale' ? 'Stale' : 'On'}
+          {m.offline ? 'Offline' : m.state === 'stale' ? 'Stale' : 'On'}
         </Badge>
       </div>
       {failedLine}

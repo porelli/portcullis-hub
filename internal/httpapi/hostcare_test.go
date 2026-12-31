@@ -356,7 +356,7 @@ func TestOpenAPIHostCareSchemas(t *testing.T) {
 	checkSchema(t, spec, "HostCareStatus", spec.Components.Schemas["HostCareStatus"], reflect.TypeFor[hostcare.Status]())
 	props, _ := spec.Components.Schemas["HostCareView"]["properties"].(map[string]any)
 	state, _ := props["state"].(map[string]any)
-	want := []any{string(hostcare.Off), string(hostcare.On), string(hostcare.Stale), string(hostcare.Unreadable)}
+	want := []any{string(hostcare.Off), string(hostcare.On), string(hostcare.Stale), string(hostcare.Unreadable), string(hostcare.OlderAgent)}
 	if got := asList(state["enum"]); !reflect.DeepEqual(got, want) {
 		t.Errorf("HostCareView.state enum = %v, want %v", got, want)
 	}

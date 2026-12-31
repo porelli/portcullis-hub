@@ -10,8 +10,8 @@
  * TestUIFixtureHostCare checks its keys and its status with hostcare's own
  * reader) is ON_OK; the spec checks they are equal.
  *
- * Only the primary has host care (plans 04/05 add the workers and nodes):
- * the page reads no other server; any other id would answer 404.
+ * The list (GET /api/servers) is the primary alone, plus the scenario's
+ * worker in the worker_ scenarios; any other id would answer 404.
  *
  * Every time is fixed: read_at is the Hub's clock (READ_AT), the server's
  * zone Europe/Rome.
@@ -31,7 +31,12 @@
  * - many_groups: 50 kernel groups (the contract's cap) with long subjects
  *   and samples, 3 dropped,
  *   and warnings in the checks;
- * - pending_settings: the Hub wrote seq 8, the host still runs seq 7.
+ * - pending_settings: the Hub wrote seq 8, the host still runs seq 7;
+ * - worker_on: the NAS worker, on, its reboot postponed (ops_file_stale);
+ * - worker_older_agent: the NAS worker's agent has no host care routes;
+ * - worker_offline_stale: the offline worker (Attic Pi), its last good
+ *   status 5 h old;
+ * - worker_offline_unreadable: the offline worker, no last status.
  *
  * The PUT answers 409 (the Hub's off text) in `off`, 400 bad_grace for a
  * grace of 77 days (REFUSED_GRACE), else 200 {seq: 8}; the POST answers
@@ -40,7 +45,7 @@
 import type { Page, Route } from '@playwright/test';
 import type { components } from '@portcullis/api';
 import { NO_STORE, answer, on, requestBody } from './hub-settings-fixtures';
-import { routeServers, type ServersRoutes } from './hub-settings-servers-fixtures';
+import { ATTIC_PI, NAS, PRIMARY, routeServers, type ServersRoutes } from './hub-settings-servers-fixtures';
 
 export type HostCareView = components['schemas']['HostCareView'];
 export type HostCareStatus = components['schemas']['HostCareStatus'];
@@ -56,7 +61,11 @@ export type HostCareScenario =
   | 'unreadable'
   | 'unreadable_pending'
   | 'many_groups'
-  | 'pending_settings';
+  | 'pending_settings'
+  | WorkerScenario;
+
+/** The scenarios that list a worker too (the primary is then on_ok). */
+export type WorkerScenario = 'worker_on' | 'worker_older_agent' | 'worker_offline_stale' | 'worker_offline_unreadable';
 
 /** The Hub's clock at its answer. */
 export const READ_AT = '2026-12-22T11:05:00Z';
@@ -217,7 +226,10 @@ const PENDING_SETTINGS: NonNullable<HostCareView['pending_settings']> = {
   actor: 'root',
 };
 
-export const VIEWS: Record<HostCareScenario, HostCareView> = {
+const workerStatus = (id: string): HostCareStatus => ({ ...onStatus(), server: id, carrier: 'worker' });
+
+/** The primary's answer per scenario. */
+export const VIEWS: Record<Exclude<HostCareScenario, WorkerScenario>, HostCareView> = {
   off: viewOf(null, { state: 'off' }),
   on_ok: ON_OK,
   on_pending: (() => {
@@ -260,6 +272,31 @@ export const VIEWS: Record<HostCareScenario, HostCareView> = {
   }),
 };
 
+/** The worker each worker_ scenario lists, and its answer. */
+export const WORKERS: Record<WorkerScenario, { server: typeof NAS; view: HostCareView }> = {
+  worker_on: {
+    server: NAS,
+    view: (() => {
+      const s = pendingReboot(workerStatus(NAS.id));
+      s.reboot.postponed = {
+        at: '2026-12-20T02:00:04Z',
+        until: WINDOW_START,
+        reason: 'ops_file_stale',
+        text: 'the running operations are not known',
+      };
+      return viewOf(s, { server: NAS.id });
+    })(),
+  },
+  worker_older_agent: { server: NAS, view: viewOf(null, { server: NAS.id, state: 'older_agent' }) },
+  worker_offline_stale: {
+    server: ATTIC_PI,
+    view: viewOf({ ...workerStatus(ATTIC_PI.id), written_at: '2026-12-22T06:05:00Z' }, { server: ATTIC_PI.id, state: 'stale' }),
+  },
+  worker_offline_unreadable: { server: ATTIC_PI, view: viewOf(null, { server: ATTIC_PI.id, state: 'unreadable' }) },
+};
+
+const isWorkerScenario = (s: HostCareScenario): s is WorkerScenario => s in WORKERS;
+
 export type HostCareRoutes = ServersRoutes & {
   /** The settings PUT bodies, in order. */
   puts: unknown[];
@@ -279,11 +316,20 @@ export async function routeHostCare(
   const puts: unknown[] = [];
   const posts: unknown[] = [];
 
+  const worker = isWorkerScenario(scenario) ? WORKERS[scenario] : null;
+  const primary = isWorkerScenario(scenario) ? ON_OK : VIEWS[scenario];
+  await page.route(on('/api/servers'), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const servers = worker ? [PRIMARY, worker.server] : [PRIMARY];
+    return answer(route, { servers, fresh_auth: null, add_kind: 'worker' });
+  });
+
   await page.route(on(/^\/api\/servers\/[^/]+\/hostcare$/), (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const id = idOf(route);
-    if (id !== 'primary') return answer(route, { error: `server ${id} has no host care yet` }, 404);
-    return answer(route, VIEWS[scenario]);
+    if (worker && id === worker.server.id) return answer(route, worker.view);
+    if (id !== 'primary') return answer(route, { error: 'unknown server' }, 404);
+    return answer(route, primary);
   });
 
   await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/settings$/), (route) => {

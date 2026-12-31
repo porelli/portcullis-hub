@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hostcare"
+	agentrt "github.com/portcullis/hub/internal/runtime/agent"
 	"github.com/portcullis/hub/internal/servers"
 )
 
@@ -31,14 +33,46 @@ const (
 
 // hostCareState is host care's memory in this process.
 type hostCareState struct {
-	// seq is the last settings seq this process wrote (contract §21.3),
-	// under hostcareMu.
+	// seq is the last settings seq this process wrote for the primary
+	// (contract §21.3), under the primary's save lock, or on a Kubernetes
+	// Hub for the cluster, under hostCareClusterLock's; a worker's is its
+	// WorkerSource's.
 	seq uint64
-	// unreadableMu guards unreadable, each server's last unreadable status
-	// class logged (absent while its status reads).
+	// savesMu guards saves, one lock per server id serialising that
+	// server's settings saves (final review M-a: a hung worker never
+	// delays another server's save). A lock is kept for the process's
+	// life, never dropped while a save may hold it.
+	//
+	// Lock order: a save lock is outermost. It is taken holding no other
+	// lock (savesMu only for the map lookup, released before the save lock
+	// is taken), and the save then takes, one at a time and never two
+	// together, h.mu (read), the registry's mu, unreadableMu, workersMu and
+	// a WorkerSource's mu. No code takes a save lock while holding any of
+	// them. The Kubernetes cluster's save (hostCareClusterLock's key) calls
+	// nodeadm while it holds that save lock. Each call builds its nodeadm
+	// client (nodeadmAPI) through controlCert, which holds h.nodeMu, takes
+	// h.srvMu inside it (nodeSigner) and may call enroll's SignNode over the
+	// network while still holding h.nodeMu; then h.cl.mu, on its own. No lock
+	// is held during the nodeadm request itself. The save lock is always
+	// taken first and none of these is held when it is taken, so there is no
+	// inversion; a hung nodeadm delays only the next cluster save.
+	savesMu sync.Mutex
+	saves   map[string]*sync.Mutex
+	// unreadableMu guards unreadable, per server the last unreadable
+	// status class logged (none while the status reads).
 	unreadableMu sync.Mutex
 	unreadable   map[string]string
+	// workersMu guards workers, the workers' sources (their memory, R10),
+	// and pushLogged, per worker the last push error class logged.
+	workersMu  sync.Mutex
+	workers    map[string]*hostcare.WorkerSource
+	pushLogged map[string]string
 }
+
+// hostCareClusterLock is the save lock of a Kubernetes Hub's cluster
+// settings (one document for every node, §21.16): not a server id, so no
+// server's lock is ever it.
+const hostCareClusterLock = "_cluster"
 
 // hostCarePrimary is the primary's host care files (contract §21.1). Only
 // a status the primary's own host care wrote is read.
@@ -50,11 +84,12 @@ func (h *Hub) hostCarePrimary() hostcare.Source {
 // ErrUnknownServer refuses a server id host care knows nothing of.
 var ErrUnknownServer = &StatusError{Status: http.StatusNotFound, Err: errors.New("unknown server")}
 
-// HostCareSource is server's host care: on a Docker or Podman Hub the
-// primary's files ("primary" only); on a Kubernetes Hub a cluster node's,
-// through nodeadm (any node name: a name nodeadm doesn't list reads as
-// unknown). The Kubernetes "primary" is no host: the install host is one
-// of the nodes.
+// HostCareSource is server's host care. On a Docker or Podman Hub:
+// "primary" (its files) or a worker id in state (through its agent,
+// contract §17.4). On a Kubernetes Hub a cluster node's, through nodeadm
+// (any node name: a name nodeadm doesn't list reads as unknown), and never
+// a worker's source: there the ids are the nodes. The Kubernetes
+// "primary" is no host: the install host is one of the nodes.
 func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
 	if h.kubeOn() {
 		if server == servers.PrimaryID || servers.ValidID(server) != nil {
@@ -62,10 +97,67 @@ func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
 		}
 		return hostcare.NewNodeadmSource(hubNodeadm{h}, server, h.now), nil
 	}
-	if server != servers.PrimaryID {
-		return nil, ErrUnknownServer
+	if server == servers.PrimaryID {
+		return h.hostCarePrimary(), nil
 	}
-	return h.hostCarePrimary(), nil
+	if ws := h.hostCareWorker(server); ws != nil {
+		return ws, nil
+	}
+	return nil, ErrUnknownServer
+}
+
+// hostCareWorker is worker server's source, made at its first use and kept
+// for the process's life (its memory); nil for an id state doesn't have,
+// and always on a Kubernetes Hub (its ids are nodes, through nodeadm).
+func (h *Hub) hostCareWorker(server string) *hostcare.WorkerSource {
+	if h.kubeOn() {
+		return nil
+	}
+	h.mu.RLock()
+	_, ok := h.st.Servers[server]
+	h.mu.RUnlock()
+	if !ok {
+		return nil
+	}
+	m := &h.hostcare
+	m.workersMu.Lock()
+	defer m.workersMu.Unlock()
+	if ws := m.workers[server]; ws != nil {
+		return ws
+	}
+	if m.workers == nil {
+		m.workers = map[string]*hostcare.WorkerSource{}
+	}
+	ws := hostcare.NewWorkerSource(server, func() (hostcare.AgentHostCare, bool) { return h.hostCareAgent(server) }, h.now)
+	m.workers[server] = ws
+	return ws
+}
+
+// forgetHostCareWorker drops a removed server's source: an id enrolled
+// again never shows its predecessor's last view or seq.
+func (h *Hub) forgetHostCareWorker(server string) {
+	m := &h.hostcare
+	m.workersMu.Lock()
+	delete(m.workers, server)
+	delete(m.pushLogged, server)
+	m.workersMu.Unlock()
+	m.unreadableMu.Lock()
+	delete(m.unreadable, server)
+	m.unreadableMu.Unlock()
+}
+
+// hostCareAgent is server's agent while it is ready (the registry's
+// runtime); a ready runtime without host care routes is nil (older).
+func (h *Hub) hostCareAgent(server string) (hostcare.AgentHostCare, bool) {
+	r := h.reg()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	s := r.servers[server]
+	if s == nil || s.State != ServerReady || s.RT == nil {
+		return nil, false
+	}
+	a, _ := s.RT.(hostcare.AgentHostCare)
+	return a, true
 }
 
 // HostCare is server's host care as GET /api/servers/{id}/hostcare shows it
@@ -169,13 +261,17 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	if err != nil {
 		return 0, err
 	}
-	h.hostcareMu.Lock()
-	defer h.hostcareMu.Unlock()
+	save := h.hostCareSaveLock(server)
+	save.Lock()
+	defer save.Unlock()
 	view, err := h.hostCareStatus(ctx, src)
 	if err != nil {
 		return 0, err
 	}
-	last := h.hostcare.seq
+	var last uint64
+	if server == "primary" {
+		last = h.hostcare.seq
+	}
 	if view.Status != nil && view.Status.Settings.Seq != nil {
 		last = max(last, *view.Status.Settings.Seq)
 	}
@@ -191,8 +287,8 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	if err := s.Validate(); err != nil {
 		return s.Seq, statusErr(http.StatusBadRequest, "invalid host care settings: %w", err)
 	}
-	if view.State == hostcare.Off {
-		return s.Seq, hostCareWriteErr(server, hostcare.ErrOff)
+	if err := hostCareStateErr(server, view.State); err != nil {
+		return s.Seq, err
 	}
 	// Nothing says which seq the host applied (enable wrote its own): a
 	// guess would be refused as seq_not_newer after the admin saw "Saved".
@@ -203,8 +299,29 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	if err := src.WriteSettings(ctx, s); err != nil {
 		return s.Seq, hostCareWriteErr(server, err)
 	}
-	h.hostcare.seq = s.Seq
+	if server == "primary" {
+		h.hostcare.seq = s.Seq
+	}
 	return s.Seq, nil
+}
+
+// hostCareSaveLock is a settings save lock (hostCareState.saves; its lock
+// order is documented there), keyed by one of two kinds of key: a server id
+// HostCareSource knows (only those reach it), or hostCareClusterLock
+// ("_cluster", never a server id), the Kubernetes cluster's settings.
+func (h *Hub) hostCareSaveLock(server string) *sync.Mutex {
+	m := &h.hostcare
+	m.savesMu.Lock()
+	defer m.savesMu.Unlock()
+	l := m.saves[server]
+	if l == nil {
+		if m.saves == nil {
+			m.saves = map[string]*sync.Mutex{}
+		}
+		l = &sync.Mutex{}
+		m.saves[server] = l
+	}
+	return l
 }
 
 // RequestHostReboot asks server's host care for a reboot, "now" or in the
@@ -243,8 +360,8 @@ func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, ser
 	if err != nil {
 		return r.ID, err
 	}
-	if view.State == hostcare.Off { // no status file (§21.16)
-		return r.ID, hostCareWriteErr(server, hostcare.ErrOff)
+	if err := hostCareStateErr(server, view.State); err != nil {
+		return r.ID, err
 	}
 	if err := src.WriteRequest(ctx, r); err != nil {
 		if _, kube := src.(*hostcare.NodeadmSource); kube {
@@ -258,11 +375,75 @@ func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, ser
 // hostCareWriteErr is a failed write as its caller sees it: 409 while host
 // care is off, else the error's class without its paths.
 func hostCareWriteErr(server string, err error) error {
-	if errors.Is(err, hostcare.ErrOff) {
+	switch {
+	case errors.Is(err, hostcare.ErrOff):
 		return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{err: hostcare.ErrOff,
 			msg: "host care is off on " + server + ": enable it on the host with ./portcullis host enable"}}
+	case errors.Is(err, hostcare.ErrOlderAgent):
+		return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{err: hostcare.ErrOlderAgent,
+			msg: "this server's agent is older than the Hub: ./portcullis worker upgrade on it"}}
+	case errors.Is(err, hostcare.ErrServerOffline):
+		return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{err: hostcare.ErrServerOffline,
+			msg: "server " + server + " is offline: host care's input can't reach it"}}
+	}
+	var ae *agentrt.Error
+	if errors.As(err, &ae) && ae.DocKind != "" {
+		// The agent refused the document (§21.1): 502, fixed text and the
+		// reader id only; a clock check names the likely cause.
+		msg := "server " + server + "'s agent refused host care's input: " + hostCareAgentClass(err)
+		if ae.DocKind == "future" || ae.DocKind == "stale" {
+			msg += "; check that the primary's and this server's clocks agree"
+		}
+		return &StatusError{Status: http.StatusBadGateway, Err: errors.New(msg)}
+	}
+	if errors.As(err, &ae) {
+		return fmt.Errorf("cannot write host care's input: %s", hostCareAgentClass(err))
 	}
 	return fmt.Errorf("cannot write host care's input: %s", hostCareErrClass(err))
+}
+
+// hostCareStateErr refuses a write the status already says can't land:
+// host care off (no status file, §21.16) or an agent older than the Hub.
+func hostCareStateErr(server string, s hostcare.State) error {
+	switch s {
+	case hostcare.Off:
+		return hostCareWriteErr(server, hostcare.ErrOff)
+	case hostcare.OlderAgent:
+		return hostCareWriteErr(server, hostcare.ErrOlderAgent)
+	}
+	return nil
+}
+
+// hostCareAgentClass is a failed agent call's kind: the agent's status and
+// error kind, or the transport's, never its words.
+func hostCareAgentClass(err error) string {
+	var ae *agentrt.Error
+	switch {
+	case errors.Is(err, hostcare.ErrServerOffline):
+		return "offline"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case !errors.As(err, &ae):
+		return "failed"
+	case ae.AgentStatus == 0:
+		return "unreachable"
+	case ae.DocKind != "":
+		// A refused §21 document: its reader id (future, stale, too_large…).
+		return fmt.Sprintf("the agent answered %d (%s)", ae.AgentStatus, clipRunes(sanitizeKind(ae.DocKind), 40))
+	case ae.Kind != "":
+		return fmt.Sprintf("the agent answered %d (%s)", ae.AgentStatus, clipRunes(sanitizeKind(ae.Kind), 40))
+	}
+	return fmt.Sprintf("the agent answered %d", ae.AgentStatus)
+}
+
+// sanitizeKind keeps an agent's error kind to [a-z0-9_].
+func sanitizeKind(k string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
+			return r
+		}
+		return '_'
+	}, k)
 }
 
 // RunningOps is §21.5's document: every running operation record, sorted by
@@ -283,6 +464,106 @@ func (h *Hub) RunningOps() hostcare.RunningOps {
 		o.Ops = append(o.Ops, readableOp(hostcare.Op{OpID: r.OpID, Op: r.Op, Key: key, StartedAt: hostCareTime(r.At)}, o.WrittenAt))
 	}
 	return o
+}
+
+// RunningOpsFor is §21.5's document for server: the primary's is every
+// running op (RunningOps); a worker's (§17.4) the running ops that touch
+// it (hostCareOpOnLocked), sorted by key, the first 256.
+func (h *Hub) RunningOpsFor(server string) hostcare.RunningOps {
+	if server == "primary" {
+		return h.RunningOps()
+	}
+	o := hostcare.RunningOps{V: 1, WrittenAt: hostCareTime(h.now()), Ops: []hostcare.Op{}}
+	h.opsMu.Lock()
+	running := map[string]OpRecord{}
+	for key, r := range h.ops {
+		if r.Running {
+			running[key] = r
+		}
+	}
+	h.opsMu.Unlock()
+	keys := slices.Sorted(maps.Keys(running))
+	h.mu.RLock()
+	keys = slices.DeleteFunc(keys, func(key string) bool { return !h.hostCareOpOnLocked(key, server) })
+	h.mu.RUnlock()
+	for _, key := range keys[:min(len(keys), hostCareMaxOps)] {
+		r := running[key]
+		o.Ops = append(o.Ops, readableOp(hostcare.Op{OpID: r.OpID, Op: r.Op, Key: key, StartedAt: hostCareTime(r.At)}, o.WrittenAt))
+	}
+	return o
+}
+
+// hostCareOpOnLocked says whether the op recorded under key may touch
+// worker server, failing closed (included) whenever that can't be told:
+//   - _server.<id>: id is server;
+//   - _folder.<id>: the folder is on server, or unknown;
+//   - an instance: placed on server, a move from or to it (the move's key
+//     is the instance's, which isn't on the target yet), a copy kept there,
+//     or an instance state doesn't have;
+//   - _mail and _domain.<name>: never (primary only: the mail provider
+//     runs on the primary, a domain's fix is DNS);
+//   - anything else (_doctor, _updates, _usage, …: work over any server):
+//     always.
+//
+// Caller holds mu (read).
+func (h *Hub) hostCareOpOnLocked(key, server string) bool {
+	if id, ok := strings.CutPrefix(key, serverOpPrefix); ok {
+		return id == server
+	}
+	if id, ok := strings.CutPrefix(key, "_folder."); ok {
+		f, known := h.st.Folders[id]
+		return !known || f.Server == server
+	}
+	if key == opKeyMail || strings.HasPrefix(key, "_domain.") {
+		return false
+	}
+	if strings.HasPrefix(key, "_") {
+		return true
+	}
+	in, ok := h.st.Instances[key]
+	if !ok {
+		return true
+	}
+	if in.Server == server || keptOn(in, server) {
+		return true
+	}
+	return in.Move != nil && (in.Move.To == server || in.Move.From == server)
+}
+
+// hostCareWorkerTick is one servers-loop pass of host care for worker id
+// (contract §17.4): its status read, then — while it is ready and host care
+// says on there — the running ops pushed. A 409 "off" or an older agent
+// stops the pushes (the source's PushWanted); a failure is logged by class
+// once per change, and tried again at the next tick only.
+func (h *Hub) hostCareWorkerTick(ctx context.Context, id string) {
+	if _, ready := h.hostCareAgent(id); !ready {
+		return
+	}
+	ws := h.hostCareWorker(id)
+	if ws == nil {
+		return
+	}
+	c, cancel := context.WithTimeout(ctx, orDur(h.srvT.callWait, 15*time.Second))
+	defer cancel()
+	if _, err := h.hostCareStatus(c, ws); err != nil || !ws.PushWanted() {
+		return
+	}
+	err := ws.PushRunningOps(c, h.RunningOpsFor(id))
+	class := ""
+	if err != nil && !errors.Is(err, hostcare.ErrOff) && !errors.Is(err, hostcare.ErrOlderAgent) {
+		class = hostCareAgentClass(err)
+	}
+	m := &h.hostcare
+	m.workersMu.Lock()
+	changed := class != m.pushLogged[id]
+	if m.pushLogged == nil {
+		m.pushLogged = map[string]string{}
+	}
+	m.pushLogged[id] = class
+	m.workersMu.Unlock()
+	if changed && class != "" {
+		log.Printf("host care: cannot push the running operations to %s: %s", id, class)
+	}
 }
 
 // readableOp is op with every field the readers refuse (§21.5) replaced,

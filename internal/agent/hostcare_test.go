@@ -1,0 +1,537 @@
+package agent
+
+import (
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/portcullis/hub/internal/hostcare"
+)
+
+// The shared §21 vectors and metrics goldens (core's byte copies, plan 03).
+var hcContract = filepath.Join("..", "hostcare", "testdata", "contract")
+
+type hcCase struct {
+	Name    string          `json:"name"`
+	Doc     json.RawMessage `json:"doc"`
+	Valid   bool            `json:"valid"`
+	Why     *string         `json:"why"`
+	Now     *string         `json:"now"`
+	LastSeq *uint64         `json:"last_seq"`
+}
+
+func hcVectors(t *testing.T, doc string) []hcCase {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(hcContract, doc+"_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		V     int      `json:"v"`
+		Cases []hcCase `json:"cases"`
+	}
+	if err := json.Unmarshal(b, &f); err != nil || f.V != 1 || len(f.Cases) == 0 {
+		t.Fatalf("%s vectors: %v (v %d, %d cases)", doc, err, f.V, len(f.Cases))
+	}
+	return f.Cases
+}
+
+// hcBytes is a case's exact bytes: raw_b64 decoded, else the doc compacted.
+func hcBytes(t *testing.T, c hcCase) []byte {
+	t.Helper()
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(c.Doc, &raw) == nil && len(raw) == 1 && raw["raw_b64"] != nil {
+		var s string
+		if err := json.Unmarshal(raw["raw_b64"], &s); err != nil {
+			t.Fatal(err)
+		}
+		b, err := base64.StdEncoding.DecodeString(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, c.Doc); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func hcStatusBytes(t *testing.T, name string) []byte {
+	t.Helper()
+	for _, c := range hcVectors(t, "status") {
+		if c.Name == name {
+			return hcBytes(t, c)
+		}
+	}
+	t.Fatalf("no status vector %q", name)
+	return nil
+}
+
+const (
+	hcFullStatus = "full: primary, every nullable field set but maintenance"
+	hcNoneStatus = "settings source none (never any valid settings)"
+	hcCapStatus  = "65536 bytes: 50 groups + whitespace (at the cap)"
+)
+
+// hcAPI is a projects API whose data dir has hostcare/ when on, with its
+// clock at now. Requests go straight to the API's mux (the guard is
+// TestHostCareRoutesNeedReadyAndControl's).
+func hcAPI(t *testing.T, on bool, now time.Time) (*API, string) {
+	t.Helper()
+	f := newAPI(t)
+	f.api.cfg.Now = func() time.Time { return now }
+	dir := filepath.Join(f.data, "hostcare")
+	if on {
+		if err := os.Mkdir(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f.api, dir
+}
+
+// hcMust fails the test at once on a setup error: no negative case may pass
+// because its setup silently didn't happen (final review M1-4).
+func hcMust(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func hcDo(a http.Handler, method, path string, body []byte) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, r)
+	return rec
+}
+
+var hcAt = time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+
+const hcSettings = `{"v":1,"seq":7,"mode":"C","window":{"days":["sun"],"start":"03:00","minutes":120},"grace_days":14,"updates":"security","written_at":"2026-12-27T10:00:00Z","actor":"alice"}`
+
+// hcErr decodes an error body: exactly error and, for a §21 fault, kind.
+func hcErr(t *testing.T, rec *httptest.ResponseRecorder) (msg, kind string) {
+	t.Helper()
+	var m map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+		t.Fatalf("error body %q: %v", rec.Body, err)
+	}
+	for k := range m {
+		if k != "error" && k != "kind" {
+			t.Errorf("error body key %q: %s", k, rec.Body)
+		}
+	}
+	return m["error"], m["kind"]
+}
+
+var hcPuts = map[string][]byte{
+	"/v1/hostcare/settings":    []byte(hcSettings),
+	"/v1/hostcare/request":     []byte(`{"v":1,"id":"3f9a0c1d2e4b5a69","kind":"reboot_now","at":"2026-12-27T10:00:00Z","actor":"alice"}`),
+	"/v1/hostcare/running-ops": []byte(`{"v":1,"written_at":"2026-12-27T10:00:00Z","ops":[]}`),
+}
+
+// TestHostCareOffIs409: without <data>/hostcare every write route answers
+// 409 "host care is off on this server", and status 204.
+func TestHostCareOffIs409(t *testing.T) {
+	a, _ := hcAPI(t, false, hcAt)
+	for p, body := range hcPuts {
+		rec := hcDo(a, "PUT", p, body)
+		if msg, kind := hcErr(t, rec); rec.Code != 409 || msg != "host care is off on this server" || kind != "" {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 204 || rec.Body.Len() != 0 {
+		t.Errorf("status while off: %d %q", rec.Code, rec.Body)
+	}
+}
+
+// TestHostCareNeverCreatesDir (U3): a write with the directory missing is
+// 409 and the directory is still missing; a symlinked or non-directory
+// hostcare counts as off too (never followed).
+func TestHostCareNeverCreatesDir(t *testing.T) {
+	a, dir := hcAPI(t, false, hcAt)
+	for p, body := range hcPuts {
+		if rec := hcDo(a, "PUT", p, body); rec.Code != 409 {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+		if _, err := os.Lstat(dir); !os.IsNotExist(err) {
+			t.Fatalf("%s created %s: %v", p, dir, err)
+		}
+	}
+	elsewhere := t.TempDir()
+	if err := os.Symlink(elsewhere, dir); err != nil {
+		t.Fatal(err)
+	}
+	for p, body := range hcPuts {
+		if rec := hcDo(a, "PUT", p, body); rec.Code != 409 {
+			t.Errorf("symlinked dir, %s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if ents, err := os.ReadDir(elsewhere); err != nil || len(ents) != 0 {
+		t.Errorf("wrote through the symlinked dir: %v %v", ents, err)
+	}
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
+		t.Errorf("status through a symlinked dir: %d", rec.Code)
+	}
+	hcMust(t, os.Remove(dir))
+	if err := os.WriteFile(dir, nil, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hcDo(a, "PUT", "/v1/hostcare/settings", []byte(hcSettings)); rec.Code != 409 {
+		t.Errorf("a file named hostcare: %d", rec.Code)
+	}
+}
+
+// TestHostCareSettingsWritten0640: settings.json is the re-encoded typed
+// value (compact, not the request's bytes), 0640, in the configured group,
+// with no temporary file left behind.
+func TestHostCareSettingsWritten0640(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	gid := os.Getgid()
+	if gs, _ := os.Getgroups(); len(gs) > 0 {
+		gid = gs[len(gs)-1]
+	}
+	a.cfg.AppfilesGID = gid
+	sent := []byte(strings.ReplaceAll(hcSettings, ",", ", ") + "\n")
+	if rec := hcDo(a, "PUT", "/v1/hostcare/settings", sent); rec.Code != 204 {
+		t.Fatalf("settings: %d %s", rec.Code, rec.Body)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(b, sent) || string(b) != hcSettings {
+		t.Errorf("settings.json = %s, want the re-encoding %s", b, hcSettings)
+	}
+	fi, err := os.Lstat(filepath.Join(dir, "settings.json"))
+	hcMust(t, err)
+	if fi.Mode() != 0o640 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	if st := fi.Sys().(*syscall.Stat_t); int(st.Gid) != gid {
+		t.Errorf("gid %d, want %d", st.Gid, gid)
+	}
+	for p, body := range hcPuts {
+		if rec := hcDo(a, "PUT", p, body); rec.Code != 204 {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	ents, err := os.ReadDir(dir)
+	hcMust(t, err)
+	var names []string
+	for _, e := range ents {
+		names = append(names, e.Name())
+	}
+	if strings.Join(names, " ") != "request.json running-ops.json settings.json" {
+		t.Errorf("dir holds %v", names)
+	}
+	// A symlink in the target's place is refused, never followed.
+	target := filepath.Join(t.TempDir(), "x")
+	hcMust(t, os.Remove(filepath.Join(dir, "request.json")))
+	if err := os.Symlink(target, filepath.Join(dir, "request.json")); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hcDo(a, "PUT", "/v1/hostcare/request", hcPuts["/v1/hostcare/request"]); rec.Code < 400 {
+		t.Errorf("a symlinked request.json: %d", rec.Code)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("wrote through the symlink: %v", err)
+	}
+}
+
+// TestHostCareSettingsUnknownField400: an unknown key is 400 with kind
+// unknown_key (FR9), and nothing is written.
+func TestHostCareSettingsUnknownField400(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	body := strings.Replace(hcSettings, `"v":1,`, `"v":1,"enabled":true,`, 1)
+	rec := hcDo(a, "PUT", "/v1/hostcare/settings", []byte(body))
+	if msg, kind := hcErr(t, rec); rec.Code != 400 || kind != "unknown_key" || msg == "" || len([]rune(msg)) > 200 {
+		t.Errorf("unknown key: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "settings.json")); !os.IsNotExist(err) {
+		t.Errorf("an invalid document was written: %v", err)
+	}
+}
+
+// TestHostCareRunningOpsStale400 (FR2): written_at checked at the agent's
+// own clock: over 10 min old is stale, over 5 min ahead future; a
+// malformed time is bad_time.
+func TestHostCareRunningOpsStale400(t *testing.T) {
+	a, _ := hcAPI(t, true, hcAt.Add(10*time.Minute+time.Second))
+	ops := hcPuts["/v1/hostcare/running-ops"]
+	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", ops); rec.Code != 400 {
+		t.Errorf("stale: %d", rec.Code)
+	} else if _, kind := hcErr(t, rec); kind != "stale" {
+		t.Errorf("stale kind %q", kind)
+	}
+	a.cfg.Now = func() time.Time { return hcAt.Add(-5*time.Minute - time.Second) }
+	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", ops); rec.Code != 400 {
+		t.Errorf("future: %d", rec.Code)
+	} else if _, kind := hcErr(t, rec); kind != "future" {
+		t.Errorf("future kind %q", kind)
+	}
+	a.cfg.Now = func() time.Time { return hcAt }
+	bad := bytes.Replace(ops, []byte("10:00:00Z"), []byte("10:00:00+00:00"), 1)
+	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", bad); rec.Code != 400 {
+		t.Errorf("bad time: %d", rec.Code)
+	} else if _, kind := hcErr(t, rec); kind != "bad_time" {
+		t.Errorf("bad time kind %q", kind)
+	}
+	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", ops); rec.Code != 204 {
+		t.Errorf("fresh: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestHostCareRequestFuture400 (FR2): a request's at more than 5 min ahead
+// of the agent's clock is future; 5 min exactly is accepted.
+func TestHostCareRequestFuture400(t *testing.T) {
+	req := hcPuts["/v1/hostcare/request"]
+	a, _ := hcAPI(t, true, hcAt.Add(-5*time.Minute-time.Second))
+	if rec := hcDo(a, "PUT", "/v1/hostcare/request", req); rec.Code != 400 {
+		t.Errorf("future: %d", rec.Code)
+	} else if _, kind := hcErr(t, rec); kind != "future" {
+		t.Errorf("kind %q", kind)
+	}
+	a.cfg.Now = func() time.Time { return hcAt.Add(-5 * time.Minute) }
+	if rec := hcDo(a, "PUT", "/v1/hostcare/request", req); rec.Code != 204 {
+		t.Errorf("5 min ahead: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestHostCareVectorsAtAgent: every shared vector case through its PUT
+// route, the clock at the case's now: valid → 204, every other (too_large
+// included, ruling R26) → 400 with the case's why as kind. The agent doesn't apply the
+// host's seq rule (§21.3), so a seq_not_newer case is a valid document
+// to it.
+func TestHostCareVectorsAtAgent(t *testing.T) {
+	for doc, path := range map[string]string{"settings": "/v1/hostcare/settings", "request": "/v1/hostcare/request", "running_ops": "/v1/hostcare/running-ops"} {
+		for _, c := range hcVectors(t, doc) {
+			now := hcAt
+			if c.Now != nil {
+				var err error
+				if now, err = time.Parse(time.RFC3339, *c.Now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a, _ := hcAPI(t, true, now)
+			rec := hcDo(a, "PUT", path, hcBytes(t, c))
+			switch {
+			case c.Valid || (c.Why != nil && *c.Why == "seq_not_newer"):
+				if rec.Code != 204 {
+					t.Errorf("%s %q: want 204, got %d %s", doc, c.Name, rec.Code, rec.Body)
+				}
+			default:
+				want := 400
+				_, kind := hcErr(t, rec)
+				if rec.Code != want || kind != *c.Why {
+					t.Errorf("%s %q: want %d %s, got %d %s", doc, c.Name, want, *c.Why, rec.Code, rec.Body)
+				}
+			}
+		}
+	}
+}
+
+// TestHostCareRunningOpsCap400 (the plan's TestHostCareRunningOpsCap413,
+// renamed by ruling R26, which supersedes R6): 64 KiB is accepted, one byte
+// more is 400 with kind too_large (§21.1: every invalid document is 400)
+// and nothing is written.
+func TestHostCareRunningOpsCap400(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	ops := hcPuts["/v1/hostcare/running-ops"]
+	atCap := append(append([]byte{}, ops...), bytes.Repeat([]byte(" "), hostcare.MaxRunningOps-len(ops))...)
+	if rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", atCap); rec.Code != 204 {
+		t.Fatalf("at the cap: %d %s", rec.Code, rec.Body)
+	}
+	if err := os.Remove(filepath.Join(dir, "running-ops.json")); err != nil {
+		t.Fatal(err)
+	}
+	rec := hcDo(a, "PUT", "/v1/hostcare/running-ops", append(atCap, ' '))
+	if _, kind := hcErr(t, rec); rec.Code != 400 || kind != "too_large" {
+		t.Errorf("over the cap: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "running-ops.json")); !os.IsNotExist(err) {
+		t.Errorf("an oversized document was written: %v", err)
+	}
+}
+
+// TestHostCareStatusMissing204: host care on but no status yet → 204; a
+// status there → 200 with its exact bytes.
+func TestHostCareStatusMissing204(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 204 || rec.Body.Len() != 0 {
+		t.Errorf("no status: %d %q", rec.Code, rec.Body)
+	}
+	st := append(hcStatusBytes(t, hcFullStatus), '\n')
+	if err := os.WriteFile(filepath.Join(dir, "status.json"), st, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := hcDo(a, "GET", "/v1/hostcare/status", nil)
+	if rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), st) || rec.Header().Get("Content-Type") != "application/json" {
+		t.Errorf("status: %d %s %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+}
+
+// TestAgentStatusTooLargeRefused (agent_status_too_large_refused): a status
+// of 64 KiB is served, 64 KiB + 1 is refused (502), as is an invalid one.
+func TestAgentStatusTooLargeRefused(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	atCap := hcStatusBytes(t, hcCapStatus)
+	if len(atCap) != hostcare.MaxStatus {
+		t.Fatalf("the at-cap vector is %d bytes", len(atCap))
+	}
+	p := filepath.Join(dir, "status.json")
+	hcMust(t, os.WriteFile(p, atCap, 0o644))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 200 || rec.Body.Len() != hostcare.MaxStatus {
+		t.Errorf("at the cap: %d (%d bytes)", rec.Code, rec.Body.Len())
+	}
+	for name, b := range map[string][]byte{
+		"64 KiB + 1":  append(append([]byte{}, atCap...), ' '),
+		"invalid":     []byte(`{"v":1}`),
+		"unknown key": bytes.Replace(hcStatusBytes(t, hcFullStatus), []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1),
+	} {
+		hcMust(t, os.WriteFile(p, b, 0o644))
+		rec := hcDo(a, "GET", "/v1/hostcare/status", nil)
+		if msg, _ := hcErr(t, rec); rec.Code != 502 || msg != "host care's status is unreadable" {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestHostCareStatusSymlinkRefused: a symlinked status.json (O_NOFOLLOW)
+// and a non-regular one are unreadable (502), never followed.
+func TestHostCareStatusSymlinkRefused(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	src := filepath.Join(dir, "real.json")
+	hcMust(t, os.WriteFile(src, hcStatusBytes(t, hcFullStatus), 0o644))
+	p := filepath.Join(dir, "status.json")
+	// The symlink's target is a valid status (served as a plain file): only
+	// O_NOFOLLOW refuses it.
+	hcMust(t, os.Link(src, p))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 200 {
+		t.Fatalf("the plain status: %d %s", rec.Code, rec.Body)
+	}
+	hcMust(t, os.Remove(p))
+	hcMust(t, os.Symlink(src, p))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
+		t.Errorf("symlink: %d %s", rec.Code, rec.Body)
+	}
+	hcMust(t, os.Remove(p))
+	hcMust(t, syscall.Mkfifo(p, 0o644))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
+		t.Errorf("fifo: %d %s", rec.Code, rec.Body)
+	}
+	hcMust(t, os.Remove(p))
+	hcMust(t, os.Mkdir(p, 0o755))
+	if rec := hcDo(a, "GET", "/v1/hostcare/status", nil); rec.Code != 502 {
+		t.Errorf("directory: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func hcMetrics(t *testing.T, data string) string {
+	t.Helper()
+	ag := &Agent{cfg: Config{DataDir: data, Runtime: "docker", Now: time.Now}}
+	rec := httptest.NewRecorder()
+	ag.handleMetrics(rec, httptest.NewRequest("GET", "/v1/metrics", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "portcullis_agent_info{") {
+		t.Fatalf("metrics: %d %s", rec.Code, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain; version=0.0.4") {
+		t.Errorf("content type %q", ct)
+	}
+	return rec.Body.String()
+}
+
+func hcGolden(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(hcContract, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestHostCareMetricsGolden (FR7): GET /v1/metrics ends with exactly
+// metrics_golden.prom for the full status (no server label: link adds it).
+func TestHostCareMetricsGolden(t *testing.T) {
+	_, dir := hcAPI(t, true, hcAt)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcFullStatus), 0o644))
+	got := hcMetrics(t, filepath.Dir(dir))
+	if want := hcGolden(t, "metrics_golden.prom"); !strings.HasSuffix(got, "\n"+want) || strings.Count(got, "portcullis_host_") != strings.Count(want, "portcullis_host_") {
+		t.Errorf("metrics don't end with the golden:\n%s", got)
+	}
+}
+
+// TestHostCareMetricsGoldenNone (FR7): settings source none.
+func TestHostCareMetricsGoldenNone(t *testing.T) {
+	_, dir := hcAPI(t, true, hcAt)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), hcStatusBytes(t, hcNoneStatus), 0o644))
+	got := hcMetrics(t, filepath.Dir(dir))
+	if want := hcGolden(t, "metrics_golden_none.prom"); !strings.HasSuffix(got, "\n"+want) || strings.Count(got, "portcullis_host_") != strings.Count(want, "portcullis_host_") {
+		t.Errorf("metrics don't end with the none golden:\n%s", got)
+	}
+}
+
+// TestHostCareMetricsNoStatus: off, no status, or an unreadable one: no
+// host family at all (never stale or partial numbers).
+func TestHostCareMetricsNoStatus(t *testing.T) {
+	_, dir := hcAPI(t, false, hcAt)
+	data := filepath.Dir(dir)
+	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
+		t.Errorf("off: %s", got)
+	}
+	hcMust(t, os.Mkdir(dir, 0o750))
+	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
+		t.Errorf("no status: %s", got)
+	}
+	full := hcStatusBytes(t, hcFullStatus)
+	hcMust(t, os.WriteFile(filepath.Join(dir, "status.json"), full[:len(full)-1], 0o644))
+	if got := hcMetrics(t, data); strings.Contains(got, "portcullis_host_") {
+		t.Errorf("unreadable status: %s", got)
+	}
+}
+
+// TestHostCareRoutesNeedReadyAndControl: through the agent's guard,
+// link.control is 403 on every host-care route; an enrolling agent answers
+// the guard's 403 "the agent is enrolling: …" and another state the
+// guard's 409; hub.control on a ready agent reaches them (ruling R3).
+func TestHostCareRoutesNeedReadyAndControl(t *testing.T) {
+	a, _ := hcAPI(t, true, hcAt)
+	ca := newCA(t, "example.org Node CA")
+	routes := map[string]string{"/v1/hostcare/settings": "PUT", "/v1/hostcare/request": "PUT", "/v1/hostcare/running-ops": "PUT", "/v1/hostcare/status": "GET"}
+	call := func(state, cn, p string) *httptest.ResponseRecorder {
+		ag := &Agent{cfg: Config{Routes: a, Now: time.Now}, state: state, ca: ca.cert}
+		leaf, _ := ca.issue(t, cn, nil, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), x509.ExtKeyUsageClientAuth)
+		r := httptest.NewRequest(routes[p], p, bytes.NewReader(hcPuts[p]))
+		r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf, ca.cert}}
+		rec := httptest.NewRecorder()
+		ag.Handler().ServeHTTP(rec, r)
+		return rec
+	}
+	for p := range routes {
+		if rec := call(StateReady, CNLink, p); rec.Code != 403 {
+			t.Errorf("link.control %s: %d %s", p, rec.Code, rec.Body)
+		}
+		if rec := call(StateEnrolling, CNControl, p); rec.Code != 403 || !strings.Contains(rec.Body.String(), "the agent is enrolling") {
+			t.Errorf("enrolling %s: %d %s", p, rec.Code, rec.Body)
+		}
+		if rec := call(StateNone, CNControl, p); rec.Code != 409 {
+			t.Errorf("state none %s: %d %s", p, rec.Code, rec.Body)
+		}
+		want := 204
+		if rec := call(StateReady, CNControl, p); rec.Code != want {
+			t.Errorf("hub.control %s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+}

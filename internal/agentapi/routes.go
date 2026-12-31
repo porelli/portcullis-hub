@@ -84,7 +84,9 @@ const (
 // ExtraRoutes are the routes no runtime.Instances method maps to: the
 // bundle and data-file deliveries, the project's removal, Stop, metrics, identity and
 // enrolment, the network parameters and leave; HostUsage is the worker's
-// host counters (ux3).
+// host counters (ux3). The HostCare routes carry host care's files
+// (contract §17.4 NEW (host care), §21): settings, the reboot request and
+// the running ops down into <data>/hostcare/, the status up.
 var ExtraRoutes = map[string]Route{
 	"Bundle":        {"PUT", Prefix + "/projects/{id}/bundle", BodyTar, BodyNone},
 	"RemoveProject": {"DELETE", Prefix + "/projects/{id}", BodyNone, BodyNone},
@@ -102,4 +104,9 @@ var ExtraRoutes = map[string]Route{
 	"Leave":        {"POST", Prefix + "/leave", BodyNone, BodyNone},
 	"EnrolNonce":   {"GET", Prefix + "/enrol/nonce", BodyNone, BodyJSON},
 	"Enrol":        {"POST", Prefix + "/enrol", BodyJSON, BodyJSON},
+
+	"HostCareSettings":   {"PUT", Prefix + "/hostcare/settings", BodyJSON, BodyNone},
+	"HostCareRequest":    {"PUT", Prefix + "/hostcare/request", BodyJSON, BodyNone},
+	"HostCareRunningOps": {"PUT", Prefix + "/hostcare/running-ops", BodyJSON, BodyNone},
+	"HostCareStatus":     {"GET", Prefix + "/hostcare/status", BodyNone, BodyJSON},
 }

@@ -206,4 +206,28 @@ describe('<ServerHostCard>', () => {
       expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(READ_ONLY_REASON);
     }
   });
+
+  it.each([
+    ['its last status', view({ server: 'nas-garage', state: 'stale', status: status({ server: 'nas-garage', carrier: 'worker' }) })],
+    ['no last status', view({ server: 'nas-garage', state: 'unreadable', status: null })],
+  ])('an offline worker with %s offers no writes and says why', async (_, answer) => {
+    mockApi({ 'GET /api/session': () => json(makeSession()), 'GET /api/servers/nas-garage/hostcare': () => json(answer) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const r = renderWithSession(<ServerHostCard id="nas-garage" name="NAS" offline />, client);
+    for (const name of ['Change settings', 'Reboot now', 'Reboot in the next window']) {
+      const b = (await screen.findByRole('button', { name })) as HTMLButtonElement;
+      expect(b.disabled).toBe(true);
+      const ids = (b.getAttribute('aria-describedby') || '').split(' ');
+      expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(
+        "This server is offline: settings and reboot requests can't reach it until it's back."
+      );
+    }
+    // The last status stays on the card.
+    if (answer.status) {
+      expect(r.container.querySelector('[data-hc-settings]')?.textContent).toMatch(/^Mode C/);
+      // Offline, never "stale" (final review M-b).
+      expect(r.container.querySelector('[data-hc-badge]')?.textContent).toBe('Offline');
+      expect(r.container.querySelector('[data-hc-stale]')?.textContent).toMatch(/^NAS is offline: its status was last read .+ ago, at /);
+    } else expect(screen.getByText("Can't read host care's status.")).toBeTruthy();
+  });
 });

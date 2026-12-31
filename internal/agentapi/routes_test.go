@@ -108,3 +108,19 @@ func TestRoutesCoverInstances(t *testing.T) {
 		}
 	}
 }
+
+// TestHostCareRoutes: the four host-care routes of contract §17.4 (NEW,
+// host care): three documents down (JSON in, nothing back) and the status
+// up (nothing in, JSON back).
+func TestHostCareRoutes(t *testing.T) {
+	for name, want := range map[string]Route{
+		"HostCareSettings":   {"PUT", "/v1/hostcare/settings", BodyJSON, BodyNone},
+		"HostCareRequest":    {"PUT", "/v1/hostcare/request", BodyJSON, BodyNone},
+		"HostCareRunningOps": {"PUT", "/v1/hostcare/running-ops", BodyJSON, BodyNone},
+		"HostCareStatus":     {"GET", "/v1/hostcare/status", BodyNone, BodyJSON},
+	} {
+		if got, ok := ExtraRoutes[name]; !ok || got != want {
+			t.Errorf("%s = %+v (present %v), want %+v", name, got, ok, want)
+		}
+	}
+}
