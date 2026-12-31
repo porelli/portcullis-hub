@@ -69,7 +69,7 @@ import { pageView } from '../apps/hub/test/fixtures/usage-page';
 import type { Sent } from './apps-fixtures';
 import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect } from './helpers';
-import { SETTINGS_BASE } from './hub-settings-fixtures';
+import { BACKUPS_NAV, SETTINGS_BASE } from './hub-settings-fixtures';
 
 export type Scenario = 'idle' | 'fix-rebind' | 'fix-409' | 'scanning' | 'measuring' | 'live-502' | 'impersonating';
 
@@ -259,7 +259,7 @@ export const e2eDoctor: DoctorReport = {
 
 /** GET /api/nav-counts (the recorded file): Backups' amber count, the Doctor's grey 3 and red 1, Settings' 2 (hub-settings-fixtures.ts). */
 export const e2eNavCounts: NavCounts = {
-  backups: { core_stale: true, core_overdue: false, skipped_schedules: 1 },
+  backups: BACKUPS_NAV,
   doctor: { problems: 1, warnings: 3 },
   settings: SETTINGS_BASE,
 };

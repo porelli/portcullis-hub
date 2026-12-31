@@ -50,6 +50,9 @@ type navBackups struct {
 	CoreStale        bool `json:"core_stale"`
 	CoreOverdue      bool `json:"core_overdue"`
 	SkippedSchedules int  `json:"skipped_schedules"`
+	// Items: what the Backups badge counts (its count is len(items)) and
+	// the Backups page lists (hub.BackupsAttention).
+	Items []hub.AttentionItem `json:"items"`
 }
 
 type navDoctor struct {
@@ -82,6 +85,7 @@ func (s *Server) handleNavCounts(w http.ResponseWriter, r *http.Request) {
 		CoreStale:        core.Stale,
 		CoreOverdue:      core.Overdue,
 		SkippedSchedules: skipped,
+		Items:            hub.BackupsAttention(core, schedules),
 	}
 	// A core status that can't be read: its flags are unknown (false),
 	// backups_error says why (contract §11.7: a failing source sets its

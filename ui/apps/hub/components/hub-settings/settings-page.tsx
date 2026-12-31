@@ -10,7 +10,9 @@
  *   the URL replaced with ?section=signin (history.replaceState, never a
  *   push). The shown section is remembered (rememberSection).
  * - The header: "Settings" and the section's status line
- *   (useSectionStatus; "Loading…" until it sets one), then <SettingsTabs>,
+ *   (useSectionStatus; "Loading…" until it sets one), then what the
+ *   badges count (<SettingsAttention>: every tab's items, each named by
+ *   its tab, with what to do), then <SettingsTabs>,
  *   then only the shown section's <SectionFrame>: a hidden section isn't
  *   mounted, and each visit mounts it fresh (key), so its queries refetch.
  * - The section gets the URL's parameters when it is mounted (`query`) and
@@ -32,6 +34,9 @@ import { SectionFrame } from './section-frame';
 import { SectionStatusLine, SectionStatusProvider } from './section-status';
 import { SECTION_COMPONENTS, type SectionComponents } from './sections';
 import { SettingsTabs } from './settings-tabs';
+import { settingsItems } from '../../lib/hub-settings/attention';
+import { useNavCountsOnPage } from '../../lib/nav/queries';
+import { AttentionList } from '../shell/attention-list';
 
 interface Visit {
   section: SectionId;
@@ -50,6 +55,26 @@ function visitOf(sp: URLSearchParams, n: number, last: SectionId | null): Visit 
 
 /** The URL a shown section leaves behind (its own replace, a pick, the page's ?section=signin). */
 const ownSearch = (s: SectionId) => new URLSearchParams({ section: s }).toString();
+
+/**
+ * What the sidebar's Settings badge and the tabs' badges count, one row
+ * each, named by its tab (the same read): its link goes where it is done
+ * (another tab, an app's Mail tab), none when that is the tab shown.
+ */
+function SettingsAttention({ current }: { current: SectionId }) {
+  const rows = settingsItems(useNavCountsOnPage().data);
+  // The Hub's keys start with their rule's name: unique across the tabs.
+  const tabOf = new Map(rows.map((r) => [r.item.key, r.label]));
+  const here = sectionHref(current);
+  return (
+    <AttentionList
+      area="settings"
+      items={rows.map((r) => r.item)}
+      context={(it) => tabOf.get(it.key)}
+      hrefOf={(it) => (it.href && it.href !== here ? it.href : null)}
+    />
+  );
+}
 
 export function SettingsPage({ sections = SECTION_COMPONENTS }: { sections?: SectionComponents }) {
   const sp = useSearchParams();
@@ -86,6 +111,7 @@ export function SettingsPage({ sections = SECTION_COMPONENTS }: { sections?: Sec
           <h1 className="text-xl font-semibold">Settings</h1>
           <SectionStatusLine />
         </header>
+        <SettingsAttention current={visit.section} />
         <SettingsTabs current={visit.section} onPick={pick} />
         <SectionFrame key={visit.n} id={visit.section} query={visit.query} components={sections} />
       </div>

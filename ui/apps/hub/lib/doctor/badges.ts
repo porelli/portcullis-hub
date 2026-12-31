@@ -1,4 +1,6 @@
-import type { NavCounts } from '@portcullis/api';
+import type { QueryClient } from '@tanstack/react-query';
+import type { DoctorReport, NavCounts } from '@portcullis/api';
+import { NAV_COUNTS_KEY } from '../nav/queries';
 import type { NavBadge } from '@portcullis/ui';
 import { countWords } from './model';
 
@@ -17,4 +19,28 @@ export function doctorNavBadges(n?: NavCounts): NavBadge[] | undefined {
     { key: 'warning', tone: 'neutral', count: warnings, label: warnings ? countWords('warning', warnings) : '' },
     { key: 'problem', tone: 'danger', count: problems, label: problems ? countWords('problem', problems) : '' },
   ];
+}
+
+/**
+ * The badge's counts from a report: its unmuted problems and warnings (the
+ * page's chips, model.ts chips); notes (info) never count.
+ */
+export function doctorBadgeCounts(r: DoctorReport): { problems: number; warnings: number } {
+  const c = r.counts || {};
+  return { problems: c.problem || 0, warnings: c.warning || 0 };
+}
+
+/**
+ * The Doctor page read a report: the sidebar's counts become that
+ * report's, so the badge and the page never disagree (the nav's own read
+ * may be older: a finding that cleared since).
+ */
+export function syncDoctorBadge(qc: QueryClient, r: DoctorReport): void {
+  qc.setQueryData<NavCounts>(NAV_COUNTS_KEY, (old) => {
+    if (!old) return old;
+    const doctor = doctorBadgeCounts(r);
+    if (old.doctor && old.doctor.problems === doctor.problems && old.doctor.warnings === doctor.warnings && !old.doctor_error) return old;
+    const { doctor_error: _, ...rest } = old;
+    return { ...rest, doctor };
+  });
 }

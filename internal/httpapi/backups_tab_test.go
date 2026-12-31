@@ -242,7 +242,8 @@ func TestNavCounts(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
-	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"Users \u0026 Groups is not available.",` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
+	b = navBackupItems(t, b, "core_backup", "schedule_skipped:nas")
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1,"items":"checked"},"doctor":null,"doctor_error":"Users \u0026 Groups is not available.",` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
 		t.Errorf("doctor failing: body\n%s\nwant\n%s", b, want)
 	}
 
@@ -252,7 +253,8 @@ func TestNavCounts(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
-	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":{"problems":1,"warnings":3},` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
+	b = navBackupItems(t, b, "core_backup", "schedule_skipped:nas")
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1,"items":"checked"},"doctor":{"problems":1,"warnings":3},` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
 		t.Errorf("body\n%s\nwant\n%s", b, want)
 	}
 	// The same counts as GET /api/doctor's.
@@ -282,7 +284,8 @@ func TestNavCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, b = doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
-	if !strings.Contains(b, `"backups":{"core_stale":false,"core_overdue":false,"skipped_schedules":1}`) || !strings.Contains(b, `"backups_error":"backup_offsite.prom isn't a regular file"`) {
+	b = navBackupItems(t, b, "schedule_skipped:nas")
+	if !strings.Contains(b, `"backups":{"core_stale":false,"core_overdue":false,"skipped_schedules":1,"items":"checked"}`) || !strings.Contains(b, `"backups_error":"backup_offsite.prom isn't a regular file"`) {
 		t.Errorf("core failing: %s", b)
 	}
 
@@ -299,9 +302,32 @@ func TestNavCounts(t *testing.T) {
 	}
 }
 
+// navBackupItems checks body's backups.items have keys (in order), and
+// answers body with them replaced by "checked" (their times move).
+func navBackupItems(t *testing.T, body string, keys ...string) string {
+	t.Helper()
+	i := strings.Index(body, `"items":[`)
+	j := strings.Index(body, `]},"doctor"`)
+	if i < 0 || j < i {
+		t.Fatalf("no backups items in %s", body)
+	}
+	var items []hub.AttentionItem
+	if err := json.Unmarshal([]byte(body[i+len(`"items":`):j+1]), &items); err != nil {
+		t.Fatalf("items %s: %v", body[i:j+1], err)
+	}
+	var got []string
+	for _, it := range items {
+		got = append(got, it.Key)
+	}
+	if !slices.Equal(got, keys) {
+		t.Errorf("backups items %v, want %v", got, keys)
+	}
+	return body[:i] + `"items":"checked"` + body[j+1:]
+}
+
 // navSettingsNone is nav-counts' settings with nothing to show: all 8
-// tabs, each {0, "", []}.
-const navSettingsNone = `"settings":{"tabs":{"ai":{"count":0,"tone":"","reasons":[]},"mail":{"count":0,"tone":"","reasons":[]},"network":{"count":0,"tone":"","reasons":[]},"servers":{"count":0,"tone":"","reasons":[]},"signin":{"count":0,"tone":"","reasons":[]},"sources":{"count":0,"tone":"","reasons":[]},"ssh":{"count":0,"tone":"","reasons":[]},"storage":{"count":0,"tone":"","reasons":[]}},"count":0,"tone":""}`
+// tabs, each {0, "", [], []}.
+const navSettingsNone = `"settings":{"tabs":{"ai":{"count":0,"tone":"","reasons":[],"items":[]},"mail":{"count":0,"tone":"","reasons":[],"items":[]},"network":{"count":0,"tone":"","reasons":[],"items":[]},"servers":{"count":0,"tone":"","reasons":[],"items":[]},"signin":{"count":0,"tone":"","reasons":[],"items":[]},"sources":{"count":0,"tone":"","reasons":[],"items":[]},"ssh":{"count":0,"tone":"","reasons":[],"items":[]},"storage":{"count":0,"tone":"","reasons":[],"items":[]}},"count":0,"tone":""}`
 
 // TestNavCountsSettings (Plan 7.0, part of TestNavCounts' contract):
 // settings carries all 8 tabs from the Hub's last known state (a domain

@@ -5831,11 +5831,32 @@ export interface components {
             tone: "" | "warn" | "danger";
             /** @description Plain text in the Hub's own words, one per rule that counts; [] when count is 0. */
             reasons: string[];
+            /** @description Every thing count counts (count is always its length); the Settings page lists each one. */
+            items: components["schemas"]["AttentionItem"][];
+        };
+        /** @description One thing a navigation badge counts (hub.AttentionItem); the page the badge leads to lists it with what to do. */
+        AttentionItem: {
+            /** @description Stable across reads: "<rule>" or "<rule>:<subject>". */
+            key: string;
+            /** @enum {string} */
+            tone: "warn" | "danger";
+            /** @description What it is (plain text). */
+            title: string;
+            /** @description What to do (plain text). */
+            action: string;
+            /** @description The Hub page where it is done ("" = none). */
+            href: string;
+            /** @description The link's words ("" when href is ""). */
+            link: string;
+            /** @description The time the title is about (a last backup, a due run); null = none. */
+            at: string | null;
         };
         NavBackups: {
             core_stale: boolean;
             core_overdue: boolean;
             skipped_schedules: number;
+            /** @description What the Backups badge counts (its count is the length) and the Backups page lists (hub.BackupsAttention). */
+            items: components["schemas"]["AttentionItem"][];
         };
         NavDoctor: {
             problems: number;
