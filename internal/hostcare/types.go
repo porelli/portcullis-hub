@@ -26,6 +26,8 @@ const (
 
 	// maxSafe is §21.1's integer bound, 2^53 − 1.
 	maxSafe = 1<<53 - 1
+	// MaxSeq is the highest settings seq (§21.1's bound; above it is bad_seq).
+	MaxSeq = maxSafe
 	// maxOps is §21.5's ops bound.
 	maxOps = 256
 	// Clock checks (§21.1): a request's at or a running-ops written_at may be
@@ -112,6 +114,15 @@ func validTime(t time.Time) bool {
 func validActor(a string) bool {
 	return len(a) <= 64 && (reActorUser.MatchString(a) || reActorCLI.MatchString(a))
 }
+
+// ValidActor is §21.3's actor rule: an LLDAP username or cli:<user>.
+func ValidActor(a string) bool { return validActor(a) }
+
+// ValidCLIActor is §21.3's cli:<operator user> form only.
+func ValidCLIActor(a string) bool { return reActorCLI.MatchString(a) }
+
+// ValidZone is a status's tz rule (§21.6), for nodeadm's pinned zone.
+func ValidZone(z string) bool { return reTZ.MatchString(z) }
 
 // validateContent checks the settings content (§21.3), shared by a settings
 // document and a status's settings.effective. days: the length and values

@@ -11,8 +11,9 @@
  *   line also gives the time itself.
  * - A "reboot now" request may run outside the window, so no line says it
  *   waits for one.
- * - A worker (any server but the primary; plan 05's cluster nodes are not
- *   shown yet) has its own words for off and for ops_file_stale.
+ * - A Docker or Podman worker (any server but the primary) has its own
+ *   words for off and for ops_file_stale; a Kubernetes node (opts.kube)
+ *   has its own off line, zone, maintenance and windows lines.
  */
 import type { components } from '@portcullis/api';
 import { agoWords, type BadgeProps } from '@portcullis/ui';
@@ -94,17 +95,73 @@ export interface HostCareModel {
   pendingRequest: HostCareView['pending_request'];
   /** When a requested reboot can run at the earliest, while the 24 h limit holds it. */
   earliestRun: string | null;
+  /** A Kubernetes node (its host care goes through nodeadm, §21.16). */
+  kube: boolean;
+  /** Kubernetes, off: who turned it off from the Hub, and when (last_off). */
+  offByLine: string | null;
+  /** Kubernetes: the zone nodeadm pinned for the node's window (P6). */
+  zoneLine: string | null;
+  /** Kubernetes: nodeadm's maintenance window for the node, from the status. */
+  maintenanceLine: string | null;
+  /** Kubernetes: sign-in is down during this node's reboot. */
+  soloLine: string | null;
+  /** Kubernetes: the maintenance windows host care opened on the node, oldest first. */
+  windows: WindowRow[];
 }
 
-/** A worker's card: any server but the primary (cluster nodes have none until plan 05). */
+export interface WindowRow {
+  on: string;
+  /** null while the window is open. */
+  off: string | null;
+  why: 'in its window' | 'for a reboot request';
+  text: string;
+}
+
+export interface HostCareModelOptions {
+  /** The server is a Kubernetes cluster node. */
+  kube?: boolean;
+  /** How many nodes the cluster has (the solo note). */
+  nodes?: number;
+  /** A Docker or Podman worker the server list says is offline (ignored for the primary and on Kubernetes). */
+  offline?: boolean;
+}
+
+/** The Kubernetes settings sheet's line (§21.16: one document for the cluster). */
+export const KUBE_SETTINGS_LINE = 'Settings apply to every node.';
+
+/** The on-node commands for a Kubernetes node that is off (U2: the Hub never turns it on). */
+export function kubeOffLine(name: string): string {
+  return (
+    `Host care is off on ${name}. To turn it on, run \`sudo /usr/local/lib/portcullis/nodeagent hostcare enable\` on that node ` +
+    '(or `./portcullis host enable` on the install host, or join it with --hostcare).'
+  );
+}
+
+const MAINTENANCE: Record<'wanted' | 'granted' | 'refused', (m: NonNullable<HostCareStatus['maintenance']>, c: Clock) => string> = {
+  wanted: () => "Maintenance: waiting for nodeadm's window",
+  granted: (m, c) => `Maintenance: nodeadm's window is open${m.until ? ` until ${c.time(m.until)}` : ''}`,
+  refused: (m) => `Maintenance: nodeadm refused the window${m.why ? `: ${m.why}` : ''}`,
+};
+
+function windowRows(v: HostCareView, clock: Clock): WindowRow[] {
+  return (v.windows || []).map((w) => {
+    const on = w.on_at ? clock.time(w.on_at) : 'unknown';
+    const off = w.off_at ? clock.time(w.off_at) : null;
+    const why = w.why === 'window' ? 'in its window' : 'for a reboot request';
+    return { on, off, why, text: `${on} – ${off ?? 'still open'}, ${why}` };
+  });
+}
+
+/** On a Docker or Podman Hub, a worker's card: any server but the primary (a Kubernetes node is no worker). */
 export function isWorker(server: string): boolean {
   return server !== 'primary';
 }
 
 /**
- * The servers list's rows the section reads: the primary, and the workers
- * that are ready or offline (not enrolling, removing or revoked); no cluster
- * node (plan 05's).
+ * On a Docker or Podman Hub, the servers list's rows the section reads: the
+ * primary, and the workers that are ready or offline (not enrolling,
+ * removing or revoked); never a cluster node (those are Kubernetes's, read
+ * by the section's own filter there).
  */
 export function hasHostCare(s: { id: string; kind?: string; state?: string }): boolean {
   if (!isWorker(s.id)) return true;
@@ -224,19 +281,24 @@ function updatesText(s: HostCareStatus): string {
 
 /**
  * serverName is the name the lines call the server by (the server list's).
- * offline is the server list's state for a worker (the view carries no
+ * opts.offline is the server list's state for a worker (the view carries no
  * error class, R12): its kept status then reads as offline, not stale.
  */
 export function toHostCareModel(
   v: HostCareView,
   now: Date,
   serverName: string = v.server,
-  offline: boolean = false,
+  opts: HostCareModelOptions = {}
 ): HostCareModel {
   // The Hub's now at the time of its answer.
   const hubNow = Date.parse(v.read_at) || now.getTime();
   const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
-  const worker = isWorker(v.server);
+  const kube = !!opts.kube;
+  // A Docker or Podman worker; a Kubernetes node is never one.
+  const worker = !kube && isWorker(v.server);
+  const offline = worker && !!opts.offline;
+  // Kubernetes: the node's pinned zone first (its window is computed in it), then its report's.
+  const nodeClock = clockIn(v.zone ?? status?.tz ?? 'UTC');
   const m: HostCareModel = {
     server: v.server,
     state: v.state,
@@ -257,8 +319,21 @@ export function toHostCareModel(
     pendingSettings: null,
     pendingRequest: null,
     earliestRun: null,
+    kube,
+    offByLine: null,
+    zoneLine: null,
+    maintenanceLine: null,
+    soloLine: null,
+    windows: kube ? windowRows(v, nodeClock) : [],
   };
+  if (kube && v.zone) m.zoneLine = `Window times in ${v.zone} (from the node's first report)`;
   if (v.state === 'off') {
+    if (kube) {
+      m.stateLine = kubeOffLine(serverName);
+      // A local off sets no last_off (contract 803fd60): then this is an older Hub off, or nothing.
+      if (v.last_off) m.offByLine = `Turned off by ${v.last_off.actor} at ${nodeClock.time(v.last_off.at)}`;
+      return m;
+    }
     const enable = worker
       ? 'On that server: `./portcullis host enable`'
       : 'To turn it on, run `./portcullis host enable` on that server.';
@@ -280,7 +355,7 @@ export function toHostCareModel(
 
   const clock = clockIn(status.tz);
   const written = Date.parse(status.written_at);
-  if (offline && worker) {
+  if (offline) {
     // The Hub's answer is its last good read, kept: read_at is when that was.
     // A page clock behind the Hub's never says "in …".
     const ago = agoWords(v.read_at, Math.max(now.getTime(), hubNow));
@@ -327,5 +402,15 @@ export function toHostCareModel(
   m.pendingRequest = v.pending_request && v.pending_request.id !== status.reboot.request?.id ? v.pending_request : null;
   const earliest = rebootEarliestRun(status, new Date(hubNow));
   m.earliestRun = earliest && clock.time(earliest.toISOString());
+  if (kube) {
+    const mt = status.maintenance;
+    if (mt && mt.state !== 'none') m.maintenanceLine = MAINTENANCE[mt.state](mt, nodeClock);
+    if (status.reboot.scheduled?.sign_in_down) {
+      m.soloLine =
+        opts.nodes === 1
+          ? 'Single-node cluster: sign-in is down during the reboot'
+          : 'Sign-in is down during this node’s reboot';
+    }
+  }
   return m;
 }

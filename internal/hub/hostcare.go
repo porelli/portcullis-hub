@@ -20,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hostcare"
 	agentrt "github.com/portcullis/hub/internal/runtime/agent"
+	"github.com/portcullis/hub/internal/servers"
 )
 
 const (
@@ -33,7 +34,8 @@ const (
 // hostCareState is host care's memory in this process.
 type hostCareState struct {
 	// seq is the last settings seq this process wrote for the primary
-	// (contract §21.3), under the primary's save lock; a worker's is its
+	// (contract §21.3), under the primary's save lock, or on a Kubernetes
+	// Hub for the cluster, under hostCareClusterLock's; a worker's is its
 	// WorkerSource's.
 	seq uint64
 	// savesMu guards saves, one lock per server id serialising that
@@ -60,6 +62,11 @@ type hostCareState struct {
 	pushLogged map[string]string
 }
 
+// hostCareClusterLock is the save lock of a Kubernetes Hub's cluster
+// settings (one document for every node, §21.16): not a server id, so no
+// server's lock is ever it.
+const hostCareClusterLock = "_cluster"
+
 // hostCarePrimary is the primary's host care files (contract §21.1). Only
 // a status the primary's own host care wrote is read.
 func (h *Hub) hostCarePrimary() hostcare.Source {
@@ -70,15 +77,20 @@ func (h *Hub) hostCarePrimary() hostcare.Source {
 // ErrUnknownServer refuses a server id host care knows nothing of.
 var ErrUnknownServer = &StatusError{Status: http.StatusNotFound, Err: errors.New("unknown server")}
 
-// HostCareSource is server's host care: "primary" or a worker id in state
-// (through its agent, contract §17.4). Nothing on a Kubernetes Hub: there
-// the primary's files are not this host's, and its card would always read
-// off (plan 05 replaces this with the nodes' host care).
+// HostCareSource is server's host care. On a Docker or Podman Hub:
+// "primary" (its files) or a worker id in state (through its agent,
+// contract §17.4). On a Kubernetes Hub a cluster node's, through nodeadm
+// (any node name: a name nodeadm doesn't list reads as unknown), and never
+// a worker's source: there the ids are the nodes. The Kubernetes
+// "primary" is no host: the install host is one of the nodes.
 func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
 	if h.kubeOn() {
-		return nil, ErrUnknownServer
+		if server == servers.PrimaryID || servers.ValidID(server) != nil {
+			return nil, ErrUnknownServer
+		}
+		return hostcare.NewNodeadmSource(hubNodeadm{h}, server, h.now), nil
 	}
-	if server == "primary" {
+	if server == servers.PrimaryID {
 		return h.hostCarePrimary(), nil
 	}
 	if ws := h.hostCareWorker(server); ws != nil {
@@ -88,8 +100,12 @@ func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
 }
 
 // hostCareWorker is worker server's source, made at its first use and kept
-// for the process's life (its memory); nil for an id state doesn't have.
+// for the process's life (its memory); nil for an id state doesn't have,
+// and always on a Kubernetes Hub (its ids are nodes, through nodeadm).
 func (h *Hub) hostCareWorker(server string) *hostcare.WorkerSource {
+	if h.kubeOn() {
+		return nil
+	}
 	h.mu.RLock()
 	_, ok := h.st.Servers[server]
 	h.mu.RUnlock()
@@ -153,6 +169,9 @@ func (h *Hub) HostCare(ctx context.Context, server string) (hostcare.View, error
 func (h *Hub) hostCareStatus(ctx context.Context, src hostcare.Source) (hostcare.View, error) {
 	v, err := src.Status(ctx)
 	if err != nil {
+		if _, kube := src.(*hostcare.NodeadmSource); kube {
+			return v, hostCareKubeErr(v.Server, err)
+		}
 		return v, err
 	}
 	class := ""
@@ -162,10 +181,14 @@ func (h *Hub) hostCareStatus(ctx context.Context, src hostcare.Source) (hostcare
 	m := &h.hostcare
 	m.unreadableMu.Lock()
 	changed := class != m.unreadable[v.Server]
-	if m.unreadable == nil {
-		m.unreadable = map[string]string{}
+	if class == "" {
+		delete(m.unreadable, v.Server)
+	} else {
+		if m.unreadable == nil {
+			m.unreadable = map[string]string{}
+		}
+		m.unreadable[v.Server] = class
 	}
-	m.unreadable[v.Server] = class
 	m.unreadableMu.Unlock()
 	if changed && class != "" {
 		log.Printf("host care: can't read the status on %s: %s", v.Server, class)
@@ -182,19 +205,41 @@ type SettingsInput struct {
 }
 
 // SetHostCareSettings writes server's settings.json with the next seq and
-// returns that seq (§21.3). Saves and refusals are audited.
+// returns that seq (§21.3). On Kubernetes they are the cluster's, in
+// nodeadm, whichever node's id the save names (§21.16), audited with
+// server=cluster. Saves and refusals are audited.
 func (h *Hub) SetHostCareSettings(ctx context.Context, a directory.Actor, server string, in SettingsInput) (uint64, error) {
-	days := slices.Clone(in.Window.Days)
-	slices.SortStableFunc(days, func(x, y string) int { return weekdayIndex(x) - weekdayIndex(y) })
-	in.Window.Days = days
-	seq, err := h.writeHostCareSettings(ctx, a, server, in)
-	h.auditOp(a, "host.settings", clipRunes(server, 128), clipRunes(fmt.Sprintf(
-		"server=%s seq=%d mode=%s window=%s@%s+%d grace=%d updates=%s", server, seq, in.Mode,
-		strings.Join(days, ","), in.Window.Start, in.Window.Minutes, in.GraceDays, in.Updates), 600), err)
+	in.Window.Days = sortedDays(in.Window.Days)
+	var seq uint64
+	var err error
+	target := server
+	if h.kubeOn() {
+		target = "cluster"
+		if _, err = h.HostCareSource(server); err == nil {
+			seq, err = h.writeClusterHostCareSettings(ctx, a, server, in)
+		}
+	} else {
+		seq, err = h.writeHostCareSettings(ctx, a, server, in)
+	}
+	h.auditHostCareSettings(a, target, seq, in, err)
 	if err != nil {
 		return 0, err
 	}
 	return seq, nil
+}
+
+// sortedDays is days Monday first (a copy).
+func sortedDays(days []string) []string {
+	days = slices.Clone(days)
+	slices.SortStableFunc(days, func(x, y string) int { return weekdayIndex(x) - weekdayIndex(y) })
+	return days
+}
+
+// auditHostCareSettings is a settings save's audit line (host.settings).
+func (h *Hub) auditHostCareSettings(a directory.Actor, server string, seq uint64, in SettingsInput, err error) {
+	h.auditOp(a, "host.settings", clipRunes(server, 128), clipRunes(fmt.Sprintf(
+		"server=%s seq=%d mode=%s window=%s@%s+%d grace=%d updates=%s", server, seq, in.Mode,
+		strings.Join(in.Window.Days, ","), in.Window.Start, in.Window.Minutes, in.GraceDays, in.Updates), 600), err)
 }
 
 // weekdayIndex orders days Monday first, as the host sorts them (§21.3).
@@ -310,6 +355,9 @@ func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, ser
 		return r.ID, err
 	}
 	if err := src.WriteRequest(ctx, r); err != nil {
+		if _, kube := src.(*hostcare.NodeadmSource); kube {
+			return r.ID, hostCareKubeErr(server, err)
+		}
 		return r.ID, hostCareWriteErr(server, err)
 	}
 	return r.ID, nil
@@ -559,10 +607,14 @@ func (h *Hub) RunHostCareOps(ctx context.Context) {
 // before the loop waits again (the tests' sign that no pass is running).
 func (h *Hub) runHostCareOps(ctx context.Context, tick <-chan time.Time, changed <-chan struct{}, passed func()) {
 	src := h.hostCarePrimary()
+	push := func() error { return src.PushRunningOps(ctx, h.RunningOps()) }
+	if h.kubeOn() {
+		push = func() error { return h.pushNodeadmOps(ctx) }
+	}
 	logged := map[string]bool{} // error classes logged since the last write
 	for {
 		// ErrOff is the normal state with host care off: not logged.
-		switch err := src.PushRunningOps(ctx, h.RunningOps()); {
+		switch err := push(); {
 		case err == nil:
 			clear(logged) // recovered: a class that returns is news again
 		case !errors.Is(err, hostcare.ErrOff):

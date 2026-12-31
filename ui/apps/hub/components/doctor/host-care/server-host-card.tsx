@@ -5,7 +5,8 @@
  * §21.16), from useHostCare(id) (every 60 s), as toHostCareModel says it.
  *
  * - Nothing (no card) while the first read runs, and for a 404: a server
- *   the Hub has no host care for.
+ *   the Hub has no host care for (on Docker or Podman an id that is neither
+ *   the primary nor a worker, on Kubernetes a name nodeadm doesn't list).
  * - Off: the one line "Host care is off on <name>. To turn it on, run
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
  *   never offers an "on"). A worker's line ends "On that server:
@@ -31,14 +32,28 @@
  *   (the dialog then warns as for an unreadable status, without the old
  *   window or earliest-run times).
  *
+ * - Kubernetes nodes (kube, plan 05): off says the on-node commands and
+ *   "Turned off by <actor> at <time>" when the Hub turned it off; on adds
+ *   the zone nodeadm pinned for the window, nodeadm's maintenance window,
+ *   the sign-in note, host care's windows on the node, and "Turn host care
+ *   off" (a confirm dialog). There is no "turn on" anywhere (U2).
+ *
  * Text in `backticks` (commands) shows as code. Every host value is a text
  * node.
  */
 import * as React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@portcullis/api';
-import { Badge, Button, cn } from '@portcullis/ui';
-import { toHostCareModel, zonedTime, type HostCareModel, type HostCareView, type HostCareWhen } from '../../../lib/host-care/model';
-import { useHostCare } from '../../../lib/host-care/queries';
+import { Badge, Button, cn, confirm, toast } from '@portcullis/ui';
+import {
+  toHostCareModel,
+  zonedTime,
+  type HostCareModel,
+  type HostCareView,
+  type HostCareWhen,
+  type WindowRow,
+} from '../../../lib/host-care/model';
+import { hostCareKey, turnOffHostCare, useHostCare } from '../../../lib/host-care/queries';
 import { settingsWords } from '../../../lib/host-care/settings-form';
 import { useHubTime } from '../../../lib/time/hub-time';
 import { CodeText } from './code-text';
@@ -61,7 +76,19 @@ const REFUSED: Record<NonNullable<HostCareModel['settingsRefused']>['why'], stri
 
 const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
 
-export function ServerHostCard({ id, name, offline = false }: { id: string; name: string; offline?: boolean }) {
+export function ServerHostCard({
+  id,
+  name,
+  offline = false,
+  kube = false,
+  nodes,
+}: {
+  id: string;
+  name: string;
+  offline?: boolean;
+  kube?: boolean;
+  nodes?: number;
+}) {
   const q = useHostCare(id);
   if (isNotFound(q.error)) return null;
   if (!q.data) {
@@ -78,6 +105,8 @@ export function ServerHostCard({ id, name, offline = false }: { id: string; name
       id={id}
       name={name}
       offline={offline}
+      kube={kube}
+      nodes={nodes}
       view={q.data}
       failed={q.isError ? q.error.message : null}
       readAt={q.dataUpdatedAt}
@@ -94,10 +123,20 @@ function ReadFailed({ message, readAt }: { message: string; readAt?: string }) {
   );
 }
 
+/** The confirm dialog's words for turning a node's host care off. */
+export function turnOffBody(name: string): string {
+  return (
+    `${name} stops host care at its next poll (within 5 minutes): it removes host care's files and binary ` +
+    'and puts back the update settings it found. It can only be turned on again on the node itself.'
+  );
+}
+
 function Body({
   id,
   name,
   offline,
+  kube,
+  nodes,
   view,
   failed,
   readAt,
@@ -105,15 +144,18 @@ function Body({
   id: string;
   name: string;
   offline: boolean;
+  kube: boolean;
+  nodes?: number;
   view: HostCareView;
   failed: string | null;
   readAt: number;
 }) {
   const time = useHubTime();
   const offlineId = React.useId();
+  const qc = useQueryClient();
   const [sheet, setSheet] = React.useState(false);
   const [reboot, setReboot] = React.useState<HostCareWhen | null>(null);
-  const m = toHostCareModel(view, new Date(), name, offline);
+  const m = toHostCareModel(view, new Date(), name, { kube, nodes, offline });
   const failedLine = failed !== null ? <ReadFailed message={failed} readAt={time.dateTime(new Date(readAt).toISOString())} /> : null;
 
   if (m.state === 'off') {
@@ -123,11 +165,34 @@ function Body({
         <p data-hc-state="off" className={cn('text-sm [overflow-wrap:anywhere]', failed !== null && 'opacity-70')}>
           <CodeText text={m.stateLine} />
         </p>
+        {m.offByLine ? (
+          <p data-hc-off-by="" className="text-sm text-text-muted [overflow-wrap:anywhere]">
+            {m.offByLine}
+          </p>
+        ) : null}
       </div>
     );
   }
+  // Kubernetes only (U2): off from the Hub, never on.
+  const turnOff = async () => {
+    await confirm({
+      title: `Turn host care off on ${name}?`,
+      body: turnOffBody(name),
+      confirmLabel: 'Turn off',
+      danger: true,
+      hooks: { dialog: 'hc-off-dialog', approve: 'hc-off-approve' },
+      onApprove: async () => {
+        await turnOffHostCare(id);
+        toast.success(`Host care is being turned off on ${name}.`);
+        await qc.invalidateQueries({ queryKey: hostCareKey(id) });
+      },
+    });
+  };
   const status = view.status;
-  const windowStart = status?.reboot.window_next ? zonedTime(status.tz, status.reboot.window_next.start) : null;
+  // Kubernetes: the window is nodeadm's, in the zone it pinned for the node (P6).
+  const windowZone = (kube && view.zone) || status?.tz;
+  const windowStart =
+    status?.reboot.window_next && windowZone ? zonedTime(windowZone, status.reboot.window_next.start) : null;
   // Every state but off keeps the writes (Review Focus: a stale or unreadable status warns in the dialog),
   // disabled while the worker is offline.
   const off = { disabled: offline, 'aria-describedby': offline ? offlineId : undefined };
@@ -148,11 +213,17 @@ function Body({
         <Button type="button" write variant="outline" size="sm" {...off} onClick={() => setReboot('window')}>
           Reboot in the next window
         </Button>
+        {kube ? (
+          <Button type="button" write variant="outline" size="sm" data-hc-turn-off="" onClick={() => void turnOff()}>
+            Turn host care off
+          </Button>
+        ) : null}
       </div>
       {sheet ? (
         <HostSettingsSheet
           server={id}
           name={name}
+          kube={kube}
           view={view}
           model={m}
           failed={failed !== null}
@@ -244,7 +315,11 @@ function Body({
             </p>
           ) : null}
           {pendingSettingsLine}
-          {status ? (
+          {m.zoneLine ? (
+            <p data-hc-zone="" className="text-xs text-text-muted [overflow-wrap:anywhere]">
+              {m.zoneLine}
+            </p>
+          ) : status ? (
             <p data-hc-zone="" className="text-xs text-text-muted [overflow-wrap:anywhere]">
               Times in {status.tz} (the server’s zone).
             </p>
@@ -259,8 +334,11 @@ function Body({
           ) : null}
           {m.pendingLine ? <li data-hc-pending="">{m.pendingLine}</li> : null}
           {m.requestLine ? <li data-hc-request="">{m.requestLine}</li> : null}
+          {m.maintenanceLine ? <li data-hc-maintenance="">{m.maintenanceLine}</li> : null}
+          {m.soloLine ? <li data-hc-solo="">{m.soloLine}</li> : null}
         </ul>
         {pendingRequestLine}
+        <WindowRows rows={m.windows} name={name} />
         {m.checks.length ? (
           <ul data-hc-checks="" aria-label={`Checks that need attention on ${name}`} className="space-y-1 text-sm">
             {m.checks.map((c) => (
@@ -276,6 +354,23 @@ function Body({
         <KernelGroups groups={m.kernelGroups} dropped={m.kernelDropped} />
       </div>
       {actions}
+    </div>
+  );
+}
+
+/** Kubernetes: the maintenance windows host care opened on the node (nodeadm's log). */
+function WindowRows({ rows, name }: { rows: WindowRow[]; name: string }) {
+  if (!rows.length) return null;
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="font-medium">Host care&apos;s maintenance windows</p>
+      <ul data-hc-windows="" aria-label={`Host care's maintenance windows on ${name}`} className="space-y-1 [overflow-wrap:anywhere]">
+        {rows.map((r, i) => (
+          <li key={i} data-hc-window={r.off === null ? 'open' : 'closed'}>
+            {r.text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

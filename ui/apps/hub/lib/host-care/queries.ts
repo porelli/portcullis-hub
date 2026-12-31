@@ -15,6 +15,8 @@ import type { HostCareSettingsInput, HostCareView, HostCareWhen } from './model'
 export const HOSTCARE_POLL_MS = 60_000;
 export const SIGN_IN_CANCELLED = 'Sign-in cancelled';
 export const hostCareKey = (serverId: string) => ['hostcare', serverId] as const;
+/** Every server's host-care read (a prefix of each hostCareKey). */
+export const HOSTCARE_ALL_KEY = ['hostcare'] as const;
 
 /** GET /api/servers/{id}/hostcare. */
 export function useHostCare(serverId: string) {
@@ -26,16 +28,30 @@ export function useHostCare(serverId: string) {
   return usePoll(hostCareKey(serverId), read, HOSTCARE_POLL_MS);
 }
 
-/** PUT /api/servers/{id}/hostcare/settings. */
-export function useSaveHostSettings(serverId: string) {
+/**
+ * PUT /api/servers/{id}/hostcare/settings. cluster (Kubernetes: the
+ * settings are the cluster's, §21.16) refreshes every server's card, not
+ * only this one's.
+ */
+export function useSaveHostSettings(serverId: string, cluster = false) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: HostCareSettingsInput) =>
       unwrap<{ seq: number }>(
         await api.PUT('/api/servers/{id}/hostcare/settings', { params: { path: { id: serverId } }, body })
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: hostCareKey(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: cluster ? HOSTCARE_ALL_KEY : hostCareKey(serverId) }),
   });
+}
+
+/**
+ * PUT /api/servers/{id}/hostcare/node {"enabled": false}: a Kubernetes
+ * node's host care off (§21.16). There is no "on" (U2).
+ */
+export async function turnOffHostCare(serverId: string): Promise<void> {
+  await unwrap<void>(
+    await api.PUT('/api/servers/{id}/hostcare/node', { params: { path: { id: serverId } }, body: { enabled: false } })
+  );
 }
 
 /**

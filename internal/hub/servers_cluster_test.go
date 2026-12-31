@@ -26,6 +26,8 @@ import (
 // fakeNodeadm is nodeadm's internal API: a snapshot the test moves on,
 // the calls made, and refusals per call.
 type fakeNodeadm struct {
+	// fakeHostCare: nodeadm's host-care routes (hostcare_kube_test.go).
+	fakeHostCare
 	mu     sync.Mutex
 	snap   nodeadm.Snapshot
 	calls  []string
@@ -99,7 +101,7 @@ func (f *fakeNodeadm) IssueCode(_ context.Context, r nodeadm.CodeRequest) (nodea
 	f.mu.Unlock()
 	c := servers.JoinCodeV2{V: 2, Kind: "cluster", Endpoint: "https://example.org/node", Servers: []string{"10.215.0.1"}, ServerID: r.ServerID,
 		Role: r.Role, Class: r.Class, Site: r.Site, CASHA256: ca, ScriptSHA256: hex, AgentSHA256: servers.AgentSHA256{AMD64: hex, ARM64: hex},
-		MeshIP: r.MeshIP, Secret: testSecret}.EncodeV2()
+		HostcareSHA256: servers.AgentSHA256{AMD64: hex, ARM64: hex}, MeshIP: r.MeshIP, Secret: testSecret}.EncodeV2()
 	f.mu.Lock()
 	f.codes = append(f.codes, c)
 	f.codeMesh = append(f.codeMesh, r.Mesh)

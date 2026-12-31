@@ -559,3 +559,36 @@ func TestHostCareWorkerPushFailureLoggedByClassOnce(t *testing.T) {
 		t.Fatalf("attempts %d (one per tick)", a)
 	}
 }
+
+// TestHostCareWorkerIDRefusedOnKubernetes: on a Kubernetes Hub the ids are
+// the cluster's nodes (through nodeadm): a worker id in state is never
+// reached through its agent. Its reads and writes are 404 (nodeadm lists no
+// such node), the servers-loop tick calls nothing and no worker source is
+// made.
+func TestHostCareWorkerIDRefusedOnKubernetes(t *testing.T) {
+	f := newKubeHostCareFixture(t)
+	w := f.addWorker(t, "nas")
+	w.set(func(w *hcWorker) { w.status = f.workerStatus(t, "nas", f.now(), 7) })
+	ctx := context.Background()
+	if _, err := f.h.HostCare(ctx, "nas"); !errors.Is(err, ErrUnknownServer) || statusOf(err) != 404 {
+		t.Fatalf("get: %v", err)
+	}
+	if _, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "nas", settingsInput()); !errors.Is(err, ErrUnknownServer) {
+		t.Fatalf("put: %v", err)
+	}
+	if _, err := f.h.RequestHostReboot(ctx, hostCareAdmin, "nas", "now"); !errors.Is(err, ErrUnknownServer) {
+		t.Fatalf("reboot: %v", err)
+	}
+	f.h.hostCareWorkerTick(ctx, "nas")
+	if a, _ := w.counts(); a != 0 || len(w.settings) != 0 || len(w.requests) != 0 {
+		t.Fatalf("the agent was called: pushes %d settings %d requests %d", a, len(w.settings), len(w.requests))
+	}
+	if ws := f.h.hostCareWorker("nas"); ws != nil {
+		t.Fatal("a worker source on Kubernetes")
+	}
+	f.h.hostcare.workersMu.Lock()
+	defer f.h.hostcare.workersMu.Unlock()
+	if len(f.h.hostcare.workers) != 0 {
+		t.Fatalf("worker sources %v", f.h.hostcare.workers)
+	}
+}
