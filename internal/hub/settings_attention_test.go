@@ -15,11 +15,27 @@ import (
 )
 
 // emptyTab is a tab with nothing to show.
-var emptyTab = SettingsTabAttention{Count: 0, Tone: "", Reasons: []string{}}
+var emptyTab = SettingsTabAttention{Count: 0, Tone: "", Reasons: []string{}, Items: []AttentionItem{}}
+
+// tabWant is a tab's count, tone and reasons (its items: checkItems).
+type tabWant struct {
+	Count   int
+	Tone    string
+	Reasons []string
+}
+
+// wantOf is a tab without its items; its count must be len(items).
+func wantOf(t *testing.T, at, tab string, a SettingsTabAttention) tabWant {
+	t.Helper()
+	if a.Count != len(a.Items) {
+		t.Errorf("%s: %s count %d but %d items: %+v", at, tab, a.Count, len(a.Items), a.Items)
+	}
+	return tabWant{a.Count, a.Tone, a.Reasons}
+}
 
 // checkTabs: a has every key of SettingsSections and nothing else; the
 // tabs in want are as given, every other one is emptyTab.
-func checkTabs(t *testing.T, at string, a SettingsAttention, want map[string]SettingsTabAttention) {
+func checkTabs(t *testing.T, at string, a SettingsAttention, want map[string]tabWant) {
 	t.Helper()
 	if got := slices.Sorted(maps.Keys(a.Tabs)); !slices.Equal(got, slices.Sorted(slices.Values(SettingsSections))) {
 		t.Errorf("%s: tabs = %v, want %v", at, got, SettingsSections)
@@ -27,9 +43,9 @@ func checkTabs(t *testing.T, at string, a SettingsAttention, want map[string]Set
 	for _, k := range SettingsSections {
 		w, ok := want[k]
 		if !ok {
-			w = emptyTab
+			w = tabWant{0, "", []string{}}
 		}
-		if g := a.Tabs[k]; !reflect.DeepEqual(g, w) {
+		if g := wantOf(t, at, k, a.Tabs[k]); !reflect.DeepEqual(g, w) {
 			t.Errorf("%s: %s = %+v, want %+v", at, k, g, w)
 		}
 	}
@@ -49,7 +65,7 @@ func TestSettingsAttention(t *testing.T) {
 		t.Errorf("empty: count %d tone %q", a.Count, a.Tone)
 	}
 	b, err := json.Marshal(a.Tabs["mail"])
-	if err != nil || string(b) != `{"count":0,"tone":"","reasons":[]}` {
+	if err != nil || string(b) != `{"count":0,"tone":"","reasons":[],"items":[]}` {
 		t.Errorf("empty tab JSON = %s %v", b, err)
 	}
 
@@ -60,7 +76,7 @@ func TestSettingsAttention(t *testing.T) {
 	f.h.st.Mail.VoidOwed = &state.MailVoid{Reason: state.MailVoidWire, Since: time.Now()}
 	f.h.mu.Unlock()
 	a = f.h.SettingsAttention(ctx)
-	checkTabs(t, "fixture", a, map[string]SettingsTabAttention{
+	checkTabs(t, "fixture", a, map[string]tabWant{
 		"network": {1, "warn", []string{"1 domain needs attention"}},
 		"mail":    {1, "warn", []string{"a void of the mail passwords is owed"}},
 	})
@@ -73,7 +89,7 @@ func TestSettingsAttention(t *testing.T) {
 	f.h.st.Servers = map[string]state.Server{"nas": {Name: "NAS", State: ServerOffline}, "pi": {Name: "Pi", State: ServerReady}}
 	f.h.mu.Unlock()
 	a = f.h.SettingsAttention(ctx)
-	if g := a.Tabs["servers"]; !reflect.DeepEqual(g, SettingsTabAttention{1, "danger", []string{"1 server offline"}}) {
+	if g := wantOf(t, "offline", "servers", a.Tabs["servers"]); !reflect.DeepEqual(g, tabWant{1, "danger", []string{"1 server offline"}}) {
 		t.Errorf("servers = %+v", g)
 	}
 	if a.Count != 3 || a.Tone != "danger" {
@@ -121,7 +137,7 @@ func TestSettingsAttention(t *testing.T) {
 	h.sourceSyncStMu.Unlock()
 
 	a = h.SettingsAttention(ctx)
-	checkTabs(t, "every row", a, map[string]SettingsTabAttention{
+	checkTabs(t, "every row", a, map[string]tabWant{
 		"signin":  {3, "warn", []string{"2 core pages open with a weak sign-in", "the FIDO list is stale"}},
 		"network": {2, "warn", []string{"2 domains need attention"}},
 		"storage": {2, "warn", []string{"2 shared folders with a failed apply"}},
@@ -134,6 +150,42 @@ func TestSettingsAttention(t *testing.T) {
 	})
 	if a.Count != 18 || a.Tone != "danger" {
 		t.Errorf("every row: count %d tone %q, want 18 danger", a.Count, a.Tone)
+	}
+	// One item per thing counted, each with what to do and where: the
+	// Settings page lists exactly these (TestSettingsAttentionItems' rule).
+	keys := map[string][]string{}
+	for _, tab := range SettingsSections {
+		for _, it := range a.Tabs[tab].Items {
+			keys[tab] = append(keys[tab], it.Key)
+			if it.Title == "" || it.Action == "" || it.Href == "" || it.Link == "" || it.Tone != a.Tabs[tab].Tone && tab != "sources" {
+				t.Errorf("%s item %+v: a title, an action, a link and the tab's tone", tab, it)
+			}
+		}
+	}
+	if want := map[string][]string{
+		"signin":  {"weak_core:hub", "weak_core:people", "fido_list"},
+		"network": {"domain:a.example.net", "domain:b.example.net"},
+		"storage": {"folder_failed:docs", "folder_failed:media"},
+		"mail":    {"mail_void", "mail_removal", "mail_held"},
+		"ai":      {"ai_gate"},
+		"servers": {"server_offline:a", "server_offline:b"},
+		"ssh":     {"ssh:0", "ssh:1"},
+		"sources": {"source_sync", "no_template:gitea", "no_template:wiki"},
+	}; !reflect.DeepEqual(keys, want) {
+		t.Errorf("item keys = %v\nwant %v", keys, want)
+	}
+	// No provider wired: the held item points at its own tab.
+	if it := a.Tabs["mail"].Items[2]; it.Href != "/settings/?section=mail" {
+		t.Errorf("held without a provider: href %q", it.Href)
+	}
+	h.mu.Lock()
+	h.st.Mail.Provider = &state.MailProvider{Instance: "stalwart", Template: "stalwart"}
+	h.mu.Unlock()
+	if it := h.SettingsAttention(ctx).Tabs["mail"].Items[2]; it.Href != "/apps/instance/?id=stalwart&tab=mail" || it.Link != "Review and confirm on its Mail tab" || it.At == nil {
+		t.Errorf("held: %+v, want the instance's Mail tab and the hold's time", it)
+	}
+	if it := a.Tabs["sources"].Items[1]; it.Href != "/apps/instance/?id=gitea" || it.Tone != "danger" {
+		t.Errorf("no template: %+v", it)
 	}
 
 	// The singular forms.
@@ -245,7 +297,7 @@ func TestSettingsAttentionNoNetwork(t *testing.T) {
 	h.sourceSyncStMu.Unlock()
 
 	a := h.SettingsAttention(context.Background())
-	checkTabs(t, "no network", a, map[string]SettingsTabAttention{
+	checkTabs(t, "no network", a, map[string]tabWant{
 		"network": {1, "warn", []string{"1 domain needs attention"}},
 		"mail":    {1, "warn", []string{"a void of the mail passwords is owed"}},
 		"ai":      {1, "warn", []string{"AI support is on, but core's mcp-gate isn't installed"}},

@@ -30,6 +30,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { MailProviderGetView } from '@portcullis/api';
 import { Button, Mono, Skeleton, cancelFreshAuth, confirm, freshAuth, toast } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
+import { invalidateNavCounts } from '../../lib/nav/queries';
 import { AdminViewCard } from './admin-view-card';
 import {
   NO_FRESH_AUTH,
@@ -111,6 +112,9 @@ export function MailTab({ id }: { id: string }) {
   const refetch = () => {
     void qc.invalidateQueries({ queryKey: mailProviderKey(id) });
     void qc.invalidateQueries({ queryKey: ['instances'] });
+    // A re-confirm (or a wire, an unwire, a void's retry) changes the
+    // Settings and Doctor badges.
+    void invalidateNavCounts(qc);
   };
 
   if (error) {

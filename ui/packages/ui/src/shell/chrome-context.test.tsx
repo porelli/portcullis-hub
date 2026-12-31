@@ -21,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   cancelFreshAuth();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -72,6 +73,10 @@ describe('ChromeContext', () => {
   });
 
   it('useCanWrite, useDay and usePeopleFresh give the same answers under both providers', async () => {
+    // useDay drops the year only within the current year of the zone: pin "now" (Date only, timers stay
+    // real) so the answer doesn't change at New Year (Auckland reached 2027 at 11:00 UTC on 31 Dec 2026).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
     for (const impersonation of [null, IMPERSONATING]) {
       const session = makeSession({
         user: 'bob',

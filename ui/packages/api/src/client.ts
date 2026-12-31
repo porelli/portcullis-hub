@@ -254,6 +254,8 @@ export type NavCounts = components['schemas']['NavCounts'];
 export type SettingsAttention = components['schemas']['SettingsAttention'];
 /** One Settings tab's attention: its count, tone and reasons. */
 export type SettingsTabAttention = components['schemas']['SettingsTabAttention'];
+/** One thing a nav badge counts; the page it leads to lists it (count == items.length). */
+export type AttentionItem = components['schemas']['AttentionItem'];
 /** One volume of a backup or restore step (OpStep.volumes). */
 export type VolumeProgress = components['schemas']['VolumeProgress'];
 /** A coded warning (OpRecord.warning_details, beside warnings). */
