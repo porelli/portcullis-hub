@@ -20,8 +20,10 @@ import { renderServers, serveServers } from './test-helpers';
 
 const CODE = 'pcj2.SECRET-JOIN-CODE';
 const POLL = '/api/servers/n4/op?op_id=abc';
-// 10:15 UTC = 11:15 in Rome (the Hub's zone), this year (short() adds a year otherwise).
-const EXPIRES = new Date().getUTCFullYear() + '-11-16T10:15:00Z';
+// 10:15 UTC = 11:15 in Rome (the Hub's zone), this year there (short() adds a year otherwise):
+// Rome's year, not UTC's, which is still the old one from 23:00Z on 31 Dec.
+const ROME_YEAR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', year: 'numeric' }).format(new Date());
+const EXPIRES = ROME_YEAR + '-11-16T10:15:00Z';
 
 const WORKER: JoinAnswer = { code: CODE, expires_at: EXPIRES, op_id: 'abc', op: 'server_enrol', poll: '/api/servers/lab/op?op_id=abc' };
 const NODE: JoinAnswer = {
