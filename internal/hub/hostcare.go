@@ -49,9 +49,13 @@ type hostCareState struct {
 	// together, h.mu (read), the registry's mu, unreadableMu, workersMu and
 	// a WorkerSource's mu. No code takes a save lock while holding any of
 	// them. The Kubernetes cluster's save (hostCareClusterLock's key) calls
-	// nodeadm while it holds that lock: each call builds its client under
-	// h.cl.mu (nodeadmAPI, one at a time like the others) and then waits on
-	// the network, so a hung nodeadm delays only the next cluster save.
+	// nodeadm while it holds that save lock. Each call builds its nodeadm
+	// client (nodeadmAPI) through controlCert, which holds h.nodeMu, takes
+	// h.srvMu inside it (nodeSigner) and may call enroll's SignNode over the
+	// network while still holding h.nodeMu; then h.cl.mu, on its own. No lock
+	// is held during the nodeadm request itself. The save lock is always
+	// taken first and none of these is held when it is taken, so there is no
+	// inversion; a hung nodeadm delays only the next cluster save.
 	savesMu sync.Mutex
 	saves   map[string]*sync.Mutex
 	// unreadableMu guards unreadable, per server the last unreadable
