@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { HostCareStatus, HostCareView } from '../lib/host-care/model';
 import { READ_AT, WRITTEN_AT, status, view, type StatusOver } from './fixtures/host-care';
-import { rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
+import { KUBE_SETTINGS_LINE, rebootEarliestRun, severityTone, toHostCareModel } from '../lib/host-care/model';
 
 const NOW = new Date(READ_AT);
 const model = (over: Partial<HostCareView> = {}) => toHostCareModel(view(over), NOW, 'NAS');
@@ -264,5 +264,73 @@ describe('host care model', () => {
     expect(run(null)).toBeNull();
     expect(rebootEarliestRun(null, NOW)).toBeNull();
     expect(withStatus({ reboot: { last: last('2026-04-20T06:00:00Z') } }).earliestRun).toBe('21 Apr 2026, 08:00 CEST');
+  });
+});
+
+describe('host care model on Kubernetes (plan 05)', () => {
+  const kubeStatus = (s: StatusOver = {}) =>
+    status({ server: 'n2', carrier: 'kubernetes', maintenance: { state: 'none', until: null, why: null }, ...s });
+  const kube = (over: Partial<HostCareView> = {}, nodes = 3) =>
+    toHostCareModel(view({ server: 'n2', status: kubeStatus(), ...over }), NOW, 'n2', { kube: true, nodes });
+  const OFF =
+    'Host care is off on n2. To turn it on, run `sudo /usr/local/lib/portcullis/nodeagent hostcare enable` on that node ' +
+    '(or `./portcullis host enable` on the install host, or join it with --hostcare).';
+
+  it('kube wording', () => {
+    expect(KUBE_SETTINGS_LINE).toBe('Settings apply to every node.');
+    expect(kube({ state: 'off', status: null }).stateLine).toBe(OFF);
+    const m = kube({ status: kubeStatus({ maintenance: { state: 'granted', until: '2026-04-20T11:00:00Z', why: null } }) });
+    expect(m.kube).toBe(true);
+    expect(m.maintenanceLine).toBe("Maintenance: nodeadm's window is open until 20 Apr 2026, 13:00 CEST");
+    expect(kube({ status: kubeStatus({ maintenance: { state: 'wanted', until: null, why: null } }) }).maintenanceLine).toBe(
+      "Maintenance: waiting for nodeadm's window"
+    );
+    expect(
+      kube({ status: kubeStatus({ maintenance: { state: 'refused', until: null, why: 'outside the window' } }) }).maintenanceLine
+    ).toBe('Maintenance: nodeadm refused the window: outside the window');
+    expect(kube().maintenanceLine).toBeNull();
+    const down = { reboot: { scheduled: { at: '2026-04-26T01:00:00Z', kind: 'auto' as const, announced_at: null, sign_in_down: true } } };
+    expect(kube({ status: kubeStatus(down) }, 1).soloLine).toBe('Single-node cluster: sign-in is down during the reboot');
+    expect(kube({ status: kubeStatus(down) }, 3).soloLine).toBe('Sign-in is down during this node’s reboot');
+    expect(kube().soloLine).toBeNull();
+    // Off Kubernetes none of it.
+    const docker = model({ last_off: { actor: 'alice', at: READ_AT }, zone: 'UTC' });
+    expect(docker).toMatchObject({ kube: false, zoneLine: null, offByLine: null, maintenanceLine: null, windows: [] });
+    expect(model({ state: 'off', status: null }).stateLine).toContain('./portcullis host enable` on that server');
+  });
+
+  it('turned off by line', () => {
+    const m = kube({ state: 'off', status: null, last_off: { actor: 'alice', at: '2026-04-19T10:00:00Z' } });
+    expect(m.stateLine).toBe(OFF);
+    expect(m.offByLine).toBe('Turned off by alice at 19 Apr 2026, 10:00 UTC');
+    // A local off sets no last_off: the off text and the on-node command, no "Turned off by".
+    const local = kube({ state: 'off', status: null, last_off: null });
+    expect(local.stateLine).toBe(OFF);
+    expect(local.offByLine).toBeNull();
+    // An on node never shows it.
+    expect(kube({ last_off: { actor: 'alice', at: '2026-04-19T10:00:00Z' } }).offByLine).toBeNull();
+  });
+
+  it('windows rows', () => {
+    const m = kube({
+      zone: 'Europe/Rome',
+      windows: [
+        { on_at: '2026-04-19T01:00:00Z', off_at: '2026-04-19T01:20:00Z', why: 'window' },
+        { on_at: '2026-04-20T08:00:00Z', off_at: null, why: 'request' },
+      ],
+    });
+    expect(m.windows).toEqual([
+      { on: '19 Apr 2026, 03:00 CEST', off: '19 Apr 2026, 03:20 CEST', why: 'in its window', text: '19 Apr 2026, 03:00 CEST – 19 Apr 2026, 03:20 CEST, in its window' },
+      { on: '20 Apr 2026, 10:00 CEST', off: null, why: 'for a reboot request', text: '20 Apr 2026, 10:00 CEST – still open, for a reboot request' },
+    ]);
+    expect(kube().windows).toEqual([]);
+  });
+
+  it('zone line', () => {
+    expect(kube({ zone: 'Europe/Rome' }).zoneLine).toBe("Window times in Europe/Rome (from the node's first report)");
+    expect(kube({ zone: null }).zoneLine).toBeNull();
+    // The pinned zone, not the report's, times the windows.
+    const m = kube({ zone: 'UTC', windows: [{ on_at: '2026-04-19T01:00:00Z', off_at: null, why: 'window' }] });
+    expect(m.windows[0]?.on).toBe('19 Apr 2026, 01:00 UTC');
   });
 });

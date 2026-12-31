@@ -299,13 +299,13 @@ func (a *Agent) serve(ctx context.Context, w http.ResponseWriter, r *http.Reques
 			writeErr(w, err)
 			return
 		}
-		state, err := a.UpgradeAgent(r.Context(), q)
+		state, restart, err := a.UpgradeAgent(r.Context(), q)
 		if err != nil {
 			writeErr(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, na.AgentUpgraded{State: state})
-		if state == "upgraded" {
+		if restart {
 			if f, ok := w.(http.Flusher); ok {
 				f.Flush()
 			}

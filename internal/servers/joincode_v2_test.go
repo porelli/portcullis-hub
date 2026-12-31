@@ -34,7 +34,7 @@ func TestJoinCodeV2Vectors(t *testing.T) {
 		d := v.Decoded
 		want := JoinCodeV2{V: d.V, Kind: d.Kind, Endpoint: d.Endpoint, Servers: d.Servers, ServerID: d.ServerID, Role: d.Role, Class: d.Class,
 			Site: d.Site, CASHA256: d.CASHA256, ScriptSHA256: d.ScriptSHA256, AgentSHA256: AgentSHA256{d.AgentSHA256["amd64"], d.AgentSHA256["arm64"]},
-			MeshIP: d.MeshIP, Secret: d.Secret}
+			MeshIP: d.MeshIP, Secret: d.Secret, HostcareSHA256: AgentSHA256{d.HostcareSHA256["amd64"], d.HostcareSHA256["arm64"]}}
 		if !reflect.DeepEqual(joinCodeV2Wire(c), joinCodeV2Wire(want)) {
 			t.Errorf("valid[%d]: decoded %+v, want %+v", i, joinCodeV2Wire(c), joinCodeV2Wire(want))
 		}

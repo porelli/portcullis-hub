@@ -27,6 +27,8 @@ type joinCodeV2Payload struct {
 	AgentSHA256  map[string]string `json:"agent_sha256"`
 	MeshIP       string            `json:"mesh_ip"`
 	Secret       string            `json:"secret"`
+	// HostcareSHA256: the hostcare binaries' sums (§20.3, NEW host care).
+	HostcareSHA256 map[string]string `json:"hostcare_sha256"`
 }
 
 type joinCodeV2Vectors struct {

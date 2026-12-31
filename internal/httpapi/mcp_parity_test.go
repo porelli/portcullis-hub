@@ -61,6 +61,7 @@ var hostCareNoToolRoutes = map[string]string{
 	"GET /api/servers/{id}/hostcare":          "host care's page: the admin UI only (§21.16 has no tool)",
 	"PUT /api/servers/{id}/hostcare/settings": "when a server updates and reboots: administrators in the browser only",
 	"POST /api/servers/{id}/hostcare/reboot":  "reboots a server; needs a fresh sign-in, in the browser",
+	"PUT /api/servers/{id}/hostcare/node":     "turns a node's host care off: administrators in the browser only",
 }
 
 // confirmationRoutes are the Hub listener's confirmation page and its

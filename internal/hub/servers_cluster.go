@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/nodeadm"
 	"github.com/portcullis/hub/internal/nodeagent"
 	"github.com/portcullis/hub/internal/servers"
@@ -74,6 +75,8 @@ type NodeadmAPI interface {
 	Maintenance(ctx context.Context, id string, on, confirm bool) (nodeadm.MaintenanceAnswer, error)
 	DBHold(ctx context.Context, on bool) (nodeadm.DBHoldAnswer, error)
 	Remove(ctx context.Context, id string, mode nodeadm.RemoveMode) error
+	// Host care's routes (hostcare.go, §20.2).
+	hostcare.Nodeadm
 }
 
 // NodeagentAPI is the part of a node's nodeagent the Hub uses: the k3s

@@ -691,7 +691,7 @@ func TestHostCareSettingsUnreadableWithNoSeqIs409(t *testing.T) {
 }
 
 // On a Kubernetes Hub the primary's files are not this host's: no card
-// (404) until plan 05.
+// (404); the install host is one of the nodes (hostcare_kube_test.go).
 func TestHostCarePrimaryUnknownOnKubernetes(t *testing.T) {
 	f := newHostCareFixture(t)
 	f.mount(t)

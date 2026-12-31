@@ -72,6 +72,21 @@ describe('host care queries', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: hostCareKey('primary') });
   });
 
+  it('a cluster-wide save refreshes every server card (Kubernetes)', async () => {
+    mockApi({ [`PUT /api/servers/n2/hostcare/settings`]: () => json({ seq: 9 }) });
+    client.setQueryData(hostCareKey('n1'), { server: 'n1' });
+    client.setQueryData(hostCareKey('n2'), { server: 'n2' });
+    client.setQueryData(['servers'], { servers: [] });
+    const { result } = renderHook(() => useSaveHostSettings('n2', true), { wrapper });
+    const input = { mode: 'A' as const, window: { days: ['sun' as const], start: '03:00', minutes: 60 }, grace_days: 7, updates: 'all' as const };
+    await act(async () => {
+      expect(await result.current.mutateAsync(input)).toEqual({ seq: 9 });
+    });
+    expect(client.getQueryState(hostCareKey('n1'))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(hostCareKey('n2'))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['servers'])?.isInvalidated).toBe(false);
+  });
+
   it('a reboot signs in afresh in the same tick, sends the proof and invalidates', async () => {
     let body: unknown;
     mockApi({

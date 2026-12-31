@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"io"
 	"net/http"
 
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/jsonstrict"
 )
 
 // The host care API (contract §21.16; Hub listener, administrators only,
@@ -17,6 +19,46 @@ func (s *Server) registerHostCare(mux routeMux) {
 	mux.HandleFunc("GET /api/servers/{id}/hostcare", s.handleHostCare)
 	mux.HandleFunc("PUT /api/servers/{id}/hostcare/settings", s.handleHostCareSettings)
 	mux.HandleFunc("POST /api/servers/{id}/hostcare/reboot", s.handleHostCareReboot)
+	mux.HandleFunc("PUT /api/servers/{id}/hostcare/node", s.handleHostCareNode)
+}
+
+// hostCareNodeBody is PUT …/hostcare/node's body: {"enabled": false} only.
+type hostCareNodeBody struct {
+	Enabled bool `json:"enabled"`
+}
+
+const hostCareNodeUsage = `{"enabled": false}`
+
+// handleHostCareNode turns a Kubernetes node's host care off through
+// nodeadm (§21.16, U2): 204, audited host.node_disabled. {"enabled":
+// true} is refused (400, audited): host care is turned on on the node.
+func (s *Server) handleHostCareNode(w http.ResponseWriter, r *http.Request) {
+	noStore(w) // every answer, refusals included
+	if !s.adminOnly(w, r) {
+		return
+	}
+	id, ok := serverIDOf(w, r, true)
+	if !ok {
+		return
+	}
+	// The key is required and never null (jsonstrict): a missing one
+	// must not read as false.
+	var b hostCareNodeBody
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil || jsonstrict.Decode(raw, &b) != nil {
+		http.Error(w, "body must be "+hostCareNodeUsage, http.StatusBadRequest)
+		return
+	}
+	if b.Enabled {
+		err = s.Hub.RefuseHostCareOn(requestActor(r), id)
+	} else {
+		err = s.Hub.TurnOffHostCare(r.Context(), requestActor(r), id)
+	}
+	if err != nil {
+		writeAPIErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // hostCareFields is hostcare.View without its MarshalJSON, which, embedded,

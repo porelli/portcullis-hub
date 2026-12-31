@@ -5692,8 +5692,10 @@ paths:
         Contract §21.16: host care's state and last status, the Hub's
         documents the host hasn't dealt with yet, and the fresh sign-in's
         client (for the reboot request). id is primary, a worker id or a
-        node name; only primary is known so far (any other is 404). Admins
-        only; no-store.
+        node name: on Docker or Podman only primary is known, on Kubernetes
+        every cluster node (through nodeadm; primary is 404 there), with its
+        last off, its pinned window time zone and its host-care windows.
+        Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -5702,6 +5704,38 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/HostCareView"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/hostcare/node:
+    put:
+      operationId: putServersByIdHostcareNode
+      tags: [servers]
+      x-portcullis-listener: hub
+      summary: Turn a Kubernetes node's host care off
+      description: >-
+        Contract §21.16 (U2): {"enabled": false} turns host care off on a
+        Kubernetes node through nodeadm (POST /v1/hostcare/off); the node
+        removes it at its next poll. {"enabled": true} is 400: host care is
+        turned on on the node itself (./portcullis host enable on the
+        install host, sudo /usr/local/lib/portcullis/nodeagent hostcare enable
+        on another node, or the join command's --hostcare). 409 on Docker
+        or Podman. Admins only; audited host.node_disabled (a refused on too); no-store.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HostCareNodeBody"}
+      responses:
+        "204":
+          description: Host care is being turned off on the node.
         default:
           description: An error
           headers:
@@ -13873,7 +13907,7 @@ components:
             properties:
               on_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
               off_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
-              why: {type: string}
+              why: {type: string, enum: [window, request]}
             required: [on_at, off_at, why]
         fresh_auth: {oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]}
       required: [server, state, status, read_at, pending_settings, pending_request, last_off, zone, windows, fresh_auth]
@@ -13896,6 +13930,13 @@ components:
         grace_days: {type: integer}
         updates: {type: string, enum: [security, all]}
       required: [mode, window, grace_days, updates]
+    HostCareNodeBody:
+      type: object
+      description: PUT /api/servers/{id}/hostcare/node body (only false is accepted, U2).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+      required: [enabled]
     HostCareRebootBody:
       type: object
       description: POST /api/servers/{id}/hostcare/reboot body.

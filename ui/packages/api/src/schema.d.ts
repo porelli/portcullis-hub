@@ -3335,10 +3335,30 @@ export interface paths {
         };
         /**
          * A server's host care
-         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name; only primary is known so far (any other is 404). Admins only; no-store.
+         * @description Contract §21.16: host care's state and last status, the Hub's documents the host hasn't dealt with yet, and the fresh sign-in's client (for the reboot request). id is primary, a worker id or a node name: on Docker or Podman only primary is known, on Kubernetes every cluster node (through nodeadm; primary is 404 there), with its last off, its pinned window time zone and its host-care windows. Admins only; no-store.
          */
         get: operations["getServersByIdHostcare"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{id}/hostcare/node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn a Kubernetes node's host care off
+         * @description Contract §21.16 (U2): {"enabled": false} turns host care off on a Kubernetes node through nodeadm (POST /v1/hostcare/off); the node removes it at its next poll. {"enabled": true} is 400: host care is turned on on the node itself (./portcullis host enable on the install host, sudo /usr/local/lib/portcullis/nodeagent hostcare enable on another node, or the join command's --hostcare). 409 on Docker or Podman. Admins only; audited host.node_disabled (a refused on too); no-store.
+         */
+        put: operations["putServersByIdHostcareNode"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8799,7 +8819,8 @@ export interface components {
             windows: {
                 on_at: string | null;
                 off_at: string | null;
-                why: string;
+                /** @enum {string} */
+                why: "window" | "request";
             }[];
             fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
         };
@@ -8817,6 +8838,10 @@ export interface components {
             grace_days: number;
             /** @enum {string} */
             updates: "security" | "all";
+        };
+        /** @description PUT /api/servers/{id}/hostcare/node body (only false is accepted, U2). */
+        HostCareNodeBody: {
+            enabled: boolean;
         };
         /** @description POST /api/servers/{id}/hostcare/reboot body. */
         HostCareRebootBody: {
@@ -17576,6 +17601,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HostCareView"];
                 };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putServersByIdHostcareNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostCareNodeBody"];
+            };
+        };
+        responses: {
+            /** @description Host care is being turned off on the node. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error */
             default: {

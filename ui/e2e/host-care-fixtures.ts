@@ -305,6 +305,95 @@ export async function routeHostCare(
   return { ...base, puts, posts };
 }
 
+/**
+ * Kubernetes (plan 05): the cluster's nodes (KUBE_PAGE: n1, n2, n3; the
+ * enrolling n4 gets no card, so it is never read) each read through nodeadm. Every
+ * node's report is the on status as its own (carrier kubernetes,
+ * maintenance none), zone Europe/Rome pinned.
+ *
+ * - kube_nodes: every node on;
+ * - kube_node_off: n2 off after a local off (no last_off);
+ * - kube_node_turned_off_by: n2 turned off from the Hub by alice;
+ * - kube_maintenance_wanted: n1 waits for nodeadm's maintenance window;
+ * - kube_windows: n1's own window log (one closed, one open); n2's entry
+ *   is n2's only.
+ *
+ * PUT …/hostcare/node answers 204 (offs records the node and body).
+ */
+export type KubeHostCareScenario =
+  | 'kube_nodes'
+  | 'kube_node_off'
+  | 'kube_node_turned_off_by'
+  | 'kube_maintenance_wanted'
+  | 'kube_windows';
+
+export const KUBE_ZONE = 'Europe/Rome';
+export const OFF_ACTOR = 'alice';
+export const OFF_AT = '2026-12-21T09:30:00Z';
+
+function kubeStatus(node: string, maintenance: HostCareStatus['maintenance'] = { state: 'none', until: null, why: null }): HostCareStatus {
+  return { ...onStatus(), server: node, carrier: 'kubernetes', maintenance };
+}
+
+const kubeOn = (node: string, over: Partial<HostCareView> = {}): HostCareView =>
+  viewOf(kubeStatus(node), { server: node, zone: KUBE_ZONE, ...over });
+const kubeOff = (node: string, over: Partial<HostCareView> = {}): HostCareView =>
+  viewOf(null, { server: node, state: 'off', ...over });
+
+const KUBE_NODES = ['n1', 'n2', 'n3'] as const;
+const allOn = (): Record<string, HostCareView> => Object.fromEntries(KUBE_NODES.map((n) => [n, kubeOn(n)]));
+
+export const KUBE_VIEWS: Record<KubeHostCareScenario, Record<string, HostCareView>> = {
+  kube_nodes: allOn(),
+  kube_node_off: { ...allOn(), n2: kubeOff('n2') },
+  kube_node_turned_off_by: { ...allOn(), n2: kubeOff('n2', { last_off: { actor: OFF_ACTOR, at: OFF_AT } }) },
+  kube_maintenance_wanted: { ...allOn(), n1: viewOf(kubeStatus('n1', { state: 'wanted', until: null, why: null }), { server: 'n1', zone: KUBE_ZONE }) },
+  kube_windows: {
+    ...allOn(),
+    n1: kubeOn('n1', {
+      windows: [
+        { on_at: '2026-12-20T02:00:00Z', off_at: '2026-12-20T02:25:00Z', why: 'window' },
+        { on_at: '2026-12-22T10:50:00Z', off_at: null, why: 'request' },
+      ],
+    }),
+    n2: kubeOn('n2', { windows: [{ on_at: '2026-12-13T02:00:00Z', off_at: '2026-12-13T02:30:00Z', why: 'window' }] }),
+  },
+};
+
+export type KubeHostCareRoutes = ServersRoutes & {
+  /** The node switch's requests: the node id and the body, in order. */
+  offs: { id: string; body: unknown }[];
+  puts: unknown[];
+};
+
+/** routeServers (kubernetes) and one Kubernetes host care scenario. */
+export async function routeKubeHostCare(page: Page, scenario: KubeHostCareScenario): Promise<KubeHostCareRoutes> {
+  const base = await routeServers(page, 'kubernetes');
+  const offs: { id: string; body: unknown }[] = [];
+  const puts: unknown[] = [];
+  const views = { ...KUBE_VIEWS[scenario] };
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare$/), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const v = views[idOf(route)];
+    if (!v) return answer(route, { error: 'unknown server' }, 404);
+    return answer(route, v);
+  });
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/node$/), (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const id = idOf(route);
+    offs.push({ id, body: requestBody(route.request()) });
+    // nodeadm's off order: the node reads off, turned off by the admin.
+    views[id] = kubeOff(id, { last_off: { actor: 'root', at: READ_AT } });
+    return route.fulfill({ status: 204, headers: NO_STORE });
+  });
+  await page.route(on(/^\/api\/servers\/[^/]+\/hostcare\/settings$/), (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    puts.push(requestBody(route.request()));
+    return answer(route, { seq: 8 });
+  });
+  return { ...base, offs, puts };
+}
+
 const text = (route: Route, status: number, body: string) =>
   route.fulfill({
     status,

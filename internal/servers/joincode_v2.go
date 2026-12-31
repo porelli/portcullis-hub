@@ -51,23 +51,28 @@ type JoinCodeV2 struct {
 	AgentSHA256  AgentSHA256
 	MeshIP       string
 	Secret       string
+	// HostcareSHA256: the hostcare binaries' sha256 (§20.3, NEW host
+	// care), which join.sh --hostcare checks its download against.
+	HostcareSHA256 AgentSHA256
 }
 
-// joinCodeV2Wire is the code's JSON (the order of contract §20.3).
+// joinCodeV2Wire is the code's JSON (the order of contract §20.3:
+// hostcare_sha256 last).
 type joinCodeV2Wire struct {
-	V            int         `json:"v"`
-	Kind         string      `json:"kind"`
-	Endpoint     string      `json:"endpoint"`
-	Servers      []string    `json:"servers"`
-	ServerID     string      `json:"server_id"`
-	Role         string      `json:"role"`
-	Class        string      `json:"class"`
-	Site         string      `json:"site"`
-	CASHA256     string      `json:"ca_sha256"`
-	ScriptSHA256 string      `json:"script_sha256"`
-	AgentSHA256  AgentSHA256 `json:"agent_sha256"`
-	MeshIP       string      `json:"mesh_ip"`
-	Secret       string      `json:"secret"`
+	V              int         `json:"v"`
+	Kind           string      `json:"kind"`
+	Endpoint       string      `json:"endpoint"`
+	Servers        []string    `json:"servers"`
+	ServerID       string      `json:"server_id"`
+	Role           string      `json:"role"`
+	Class          string      `json:"class"`
+	Site           string      `json:"site"`
+	CASHA256       string      `json:"ca_sha256"`
+	ScriptSHA256   string      `json:"script_sha256"`
+	AgentSHA256    AgentSHA256 `json:"agent_sha256"`
+	MeshIP         string      `json:"mesh_ip"`
+	Secret         string      `json:"secret"`
+	HostcareSHA256 AgentSHA256 `json:"hostcare_sha256"`
 }
 
 // String redacts the secret.
@@ -108,7 +113,7 @@ var (
 	errV2TooLong = errors.New("join code: too long")
 )
 
-var joinCodeV2Keys = []string{"v", "kind", "endpoint", "servers", "server_id", "role", "class", "site", "ca_sha256", "script_sha256", "agent_sha256", "mesh_ip", "secret"}
+var joinCodeV2Keys = []string{"v", "kind", "endpoint", "servers", "server_id", "role", "class", "site", "ca_sha256", "script_sha256", "agent_sha256", "mesh_ip", "secret", "hostcare_sha256"}
 
 var siteRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
 
@@ -206,6 +211,27 @@ func DecodeJoinCodeV2(s string) (JoinCodeV2, error) {
 		return JoinCodeV2{}, errors.New("join code: agent_sha256 must be 64 hex for amd64 and arm64")
 	case !ValidSHA256Hex(c.ScriptSHA256):
 		return JoinCodeV2{}, errors.New("join code: script_sha256 must be 64 hex")
+	}
+	// hostcare_sha256 (§20.3, NEW host care): required, exactly amd64 and
+	// arm64, 64 lower-case hex each; §20.3 names no text of its own for
+	// it, so any fault is "not a pcj2 code".
+	hm, err := v2Object(fields["hostcare_sha256"])
+	if err != nil || len(hm) != 2 {
+		return JoinCodeV2{}, errNotPCJ2
+	}
+	for k, raw := range hm {
+		var v string
+		if !v2String(raw, &v) || !ValidSHA256Hex(v) {
+			return JoinCodeV2{}, errNotPCJ2
+		}
+		switch k {
+		case "amd64":
+			c.HostcareSHA256.AMD64 = v
+		case "arm64":
+			c.HostcareSHA256.ARM64 = v
+		default:
+			return JoinCodeV2{}, errNotPCJ2
+		}
 	}
 	if sec, err := base64.RawURLEncoding.Strict().DecodeString(c.Secret); err != nil || len(sec) != SecretLen {
 		return JoinCodeV2{}, errors.New("join code: secret must be 32 bytes")

@@ -288,6 +288,11 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ha" {
 		os.Exit(haMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
 	}
+	// `hub hostcare …` (contract §21.16): `./portcullis host …` on the
+	// Kubernetes install host.
+	if len(os.Args) > 1 && os.Args[1] == "hostcare" {
+		os.Exit(hostCareMain(os.Args[2:], os.Stdin, os.Stdout, os.Stderr, hostSocket))
+	}
 	// `hub db core-postgres …` (contract §13.19): `./portcullis db …`.
 	if len(os.Args) > 1 && os.Args[1] == "db" {
 		os.Exit(dbMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
