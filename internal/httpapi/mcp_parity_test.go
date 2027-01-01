@@ -54,6 +54,16 @@ var backupNoToolRoutes = map[string]string{
 	"DELETE /api/backups/{id}/{name}": "deletes a backup archive for good: administrators in the browser only, the AI channel never removes a backup",
 }
 
+// hostCareNoToolRoutes (host care, contract §21.16): §21 gives no MCP
+// tool; rebooting a server and changing when it reboots stay with an
+// administrator in the browser.
+var hostCareNoToolRoutes = map[string]string{
+	"GET /api/servers/{id}/hostcare":          "host care's page: the admin UI only (§21.16 has no tool)",
+	"PUT /api/servers/{id}/hostcare/settings": "when a server updates and reboots: administrators in the browser only",
+	"POST /api/servers/{id}/hostcare/reboot":  "reboots a server; needs a fresh sign-in, in the browser",
+	"PUT /api/servers/{id}/hostcare/node":     "turns a node's host care off: administrators in the browser only",
+}
+
 // confirmationRoutes are the Hub listener's confirmation page and its
 // decision (§15.6): a confirmation is given only by the person in a
 // browser with a fresh passkey touch, never by a tool — they can't be in
@@ -387,7 +397,8 @@ func TestToolParity(t *testing.T) {
 		_, sessionNo := sessionNoToolRoutes[r]
 		_, networkNo := networkNoToolRoutes[r]
 		_, auditNo := auditNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || networkNo || auditNo
+		_, hostCareNo := hostCareNoToolRoutes[r]
+		conf = conf || hostCareNo || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || networkNo || auditNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {
@@ -420,7 +431,7 @@ func TestToolParity(t *testing.T) {
 			t.Errorf("noToolRoutes %s: missing or no reason", r)
 		}
 	}
-	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, networkNoToolRoutes, auditNoToolRoutes} {
+	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, networkNoToolRoutes, auditNoToolRoutes, hostCareNoToolRoutes} {
 		for r := range m {
 			if !routeSet[r] {
 				t.Errorf("listed route %s isn't a Hub-listener route", r)

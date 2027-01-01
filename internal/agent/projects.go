@@ -100,6 +100,8 @@ type APIConfig struct {
 	// through group_add). 0: none (tests); the agent's container has the
 	// group as a supplementary one, so the chgrp needs no capability.
 	AppfilesGID int
+	// Now is the clock host care's clock checks use (nil: time.Now).
+	Now func() time.Time
 }
 
 // HubGID is the primary's appfiles group (core's CT_UID_HUB, contract §13.7).
@@ -226,6 +228,10 @@ func (a *API) routes() {
 	h(R["VolumeIn"][1], a.helperArchiveIn)
 	h(R["RunFixer"][2], a.helperRun)
 	h(R["RemoveHelper"][0], a.removeHelper)
+	h(X["HostCareSettings"], a.hostCareSettings())
+	h(X["HostCareRequest"], a.hostCareRequest())
+	h(X["HostCareRunningOps"], a.hostCareRunningOps())
+	h(X["HostCareStatus"], a.hostCareStatus)
 	a.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { writeError(w, http.StatusNotFound, "not found") })
 }
 

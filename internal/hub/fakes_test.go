@@ -1450,6 +1450,9 @@ type fakePeople struct {
 	err      error
 	nextID   int
 	calls    int
+	// groupCalls: GroupMembership reads (the VPN's narrow read; calls
+	// counts only Membership).
+	groupCalls int
 	// onMembership, if set, runs once after the next snapshot is taken
 	// (without p.mu): something changing between snapshot and use.
 	onMembership func()
@@ -1514,6 +1517,29 @@ func (p *fakePeople) recreate(user string) {
 	for _, ms := range p.members {
 		delete(ms, user)
 	}
+}
+
+// deleteUser deletes user's account (and so every membership); a later
+// addGroup or createUser creates the name again with a new uuid.
+func (p *fakePeople) deleteUser(user string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.users, user)
+	for _, ms := range p.members {
+		delete(ms, user)
+	}
+	if p.uuids == nil {
+		p.uuids = map[string]string{}
+	}
+	p.nextID++
+	p.uuids[user] = fmt.Sprintf("uuid-%s-%d", user, p.nextID)
+}
+
+// createUser creates user (no groups).
+func (p *fakePeople) createUser(user string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.users[user] = true
 }
 
 // removeMember takes user out of group.
@@ -1592,6 +1618,26 @@ func (p *fakePeople) Membership(ctx context.Context, now time.Time) (*directory.
 	return m, nil
 }
 
+// GroupMembership is directory.Service.GroupMembership: Membership
+// narrowed to group's members (every user for "").
+func (p *fakePeople) GroupMembership(ctx context.Context, group string, now time.Time) (*directory.Membership, error) {
+	p.mu.Lock()
+	p.groupCalls++
+	err := p.err
+	p.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	full, err := p.Membership(ctx, now)
+	p.mu.Lock()
+	p.calls-- // that read is this narrow one, not a Membership call
+	p.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return full.Narrowed(group), nil
+}
+
 func (p *fakePeople) PrivilegeProblem(ctx context.Context, group string) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -1626,16 +1672,19 @@ func (p *fakePeople) ServiceUser() string { return "portcullis-hub" }
 // minimal report of the mode. inspect answers InspectContainer by id;
 // secOpts is the daemon's SecurityOptions.
 type fixerFake struct {
-	fmu        sync.Mutex
-	specs      []docker.RunSpec
-	inputs     [][]byte // the drained In stream of each run (nil = none)
-	run        func(s docker.RunSpec, out func(io.Reader) error) (*docker.RunResult, error)
-	reports    map[string]string
-	inspect    map[string]docker.ContainerInfo
-	inspectErr error
-	inspected  []string
-	secOpts    []string
-	secErr     error
+	fmu     sync.Mutex
+	specs   []docker.RunSpec
+	inputs  [][]byte // the drained In stream of each run (nil = none)
+	run     func(s docker.RunSpec, out func(io.Reader) error) (*docker.RunResult, error)
+	reports map[string]string
+	inspect map[string]docker.ContainerInfo
+	// inspectListed: a listed container without an inspect entry answers
+	// its id alone (restart count 0, no start time).
+	inspectListed bool
+	inspectErr    error
+	inspected     []string
+	secOpts       []string
+	secErr        error
 	// dockerRoot / rootErr answer DockerRootDir ("" = /var/lib/docker).
 	dockerRoot string
 	rootErr    error
@@ -1687,10 +1736,30 @@ func (e *fakeEngine) InspectContainer(ctx context.Context, id string) (docker.Co
 		return docker.ContainerInfo{}, f.inspectErr
 	}
 	ci, ok := f.inspect[id]
+	if !ok && f.inspectListed {
+		e.mu.Lock()
+		for _, c := range e.containers {
+			if c.ID == id {
+				ci, ok = docker.ContainerInfo{ID: id, Labels: c.Labels}, true
+			}
+		}
+		e.mu.Unlock()
+	}
 	if !ok {
 		return docker.ContainerInfo{}, errNoSuchContainer
 	}
 	return ci, nil
+}
+
+// setInspect sets InspectContainer's answer for id.
+func (e *fakeEngine) setInspect(id string, ci docker.ContainerInfo) {
+	f := e.fx()
+	f.fmu.Lock()
+	defer f.fmu.Unlock()
+	if f.inspect == nil {
+		f.inspect = map[string]docker.ContainerInfo{}
+	}
+	f.inspect[id] = ci
 }
 
 func (e *fakeEngine) ListNetworks(ctx context.Context) ([]docker.Network, error) {

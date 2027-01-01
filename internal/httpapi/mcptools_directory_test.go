@@ -382,6 +382,8 @@ func TestDirectoryToolClassPerCall(t *testing.T) {
 	}
 	// The directory down: every per-call one fails closed.
 	e.s.Directory.LLDAP = brokenLLDAP{e.s.Directory.LLDAP}
+	// LLDAP down: read again now, not the shared recent read (5 s).
+	e.s.Directory.Invalidate()
 	for _, r := range rows {
 		if r.want == ClassWrite {
 			if got := class(r.tool, r.args); got != ClassDestructive {
@@ -597,6 +599,7 @@ func TestGuardsReadOncePerCall(t *testing.T) {
 	e, _ := directoryToolEnv(t)
 	cl := &countingLLDAP{Directory: e.s.Directory.LLDAP}
 	e.s.Directory.LLDAP = cl
+	e.s.Directory.Invalidate() // count from a fresh read
 	ctx := withCallMemo(context.Background(), nil)
 	for range 3 {
 		if e.s.guards(ctx) == nil {
@@ -606,6 +609,8 @@ func TestGuardsReadOncePerCall(t *testing.T) {
 	if cl.n != 1 {
 		t.Errorf("Membership read %d times in one call", cl.n)
 	}
+	// Without a memo: a read of its own (past the shared recent read).
+	e.s.Directory.Invalidate()
 	if e.s.guards(context.Background()); cl.n != 2 {
 		t.Errorf("without a memo: %d reads", cl.n)
 	}

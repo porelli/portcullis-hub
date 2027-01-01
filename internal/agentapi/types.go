@@ -41,6 +41,10 @@ type Error struct {
 	// Kind classifies the failure where the Hub must act on it (final
 	// review B2): the Hub never reads the message for that.
 	Kind string `json:"error_kind,omitempty"`
+	// DocKind is the reader id of a refused host care document (contract
+	// §21.1 "Refusing a document over the API": 400 {"error", "kind"}),
+	// e.g. future, stale or too_large. Only the host care PUTs send it.
+	DocKind string `json:"kind,omitempty"`
 }
 
 // ErrorKindNoPlatform: the image has no variant for the worker's

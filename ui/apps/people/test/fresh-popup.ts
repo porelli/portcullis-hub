@@ -16,8 +16,15 @@ export function fakePopup() {
     },
     location: { href: '' },
   };
-  const open = vi.spyOn(window, 'open').mockImplementation(() => popup as unknown as Window);
-  /** Wait until the popup was sent to Keycloak, then post its callback (a code). */
+  // Every open starts with no URL: the opener sends the window to Keycloak
+  // only after an await (the PKCE challenge's digest), so a reused popup
+  // must not keep the last flow's URL, or answer() would post that flow's
+  // stale state (ignored) when the digest is slow.
+  const open = vi.spyOn(window, 'open').mockImplementation(() => {
+    popup.location.href = '';
+    return popup as unknown as Window;
+  });
+  /** Wait until the popup was sent to Keycloak for this flow, then post its callback (a code). */
   const answer = async (code = 'the-code') => {
     await waitFor(() => expect(popup.location.href).not.toBe(''));
     const state = new URL(popup.location.href).searchParams.get('state') || '';

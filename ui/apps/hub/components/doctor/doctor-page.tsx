@@ -28,6 +28,9 @@ import { Button, Mono, Skeleton, cn, useQueryParam } from '@portcullis/ui';
 import Link from 'next/link';
 import { chips, groups, lastScan, muted, opsRunningLine, SEV_TITLE, SEVERITIES, type SevFilter } from '../../lib/doctor/model';
 import { useDoctorReport, useFolderNames, useUnmute } from '../../lib/doctor/queries';
+import { syncDoctorBadge } from '../../lib/doctor/badges';
+import { useNavCounts } from '../../lib/nav/queries';
+import { useQueryClient } from '@tanstack/react-query';
 import { useInstances } from '../../lib/apps/queries';
 import { instName } from '../../lib/apps/model';
 import { useHubTime, useNow } from '../../lib/time/hub-time';
@@ -39,6 +42,7 @@ import { MutePanel } from './mute-panel';
 import { keptFindings, panelOf, useDoctorPanels, type FixPanelState, type PanelState } from './panel-store';
 import { ScanButton, ScanProgress, ScanResult, useDoctorScan } from './scan-button';
 import { useDismiss } from './use-dismiss';
+import { HostCareSection } from './host-care/host-care-section';
 
 const CHIP =
   'inline-flex min-h-[var(--pc-touch)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
@@ -149,6 +153,13 @@ function filterShows(filter: SevFilter, f: DoctorFinding): boolean {
 
 export function DoctorPage() {
   const q = useDoctorReport();
+  const qc = useQueryClient();
+  // The sidebar's Doctor badge is this report's count (never the
+  // ?instance= one), also when the nav's own read lands after it.
+  const navAt = useNavCounts().dataUpdatedAt;
+  React.useEffect(() => {
+    if (q.data) syncDoctorBadge(qc, q.data);
+  }, [qc, q.data, navAt]);
   const folderNames = useFolderNames();
   const instances = useInstances();
   const time = useHubTime();
@@ -319,6 +330,7 @@ export function DoctorPage() {
           nothing={nothingLine(lastScan(report), report.muted || 0, time.dateTime)}
         />
       )}
+      <HostCareSection />
     </section>
   );
 }

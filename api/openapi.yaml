@@ -5682,6 +5682,143 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/hostcare:
+    get:
+      operationId: getServersByIdHostcare
+      tags: [servers]
+      x-portcullis-listener: hub
+      summary: A server's host care
+      description: >-
+        Contract §21.16: host care's state and last status, the Hub's
+        documents the host hasn't dealt with yet, and the fresh sign-in's
+        client (for the reboot request). id is primary, a worker id or a
+        node name: on Docker or Podman primary and every worker id (through
+        its agent; any other id is 404), a worker's state older_agent when
+        its agent has no host care routes; on Kubernetes every cluster node
+        (through nodeadm; primary and any name nodeadm doesn't list are
+        404 there, a Kubernetes Hub has no workers), with its
+        last off, its pinned window time zone and its host-care windows.
+        Admins only; no-store.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The server's host care.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HostCareView"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/hostcare/node:
+    put:
+      operationId: putServersByIdHostcareNode
+      tags: [servers]
+      x-portcullis-listener: hub
+      summary: Turn a Kubernetes node's host care off
+      description: >-
+        Contract §21.16 (U2): {"enabled": false} turns host care off on a
+        Kubernetes node through nodeadm (POST /v1/hostcare/off); the node
+        removes it at its next poll. {"enabled": true} is 400: host care is
+        turned on on the node itself (./portcullis host enable on the
+        install host, sudo /usr/local/lib/portcullis/nodeagent hostcare enable
+        on another node, or the join command's --hostcare). 409 on Docker
+        or Podman. Admins only; audited host.node_disabled (a refused on too); no-store.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HostCareNodeBody"}
+      responses:
+        "204":
+          description: Host care is being turned off on the node.
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/hostcare/reboot:
+    post:
+      operationId: postServersByIdHostcareReboot
+      tags: [servers]
+      x-portcullis-listener: hub
+      summary: Ask for a reboot
+      description: >-
+        Contract §21.4, §21.16: asks host care to reboot the server now or in
+        the next window. Fresh sign-in required (action
+        host.reboot_request). 409 while host care is off; a stale status
+        still accepts. Admins only; audited host.reboot_request; no-store.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HostCareRebootBody"}
+      responses:
+        "202":
+          description: The request is written.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id: {type: string}
+                required: [request_id]
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/hostcare/settings:
+    put:
+      operationId: putServersByIdHostcareSettings
+      tags: [servers]
+      x-portcullis-listener: hub
+      summary: Save a server's host care settings
+      description: >-
+        Contract §21.3, §21.16: writes the settings with the next seq. 409
+        while host care is off. Admins only; audited host.settings; no-store.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HostCareSettingsInput"}
+      responses:
+        "200":
+          description: The settings are written.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  seq: {type: integer}
+                required: [seq]
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/servers/{id}/op:
     get:
       operationId: getServersByIdOp
@@ -9792,7 +9929,26 @@ components:
           type: array
           description: Plain text in the Hub's own words, one per rule that counts; [] when count is 0.
           items: {type: string}
-      required: [count, tone, reasons]
+        items:
+          type: array
+          description: Every thing count counts (count is always its length); the Settings page lists each one.
+          items: {$ref: "#/components/schemas/AttentionItem"}
+      required: [count, tone, reasons, items]
+    AttentionItem:
+      type: object
+      description: One thing a navigation badge counts (hub.AttentionItem); the page the badge leads to lists it with what to do.
+      additionalProperties: false
+      properties:
+        key: {type: string, description: 'Stable across reads: "<rule>" or "<rule>:<subject>".'}
+        tone: {type: string, enum: [warn, danger]}
+        title: {type: string, description: What it is (plain text).}
+        action: {type: string, description: What to do (plain text).}
+        href: {type: string, description: The Hub page where it is done ("" = none).}
+        link: {type: string, description: The link's words ("" when href is "").}
+        at:
+          description: The time the title is about (a last backup, a due run); null = none.
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+      required: [key, tone, title, action, href, link, at]
     NavBackups:
       type: object
       additionalProperties: false
@@ -9800,7 +9956,11 @@ components:
         core_stale: {type: boolean}
         core_overdue: {type: boolean}
         skipped_schedules: {type: integer}
-      required: [core_stale, core_overdue, skipped_schedules]
+        items:
+          type: array
+          description: What the Backups badge counts (its count is the length) and the Backups page lists (hub.BackupsAttention).
+          items: {$ref: "#/components/schemas/AttentionItem"}
+      required: [core_stale, core_overdue, skipped_schedules, items]
     NavDoctor:
       type: object
       additionalProperties: false
@@ -13722,6 +13882,306 @@ components:
         code_verifier: {type: string}
         nonce: {type: string}
       required: [confirm, code, code_verifier, nonce]
+    HostCareView:
+      type: object
+      description: GET /api/servers/{id}/hostcare (contract §21.16).
+      additionalProperties: false
+      properties:
+        server: {type: string}
+        state: {type: string, enum: [off, on, stale, unreadable, older_agent]}
+        status: {oneOf: [{$ref: "#/components/schemas/HostCareStatus"}, {type: "null"}]}
+        read_at: {type: string, format: date-time}
+        pending_settings:
+          oneOf:
+            - type: object
+              description: The settings the Hub wrote that the status doesn't show yet (§21.3).
+              additionalProperties: false
+              properties:
+                v: {type: integer}
+                seq: {type: integer}
+                mode: {type: string, enum: [A, B, C]}
+                window: {$ref: "#/components/schemas/HostCareWindow"}
+                grace_days: {type: integer}
+                updates: {type: string, enum: [security, all]}
+                written_at: {type: string, format: date-time}
+                actor: {type: string}
+              required: [v, seq, mode, window, grace_days, updates, written_at, actor]
+            - {type: "null"}
+        pending_request:
+          oneOf:
+            - type: object
+              description: The reboot request the Hub wrote that the status doesn't show yet (§21.4).
+              additionalProperties: false
+              properties:
+                v: {type: integer}
+                id: {type: string}
+                kind: {type: string, enum: [reboot_now, reboot_window]}
+                at: {type: string, format: date-time}
+                actor: {type: string}
+              required: [v, id, kind, at, actor]
+            - {type: "null"}
+        last_off:
+          oneOf:
+            - type: object
+              description: Kubernetes only; else null.
+              additionalProperties: false
+              properties:
+                actor: {type: string}
+                at: {type: string, format: date-time}
+              required: [actor, at]
+            - {type: "null"}
+        zone: {oneOf: [{type: string}, {type: "null"}]}
+        windows:
+          type: array
+          description: Kubernetes only; else [].
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              on_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+              off_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+              why: {type: string, enum: [window, request]}
+            required: [on_at, off_at, why]
+        fresh_auth: {oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]}
+      required: [server, state, status, read_at, pending_settings, pending_request, last_off, zone, windows, fresh_auth]
+    HostCareWindow:
+      type: object
+      description: A maintenance window in the server's time zone (§21.3, §21.11).
+      additionalProperties: false
+      properties:
+        days: {type: array, items: {type: string, enum: [mon, tue, wed, thu, fri, sat, sun]}}
+        start: {type: string}
+        minutes: {type: integer}
+      required: [days, start, minutes]
+    HostCareSettingsInput:
+      type: object
+      description: PUT /api/servers/{id}/hostcare/settings body (hub.SettingsInput, contract §21.3).
+      additionalProperties: false
+      properties:
+        mode: {type: string, enum: [A, B, C]}
+        window: {$ref: "#/components/schemas/HostCareWindow"}
+        grace_days: {type: integer}
+        updates: {type: string, enum: [security, all]}
+      required: [mode, window, grace_days, updates]
+    HostCareNodeBody:
+      type: object
+      description: PUT /api/servers/{id}/hostcare/node body (only false is accepted, U2).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+      required: [enabled]
+    HostCareRebootBody:
+      type: object
+      description: POST /api/servers/{id}/hostcare/reboot body.
+      additionalProperties: false
+      properties:
+        when: {type: string, enum: [now, window]}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [when, code, code_verifier, nonce]
+    HostCareStatus:
+      type: object
+      description: The host's status document (hostcare.Status, contract §21.6).
+      additionalProperties: false
+      properties:
+        v: {type: integer}
+        server: {type: string}
+        carrier: {type: string, enum: [primary, worker, kubernetes]}
+        written_at: {type: string, format: date-time}
+        version: {type: string}
+        tz: {type: string}
+        boot_id: {type: string}
+        uptime_seconds: {type: integer}
+        os:
+          type: object
+          additionalProperties: false
+          properties:
+            id: {type: string}
+            version_id: {type: string}
+            pretty_name: {type: string}
+            family: {type: string, enum: [debian, ubuntu, fedora, rhel]}
+            eol_date: {oneOf: [{type: string}, {type: "null"}]}
+            eol_state: {type: string, enum: [supported, soon, past, unknown]}
+            next_step: {oneOf: [{type: string}, {type: "null"}]}
+          required: [id, version_id, pretty_name, family, eol_date, eol_state, next_step]
+        settings:
+          type: object
+          additionalProperties: false
+          properties:
+            source: {type: string, enum: [hub, cli, nodeadm, none]}
+            seq: {oneOf: [{type: integer}, {type: "null"}]}
+            effective:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    mode: {type: string, enum: [A, B, C]}
+                    window: {$ref: "#/components/schemas/HostCareWindow"}
+                    grace_days: {type: integer}
+                    updates: {type: string, enum: [security, all]}
+                  required: [mode, window, grace_days, updates]
+                - {type: "null"}
+            refused:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    seq: {oneOf: [{type: integer}, {type: "null"}]}
+                    why: {type: string, enum: [invalid, seq_not_newer, unreadable, owner, too_large]}
+                  required: [seq, why]
+                - {type: "null"}
+          required: [source, seq, effective, refused]
+        updates:
+          type: object
+          additionalProperties: false
+          properties:
+            tool: {type: string, enum: [unattended-upgrades, dnf-automatic]}
+            security_pending: {type: integer}
+            other_pending: {type: integer}
+            held:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  name: {type: string}
+                  candidate: {type: string}
+                required: [name, candidate]
+            checked_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+            auto_last_run_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+            auto_last_result: {type: string, enum: [ok, failed, unknown]}
+          required: [tool, security_pending, other_pending, held, checked_at, auto_last_run_at, auto_last_result]
+        reboot:
+          type: object
+          additionalProperties: false
+          properties:
+            required: {type: boolean}
+            since: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+            reasons: {type: array, items: {type: string, enum: [kernel, reboot_required_file, needs_restarting, services, runtime_packages]}}
+            running_kernel: {oneOf: [{type: string}, {type: "null"}]}
+            newest_kernel: {oneOf: [{type: string}, {type: "null"}]}
+            services: {type: array, items: {type: string}}
+            window_next:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    start: {type: string, format: date-time}
+                    end: {type: string, format: date-time}
+                  required: [start, end]
+                - {type: "null"}
+            scheduled:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    at: {type: string, format: date-time}
+                    kind: {type: string, enum: [auto, requested]}
+                    announced_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+                    sign_in_down: {type: boolean}
+                  required: [at, kind, announced_at, sign_in_down]
+                - {type: "null"}
+            postponed:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    at: {type: string, format: date-time}
+                    until: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+                    reason: {type: string, enum: [operation_running, ops_file_stale, cli_lock_held, nodeadm_busy, backup_failed, window_ended, maintenance_refused, rate_limited, runtime_install_failed, hold, reboot_missed, container_list_failed]}
+                    text: {type: string}
+                  required: [at, until, reason, text]
+                - {type: "null"}
+            hold:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    since: {type: string, format: date-time}
+                    why: {type: string}
+                  required: [since, why]
+                - {type: "null"}
+            last:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    at: {type: string, format: date-time}
+                    by: {type: string, enum: [hostcare, other]}
+                    result: {type: string, enum: [pending, healthy, unhealthy]}
+                    detail: {type: string}
+                  required: [at, by, result, detail]
+                - {type: "null"}
+            request:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    id: {type: string}
+                    kind: {type: string, enum: [reboot_now, reboot_window]}
+                    state: {type: string, enum: [accepted, done, refused, expired]}
+                    text: {type: string}
+                  required: [id, kind, state, text]
+                - {type: "null"}
+          required: [required, since, reasons, running_kernel, newest_kernel, services, window_next, scheduled, postponed, hold, last, request]
+        checks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id: {type: string, enum: [run, disk_root, disk_data, boot_space, time_sync, failed_units, os_eol, reboot_pending, updates_tool]}
+              severity: {type: string, enum: [ok, note, warning, critical]}
+              text: {type: string}
+              value: {oneOf: [{type: number}, {type: "null"}]}
+            required: [id, severity, text, value]
+        kernel:
+          type: object
+          additionalProperties: false
+          properties:
+            groups:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  id: {type: string}
+                  category: {type: string, enum: [io_error, fs_readonly, oom_kill, machine_check, segfault]}
+                  subject: {type: string}
+                  container_id: {oneOf: [{type: string}, {type: "null"}]}
+                  severity: {type: string, enum: [ok, note, warning, critical]}
+                  count: {type: integer}
+                  first_at: {type: string, format: date-time}
+                  last_at: {type: string, format: date-time}
+                  sample: {type: string}
+                required: [id, category, subject, container_id, severity, count, first_at, last_at, sample]
+            dropped: {type: integer}
+            since: {type: string, format: date-time}
+          required: [groups, dropped, since]
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id: {type: string, enum: [old_kernels, package_cache]}
+              at: {type: string, format: date-time}
+              result: {type: string, enum: [ok, failed, skipped]}
+              detail: {oneOf: [{type: string}, {type: "null"}]}
+              freed_bytes: {oneOf: [{type: integer}, {type: "null"}]}
+            required: [id, at, result, detail, freed_bytes]
+        maintenance:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                state: {type: string, enum: [none, wanted, granted, refused]}
+                until: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+                why: {oneOf: [{type: string}, {type: "null"}]}
+              required: [state, until, why]
+            - {type: "null"}
+      required: [v, server, carrier, written_at, version, tz, boot_id, uptime_seconds, os, settings, updates, reboot, checks, kernel, fixes, maintenance]
     HAView:
       type: object
       description: GET /api/ha (hub.HAView plus fresh_auth).

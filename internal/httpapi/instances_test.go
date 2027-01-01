@@ -508,6 +508,9 @@ func newInstEnvOpts(t *testing.T, root string, o instEnvOpts) *instEnv {
 		Apps:    h.DirectoryApps,
 		Store:   &directory.Store{Path: filepath.Join(data, "directory.yaml")},
 	}
+	// Edits the tests make behind the Hub's back are read at once, not
+	// after the shared recent read's 5 s window.
+	ll.OnEdit = dir.Invalidate
 	h.SetAudit(dir.Audit)
 	h.SetGroups(dir)
 	s := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist(), Directory: dir, Audit: dir.Audit}

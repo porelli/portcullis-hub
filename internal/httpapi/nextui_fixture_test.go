@@ -20,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
+	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/templates"
 )
@@ -129,6 +130,11 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_servers_primary.json":    &hub.ServerDetail{},
 		"hub/_api_ha.json":                 &haPageJSON{},
 		"hub/_api_ha_off.json":             &haPageJSON{},
+		// Host care (plan 03 Task 6; ui/e2e/host-care-fixtures.ts): the
+		// primary on with nothing to do (TestUIFixtureHostCare checks it), and
+		// the list's worker (_api_servers.json) off.
+		"hub/_api_servers_primary_hostcare.json":    &hostCareAnswer{},
+		"hub/_api_servers_nas-garage_hostcare.json": &hostCareAnswer{},
 		// Plan 7e's Settings → AI (ui/e2e/hub-settings-ai-fixtures.ts): the
 		// mockup's settings (served for GET /api/ai/settings), the same
 		// without a gate (routed by the suite), and the two providers with
@@ -255,6 +261,39 @@ type haPageJSON struct {
 		RTTms   *int     `json:"rtt_ms"`
 	} `json:"sites"`
 	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+}
+
+// TestUIFixtureHostCare: the fixture Hub's host care answer has §21.16's
+// ten keys and nothing else, and its status passes hostcare's own strict
+// reader (§21.6), so the suites never show a status a host can't write.
+func TestUIFixtureHostCare(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(nextFixtureDir, "hub", "_api_servers_primary_hostcare.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(raw))
+	for k := range raw {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	want := []string{"fresh_auth", "last_off", "pending_request", "pending_settings", "read_at", "server", "state", "status", "windows", "zone"}
+	if !reflect.DeepEqual(keys, want) {
+		t.Errorf("keys %v, want %v", keys, want)
+	}
+	if _, err := hostcare.DecodeStatus(raw["status"]); err != nil {
+		t.Errorf("status: %v", err)
+	}
+	var v hostCareAnswer
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	if v.Server != "primary" || v.State != hostcare.On {
+		t.Errorf("server %q state %q, want primary on", v.Server, v.State)
+	}
 }
 
 // TestUIFixtureNetworkAgrees: Plan 7b's providers mock is the Hub's own

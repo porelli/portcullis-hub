@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"github.com/portcullis/hub/internal/servers"
 	"io"
@@ -24,6 +25,7 @@ import (
 	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/docker"
 	"github.com/portcullis/hub/internal/fixerspec"
+	"github.com/portcullis/hub/internal/hostcare"
 	"github.com/portcullis/hub/internal/runtime"
 	agentrt "github.com/portcullis/hub/internal/runtime/agent"
 	"github.com/portcullis/hub/internal/workertest"
@@ -74,7 +76,17 @@ func volTar(t *testing.T) []byte {
 // backend reaches the worker's engine through its route, end to end
 // (pinned mTLS, the agent's scope checks, the wire types).
 func TestAgentBackendAgainstFakeAgent(t *testing.T) {
-	w := newWorker(t)
+	// The fixer's folder root is the test's own directory, never the
+	// host's /srv: the agent refuses a root it can't see (macOS has no
+	// /srv) and one with a symlink in its path (macOS's /var is one).
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "photos"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w := workertest.NewWorker(t, workertest.Opts{BindRoots: []string{root}})
 	// A route-coverage walk: the down keeps c1 for the calls after it.
 	w.Engine.DownRemovesUnits = false
 	b, d := w.Backend(nil)
@@ -155,7 +167,7 @@ func TestAgentBackendAgainstFakeAgent(t *testing.T) {
 	check("VolumeIn", b.VolumeIn(ctx, "app", "portcullis-app_data", "/data", bytes.NewReader(volTar(t))))
 	check("CreateVolume", b.CreateVolume(ctx, runtime.Volume{Name: "portcullis-app_data", Labels: map[string]string{docker.LabelProject: "portcullis-app"}}))
 	check("RemoveVolume", b.RemoveVolume(ctx, "portcullis-app_data"))
-	spec := fixerspec.Run{Mode: "scan", Source: "/srv/photos"}.Spec("sha256:hub", wagent.AgentBinary)
+	spec := fixerspec.Run{Mode: "scan", Source: filepath.Join(root, "photos")}.Spec("sha256:hub", wagent.AgentBinary)
 	_, err = b.RunFixer(ctx, spec, nil)
 	check("RunFixer", err)
 	if err := b.RemoveHelper(ctx, "nope"); err == nil || !docker.IsNotFound(err) {
@@ -518,5 +530,200 @@ func TestAgentUsageStrictDecode(t *testing.T) {
 		if err := c.call(); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// hostCareWorkerStatus is the first shared status vector as nas's worker
+// status, written now.
+func hostCareWorkerStatus(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("../../hostcare/testdata/contract/status_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Doc json.RawMessage `json:"doc"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	s, err := hostcare.DecodeStatus(vectors.Cases[0].Doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Carrier, s.Server, s.WrittenAt = "worker", "nas", time.Now().UTC().Truncate(time.Second)
+	b, err := hostcare.EncodeStatus(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func hostCareDocs() (hostcare.Settings, hostcare.Request, hostcare.RunningOps) {
+	now := time.Now().UTC().Truncate(time.Second)
+	return hostcare.Settings{V: 1, Seq: 8, Mode: "C", Window: hostcare.Window{Days: []string{"sun"}, Start: "03:00", Minutes: 120},
+			GraceDays: 14, Updates: "security", WrittenAt: now, Actor: "alice"},
+		hostcare.Request{V: 1, ID: "3f9a0c1d2e4b5a69", Kind: "reboot_now", At: now, Actor: "alice"},
+		hostcare.RunningOps{V: 1, WrittenAt: now, Ops: []hostcare.Op{{OpID: "a1b2c3d4e5f60718", Op: "backup", Key: "app", StartedAt: now}}}
+}
+
+// TestBackendHostCareRoutes: the four host care calls end to end. Off (no
+// worker-data/hostcare/) every write is hostcare.ErrOff and the status
+// none; on, the documents land and the status bytes come back as written.
+func TestBackendHostCareRoutes(t *testing.T) {
+	w := newWorker(t)
+	b, _ := w.Backend(nil)
+	ctx := context.Background()
+	s, r, o := hostCareDocs()
+	puts := map[string]func() error{
+		"settings":    func() error { return b.HostCarePutSettings(ctx, s) },
+		"request":     func() error { return b.HostCarePutRequest(ctx, r) },
+		"running-ops": func() error { return b.HostCarePutRunningOps(ctx, o) },
+	}
+	for name, put := range puts {
+		if err := put(); !errors.Is(err, hostcare.ErrOff) || errors.Is(err, agentrt.ErrOlderAgent) || err.Error() != "host care is off on this server" {
+			t.Errorf("off %s: %v", name, err)
+		}
+	}
+	if st, err := b.HostCareStatus(ctx); st != nil || err != nil {
+		t.Errorf("off status: %q %v", st, err)
+	}
+	dir := filepath.Join(w.DataDir, "hostcare")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, put := range puts {
+		if err := put(); err != nil {
+			t.Errorf("on %s: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, name+".json")); err != nil {
+			t.Errorf("on %s: %v", name, err)
+		}
+	}
+	if st, err := b.HostCareStatus(ctx); st != nil || err != nil {
+		t.Errorf("no status file: %q %v", st, err)
+	}
+	want := hostCareWorkerStatus(t)
+	if err := os.WriteFile(filepath.Join(dir, "status.json"), want, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := b.HostCareStatus(ctx); err != nil || !bytes.Equal(st, want) {
+		t.Errorf("status: %v", err)
+	}
+	// Another 409 isn't "off".
+	w.Fail(`/hostcare/settings$`, 1, http.StatusConflict, "something else")
+	if err := puts["settings"](); err == nil || errors.Is(err, hostcare.ErrOff) {
+		t.Errorf("other 409: %v", err)
+	}
+}
+
+// TestBackendHostCareRefusalKind (final review I1, R26): the real agent's
+// refusal of a §21 document, 400 {"error", "kind"} (§21.1), reaches the Hub
+// with its reader id as DocKind: the clock checks (future, stale), a
+// strict-decode fault, and an over-cap body (too_large, 400 not 413).
+func TestBackendHostCareRefusalKind(t *testing.T) {
+	w := newWorker(t)
+	b, _ := w.Backend(nil)
+	ctx := context.Background()
+	if err := os.Mkdir(filepath.Join(w.DataDir, "hostcare"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	s, r, o := hostCareDocs()
+	r.At = r.At.Add(10 * time.Minute)
+	o.WrittenAt = o.WrittenAt.Add(-11 * time.Minute)
+	o.Ops[0].StartedAt = o.WrittenAt
+	settings, err := hostcare.EncodeSettings(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		call func() error
+		kind string
+	}{
+		"future request":    {func() error { return b.HostCarePutRequest(ctx, r) }, "future"},
+		"stale running-ops": {func() error { return b.HostCarePutRunningOps(ctx, o) }, "stale"},
+		"unknown key": {func() error {
+			return b.HostCarePutForTest(ctx, "HostCareSettings", bytes.Replace(settings, []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1))
+		}, "unknown_key"},
+		"settings over the cap": {func() error {
+			return b.HostCarePutForTest(ctx, "HostCareSettings", append(settings, bytes.Repeat([]byte(" "), hostcare.MaxSettings)...))
+		}, "too_large"},
+		"running-ops over the cap": {func() error {
+			_, _, ok := hostCareDocs()
+			body, err := hostcare.EncodeRunningOps(ok)
+			if err != nil {
+				return err
+			}
+			return b.HostCarePutForTest(ctx, "HostCareRunningOps", append(body, bytes.Repeat([]byte(" "), hostcare.MaxRunningOps)...))
+		}, "too_large"},
+	} {
+		err := c.call()
+		var ae *agentrt.Error
+		if !errors.As(err, &ae) || ae.AgentStatus != http.StatusBadRequest || ae.Status != http.StatusBadRequest || ae.DocKind != c.kind || ae.Kind != "" {
+			t.Errorf("%s: %#v", name, err)
+			continue
+		}
+		if errors.Is(err, hostcare.ErrOff) || errors.Is(err, agentrt.ErrOlderAgent) || !strings.Contains(ae.Msg, c.kind) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Strictness kept: an error body with any other key is no message and
+	// no kind.
+	w.Respond(`/hostcare/settings$`, 1, http.StatusBadRequest, []byte(`{"error":"x","kind":"future","extra":1}`))
+	var ae *agentrt.Error
+	if err := b.HostCarePutSettings(ctx, s); !errors.As(err, &ae) || ae.DocKind != "" || ae.Kind != "" || ae.Msg == "x" {
+		t.Errorf("unknown key in the error body: %#v", err)
+	}
+}
+
+// TestBackendHostCareOlderAgent: the agent's catch-all 404 on any host
+// care route is ErrOlderAgent; a 404 the route itself answers isn't.
+func TestBackendHostCareOlderAgent(t *testing.T) {
+	w := newWorker(t)
+	b, _ := w.Backend(nil)
+	ctx := context.Background()
+	s, r, o := hostCareDocs()
+	w.Fail(`/hostcare/`, -1, http.StatusNotFound, "not found")
+	_, err := b.HostCareStatus(ctx)
+	for name, err := range map[string]error{
+		"status":      err,
+		"settings":    b.HostCarePutSettings(ctx, s),
+		"request":     b.HostCarePutRequest(ctx, r),
+		"running-ops": b.HostCarePutRunningOps(ctx, o),
+	} {
+		if !errors.Is(err, agentrt.ErrOlderAgent) || !errors.Is(err, hostcare.ErrOlderAgent) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	w.ClearFaults()
+	w.Fail(`/hostcare/status$`, 1, http.StatusNotFound, "no such thing")
+	if _, err := b.HostCareStatus(ctx); err == nil || errors.Is(err, agentrt.ErrOlderAgent) {
+		t.Errorf("route's own 404: %v", err)
+	}
+}
+
+// TestBackendHostCareStatusCap: a status answer over 64 KiB is refused
+// (too_large), never cut; one at the cap passes through as is; any other
+// 2xx is refused.
+func TestBackendHostCareStatusCap(t *testing.T) {
+	w := newWorker(t)
+	b, _ := w.Backend(nil)
+	ctx := context.Background()
+	at := bytes.Repeat([]byte(" "), hostcare.MaxStatus)
+	w.Respond(`/hostcare/status$`, 1, http.StatusOK, at)
+	if st, err := b.HostCareStatus(ctx); err != nil || len(st) != hostcare.MaxStatus {
+		t.Errorf("at the cap: %d %v", len(st), err)
+	}
+	w.Respond(`/hostcare/status$`, 1, http.StatusOK, append(at, ' '))
+	st, err := b.HostCareStatus(ctx)
+	var de *hostcare.DocError
+	if st != nil || !errors.As(err, &de) || de.ID != "too_large" {
+		t.Errorf("over the cap: %d %v", len(st), err)
+	}
+	w.Respond(`/hostcare/status$`, 1, http.StatusAccepted, []byte("{}"))
+	if st, err := b.HostCareStatus(ctx); st != nil || err == nil {
+		t.Errorf("202: %q %v", st, err)
 	}
 }

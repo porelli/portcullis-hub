@@ -1,6 +1,10 @@
 package nodeagent
 
-import "github.com/portcullis/hub/internal/jsonstrict"
+import (
+	"encoding/json"
+
+	"github.com/portcullis/hub/internal/jsonstrict"
+)
 
 // The nodeagent API's wire types (contract §20.4), shared by the Hub's
 // client and the host service (internal/nodeagent/host). Pure types: the
@@ -103,12 +107,55 @@ type ProbeTargets struct {
 type AgentUpgrade struct {
 	AMD64 string `json:"amd64"`
 	ARM64 string `json:"arm64"`
+	// The hostcare binary's sums (§20.4, host-care plan 05): the node
+	// replaces its hostcare only where it is installed (P5).
+	HostcareAMD64 string `json:"hostcare_amd64"`
+	HostcareARM64 string `json:"hostcare_arm64"`
 }
 
-// AgentUpgraded is its answer: "current" (already that binary) or
-// "upgraded" (installed; the unit restarts right after the answer).
+// AgentUpgraded is its answer: "current" (already those binaries) or
+// "upgraded" (installed; the unit restarts right after the answer when
+// the nodeagent binary itself changed, never for hostcare alone: P4).
 type AgentUpgraded struct {
 	State string `json:"state"`
+}
+
+// The node's host-care routes on nodeadm (contract §20.2), which the
+// nodeagent calls signed with its node-cluster key (host-care plan 05).
+
+// HostCareAnswer is GET /node/v1/hostcare. Settings and Request are the
+// §21.3 / §21.4 documents as nodeadm sent them (each re-read with
+// internal/hostcare's strict readers before it is written).
+type HostCareAnswer struct {
+	V              int                                  `json:"v"`
+	Enabled        bool                                 `json:"enabled"`
+	Settings       jsonstrict.Nullable[json.RawMessage] `json:"settings"`
+	Request        jsonstrict.Nullable[json.RawMessage] `json:"request"`
+	Off            jsonstrict.Nullable[HostCareOff]     `json:"off"`
+	Busy           bool                                 `json:"busy"`
+	NodeReady      bool                                 `json:"node_ready"`
+	HostcareSHA256 HostcareSums                         `json:"hostcare_sha256"`
+}
+
+// HostCareOff is an off order (the answer's off).
+type HostCareOff struct {
+	ID    string `json:"id"`
+	Actor string `json:"actor"`
+	At    string `json:"at"`
+}
+
+// HostcareSums is the sha256 of nodeadm's hostcare binary per
+// architecture.
+type HostcareSums struct {
+	AMD64 string `json:"amd64"`
+	ARM64 string `json:"arm64"`
+}
+
+// HostCareGrant is POST /node/v1/hostcare/maintenance's 200 answer to
+// {"on": true}.
+type HostCareGrant struct {
+	Until string `json:"until"`
+	Solo  bool   `json:"solo"`
 }
 
 // EtcdRemove is POST /v1/etcd/remove-member (keys in this order).

@@ -63,7 +63,7 @@
  *   its own helper (registered after routeSettings, so it wins).
  */
 import type { Page, Request, Route } from '@playwright/test';
-import type { NavCounts, SettingsAttention, SettingsTabAttention } from '@portcullis/api';
+import type { AttentionItem, NavCounts, SettingsAttention, SettingsTabAttention } from '@portcullis/api';
 import type { Sent } from './apps-fixtures';
 import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect } from './helpers';
@@ -77,7 +77,14 @@ export interface SettingsRoutes {
 
 // ── The counts ─────────────────────────────────────────────────────
 
-const quiet: SettingsTabAttention = { count: 0, tone: '', reasons: [] };
+const quiet: SettingsTabAttention = { count: 0, tone: '', reasons: [], items: [] };
+
+/** The attention items each count is made of (the pages list them). */
+export const NETWORK_ITEM: AttentionItem = {"key": "domain:team-b.example.org", "tone": "warn", "title": "team-b.example.org isn't ready (dns pending).", "action": "Open it under Domains on the Network tab to see what it waits for.", "href": "/settings/?section=network", "link": "Open Settings → Network", "at": null};
+export const MAIL_ITEM: AttentionItem = {"key": "mail_void", "tone": "warn", "title": "A void of every mail password is owed.", "action": "Press Retry on the Mail tab's Mail server card.", "href": "/settings/?section=mail", "link": "Open Settings → Mail", "at": null};
+export const SERVERS_ITEM: AttentionItem = {"key": "server_offline:nas-2", "tone": "danger", "title": "nas-2 is offline.", "action": "Check that the server is up and its agent runs (./portcullis worker status on it).", "href": "/settings/?section=servers", "link": "Open Settings → Servers", "at": null};
+export const BACKUPS_CORE_ITEM: AttentionItem = {"key": "core_backup", "tone": "warn", "title": "The last offsite core backup is more than 26 hours old.", "action": "Run ./portcullis backup on the server, and check its timer: ./portcullis backup schedule --systemd.", "href": "/backups/?section=core", "link": "Open the core backup", "at": "2026-12-20T01:41:00Z"};
+export const BACKUPS_SKIPPED_ITEM: AttentionItem = {"key": "schedule_skipped:nas-2", "tone": "warn", "title": "nas-2's scheduled instance backups are skipped: the server is unreachable.", "action": "Bring the server back, or change its schedule.", "href": "/settings/?section=servers", "link": "Open Settings → Servers", "at": "2026-12-27T03:00:00Z"};
 
 export const NETWORK_REASON = '1 domain needs attention';
 export const MAIL_REASON = 'a void of the mail passwords is owed';
@@ -87,9 +94,9 @@ export const SERVERS_REASON = '1 server offline';
 export const SETTINGS_BASE: SettingsAttention = {
   tabs: {
     signin: quiet,
-    network: { count: 1, tone: 'warn', reasons: [NETWORK_REASON] },
+    network: { count: 1, tone: 'warn', reasons: [NETWORK_REASON], items: [NETWORK_ITEM] },
     storage: quiet,
-    mail: { count: 1, tone: 'warn', reasons: [MAIL_REASON] },
+    mail: { count: 1, tone: 'warn', reasons: [MAIL_REASON], items: [MAIL_ITEM] },
     ai: quiet,
     servers: quiet,
     ssh: quiet,
@@ -101,14 +108,20 @@ export const SETTINGS_BASE: SettingsAttention = {
 
 /** danger: base and one offline server. */
 export const SETTINGS_DANGER: SettingsAttention = {
-  tabs: { ...SETTINGS_BASE.tabs, servers: { count: 1, tone: 'danger', reasons: [SERVERS_REASON] } },
+  tabs: { ...SETTINGS_BASE.tabs, servers: { count: 1, tone: 'danger', reasons: [SERVERS_REASON], items: [SERVERS_ITEM] } },
   count: 3,
   tone: 'danger',
 };
 
 /** The other sources of the recorded nav-counts (Plan 5's doctor and backups counts). */
+export const BACKUPS_NAV: NavCounts['backups'] = {
+  core_stale: true,
+  core_overdue: false,
+  skipped_schedules: 1,
+  items: [BACKUPS_CORE_ITEM, BACKUPS_SKIPPED_ITEM],
+};
 const OTHERS: Omit<NavCounts, 'settings'> = {
-  backups: { core_stale: true, core_overdue: false, skipped_schedules: 1 },
+  backups: BACKUPS_NAV,
   doctor: { problems: 1, warnings: 3 },
 };
 

@@ -52,6 +52,9 @@ var failureText = map[string]string{
 	"invalid_user_certificate":     "certificate refused",
 	"different_user_authenticated": "another person's certificate",
 	"access_denied":                "access denied",
+	// The extension's portcullis-directory-only (contract §8.1 "Directory
+	// people only"): a Keycloak account that isn't the directory's.
+	"not_in_directory": "account not in the directory",
 }
 
 // FailureTextFor is FailureText by error and method: a wrong credential

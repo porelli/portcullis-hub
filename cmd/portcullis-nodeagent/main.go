@@ -15,10 +15,16 @@
 //	                           node.pem, targets.json at their host paths); no
 //	                           pcmesh, RTT, renewal or host change
 //	nodeagent checks [--json] [--dry-run]   the host checks
+//	nodeagent hostcare enable [--binary-file <path>] [--config-stdin]
+//	                           turn host care on (from off; the install host's
+//	                           CLI hands its config in on stdin)
+//	nodeagent hostcare disable turn host care off (the disable procedure)
+//	nodeagent hostcare state   on, off or incomplete
 //	nodeagent version
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,11 +35,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"golang.zx2c4.com/wireguard/wgctrl"
 
+	"github.com/portcullis/hub/internal/hostcare"
 	na "github.com/portcullis/hub/internal/nodeagent"
 	"github.com/portcullis/hub/internal/nodeagent/host"
 	"github.com/portcullis/hub/internal/version"
@@ -43,9 +51,11 @@ func main() {
 	os.Exit(Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "usage: nodeagent join|adopt-csr <id>|adopt|serve [--probes-only --root <dir>]|mesh-up|checks [--json] [--dry-run]|version"
+const usage = "usage: nodeagent join|adopt-csr <id>|adopt|serve [--probes-only --root <dir>]|mesh-up|checks [--json] [--dry-run]|" +
+	"hostcare enable [--binary-file <path>] [--config-stdin]|hostcare disable|hostcare state|version"
 
-// Main is the command. Exit codes: 0 done, 1 failed, 2 usage.
+// Main is the command. Exit codes: 0 done, 1 failed, 2 usage (hostcare:
+// 6 busy).
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, usage)
@@ -60,6 +70,8 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "checks":
 		return checks(ctx, args[1:], stdout, stderr)
+	case "hostcare":
+		return hostCare(ctx, args[1:], stdin, stdout, stderr, log)
 	case "join":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "nodeagent join takes no arguments: the join code comes on stdin (it is a secret)")
@@ -187,6 +199,84 @@ func checks(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// hostCare is `nodeagent hostcare enable [--binary-file <path>]
+// [--config-stdin] | disable | state` (host-care plan 05, contract §20.3),
+// root only: 0 done, 1 failed, 2 usage, 6 busy. state prints on, off or
+// incomplete (a missing or unreadable state.json: the error, exit 1).
+func hostCare(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, log *slog.Logger) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	var o host.EnableOptions
+	configStdin := false
+	switch args[0] {
+	case "state", "disable":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+	case "enable":
+		rest := args[1:]
+		for len(rest) > 0 {
+			f := rest[0]
+			switch {
+			case f == "--config-stdin" && !configStdin:
+				configStdin = true
+				rest = rest[1:]
+			case f == "--binary-file" && o.BinaryFile == "" && len(rest) > 1 && rest[1] != "":
+				o.BinaryFile, rest = rest[1], rest[2:]
+			case strings.HasPrefix(f, "--binary-file=") && o.BinaryFile == "" && len(f) > len("--binary-file="):
+				o.BinaryFile, rest = strings.TrimPrefix(f, "--binary-file="), rest[1:]
+			default:
+				fmt.Fprintln(stderr, usage)
+				return 2
+			}
+		}
+	default:
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(stderr, "nodeagent hostcare "+args[0]+": run it as root")
+		return 1
+	}
+	if configStdin {
+		b, err := io.ReadAll(io.LimitReader(stdin, hostcare.MaxConfig+1))
+		if err != nil {
+			fmt.Fprintln(stderr, "nodeagent hostcare enable: --config-stdin:", err)
+			return 1
+		}
+		o.Config = b
+	}
+	a := host.New(host.Config{Version: version.Version, Log: log})
+	// Without its identity (no state.json) the nodeagent still reads the
+	// state and runs a local disable; the calls to nodeadm then fail.
+	_ = a.Load()
+	if args[0] == "state" {
+		s, err := a.HostCareState()
+		if err != nil {
+			fmt.Fprintln(stderr, "nodeagent hostcare state:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, s)
+		return 0
+	}
+	var out bytes.Buffer
+	var code int
+	if args[0] == "enable" {
+		code = a.HostCareEnable(ctx, o, &out)
+	} else {
+		code = a.HostCareDisable(ctx, &out)
+	}
+	w := stdout
+	if code != 0 {
+		w = stderr
+	}
+	w.Write(out.Bytes())
+	return code
+}
+
 func join(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, log *slog.Logger) int {
 	if os.Geteuid() != 0 {
 		fmt.Fprintln(stderr, "nodeagent join: run it as root")
@@ -272,6 +362,11 @@ func serve(ctx context.Context, a *host.Agent, log *slog.Logger) error {
 	go a.RunRTT(ctx)
 	go a.RunRenewal(ctx)
 	go a.RunCutList(ctx)
+	// Host care (plan 05): the post-boot check once, then the loop.
+	go func() {
+		a.PostBoot(ctx)
+		a.RunHostCare(ctx)
+	}()
 	go func() {
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()

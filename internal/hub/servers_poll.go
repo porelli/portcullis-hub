@@ -233,6 +233,12 @@ func (h *Hub) serversTick(ctx context.Context) {
 			continue
 		}
 		h.pollServer(ctx, id)
+		// Host care's status and running ops (contract §17.4): ready
+		// servers whose poll just answered only (a hung worker costs one
+		// call wait per tick, not two).
+		if h.polledOK(id) {
+			h.hostCareWorkerTick(ctx, id)
+		}
 	}
 	// Worker bundles still owed a removal (R3-L10).
 	h.drainOwedBundles(ctx)
@@ -353,6 +359,15 @@ func (h *Hub) pollServer(ctx context.Context, id string) {
 			log.Printf("servers: renewing %s's certificate: %v (retried at the next tick)", id, err)
 		}
 	}
+}
+
+// polledOK says whether id's last poll was a good one (no miss, no
+// reason it is offline).
+func (h *Hub) polledOK(id string) bool {
+	h.srvMu.Lock()
+	defer h.srvMu.Unlock()
+	ps := h.polls[id]
+	return ps != nil && ps.info != nil && ps.misses == 0 && ps.reason == ""
 }
 
 // pollMiss counts a missed poll: the third makes the server offline.

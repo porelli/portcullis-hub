@@ -62,6 +62,11 @@ type myOpFixture struct {
 	cmds    []string // "<cmd> <image> <volume> <from>-<to>"
 	// fcv: the fake MongoDB data's featureCompatibilityVersion (mongo).
 	fcv string
+	// live (if set) answers the final check's query in the db container;
+	// else "1 <the data's series>.4" (mongo: its FCV).
+	live func(id string, in docker.ExecInput) (*docker.ExecResult, error)
+	// liveCalls counts the final check's queries.
+	liveCalls int
 }
 
 // newMyOpFixture: gq on MySQL 9.7 (runs_with 8.4: pending), its data 8.4
@@ -130,6 +135,24 @@ func newMyOpFixture(t *testing.T, files map[string]string, dataVersion, oldImage
 		d.engine.containers = keep
 		d.engine.mu.Unlock()
 	}
+	d.engine.fx().inspectListed = true
+	d.engine.setExec(func(id string, in docker.ExecInput) (*docker.ExecResult, error) {
+		if len(in.Cmd) < 3 || in.Cmd[0] != "sh" || !strings.Contains(in.Cmd[2], "PCU_DB_USER") && !strings.Contains(in.Cmd[2], "SELECT 1, VERSION()") {
+			return &docker.ExecResult{Output: []byte("ok\n")}, nil
+		}
+		d.mu.Lock()
+		d.liveCalls++
+		fn, f := d.live, d.fcv
+		d.mu.Unlock()
+		if fn != nil {
+			return fn(id, in)
+		}
+		v := f
+		if d.engineN != "mongo" {
+			v = d.dataSeries(gqVol)
+		}
+		return &docker.ExecResult{Output: []byte("1 " + v + ".4\n")}, nil
+	})
 	d.engine.setJob(func(s runtime.JobSpec, onLine func(string)) (*runtime.JobResult, error) {
 		env := map[string]string{}
 		for _, e := range s.Env {

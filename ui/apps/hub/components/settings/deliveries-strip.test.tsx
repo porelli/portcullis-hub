@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,8 +10,15 @@ import { renderEditor, serveEditors } from '../../test/editor-render';
 import { AXE_RULES } from '../../test/test-render';
 import { IMPERSONATING, makeSession } from '../../../../packages/ui/test/session-fixture';
 
+beforeEach(() => {
+  // Now is the fixtures' day: short dates drop the year only in now's year,
+  // so the real clock must not decide.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+});
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 

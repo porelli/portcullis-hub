@@ -826,20 +826,26 @@ func TestHostTLSNewKeyRestartsTheAdminView(t *testing.T) {
 			}
 		}
 		f.h.mu.Unlock()
+		f.h.Wait() // Init's background VPN check can queue a restart too
 		seq := f.h.owedSeqOf(mailProviderID)
 		f.h.HostMailTLS(context.Background(), []string{a}, na) // no provider API here: 503 after recording
+		// The queued delivery runs in the background and bumps the owed
+		// sequence too: drain it after each call, before the sequence is
+		// read or compared, so only what that call queued counts.
+		f.h.Wait()
 		if got := f.h.owedSeqOf(mailProviderID) > seq; got != c.want {
 			t.Fatalf("%s: the first posted key owed a restart: %v, want %v", c.name, got, c.want)
 		}
 		seq = f.h.owedSeqOf(mailProviderID)
 		f.h.HostMailTLS(context.Background(), []string{a}, na)
+		f.h.Wait()
 		if f.h.owedSeqOf(mailProviderID) != seq {
 			t.Fatalf("%s: the same SPKIs again owed a restart", c.name)
 		}
 		f.h.HostMailTLS(context.Background(), []string{b, a}, na)
+		f.h.Wait()
 		if got := f.h.owedSeqOf(mailProviderID) > seq; got != c.want {
 			t.Fatalf("%s: a new key owed a restart: %v, want %v", c.name, got, c.want)
 		}
-		f.h.Wait()
 	}
 }

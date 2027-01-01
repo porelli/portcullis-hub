@@ -775,10 +775,14 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	if err := h.removeSecrets(id); err != nil {
 		return fmt.Errorf("removing the settings store of %s: %w", id, err)
 	}
+	// Accepted gap: from here until the operation's final record, a few ms,
+	// host care's running operations don't list this delete. The containers
+	// and volumes are gone and the instance is saved as "deleting".
 	h.opsMu.Lock()
 	delete(h.ops, id)
 	delete(h.hostsOps, id)
 	h.opsMu.Unlock()
+	h.notifyHostCareOps()
 	h.mu.Lock()
 	h.st.SetEnabled(id, false)
 	delete(h.st.Instances, id)
@@ -810,15 +814,19 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 		h.vpnrt.mu.Unlock()
 		h.vpnChanged()
 	}
-	if saveErr != nil {
-		return fmt.Errorf("saving state.yaml: %w", saveErr)
-	}
+	// The instance is gone from memory whatever the save did: the
+	// published files narrow first (a failed save never keeps its hosts,
+	// gate resources or relay token published).
 	if err := h.WritePolicy(); err != nil {
 		res.Warnings = append(res.Warnings, "the policy file write failed (it is retried with the next change): "+err.Error())
 	}
 	// Its relay token is gone: link.json drops it (review B2-M5).
-	if err := h.publishLink(); err != nil {
-		return err
+	linkErr := h.publishLink()
+	if saveErr != nil {
+		return errors.Join(fmt.Errorf("saving state.yaml: %w", saveErr), linkErr)
+	}
+	if linkErr != nil {
+		return linkErr
 	}
 	p.Done(StepFiles)
 	h.TriggerReconcile()

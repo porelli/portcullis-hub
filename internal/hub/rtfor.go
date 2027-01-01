@@ -50,6 +50,9 @@ func (h *Hub) reg() *serverRegistry {
 // revoked entry is terminal (review B-M1): only nil (the server's
 // removal) replaces it; anything else is refused (false).
 func (h *Hub) setServer(id string, s *serverRT) bool {
+	if s == nil {
+		h.forgetHostCareWorker(id)
+	}
 	r := h.reg()
 	r.mu.Lock()
 	defer r.mu.Unlock()

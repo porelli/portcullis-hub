@@ -73,6 +73,7 @@ var externalWriters = map[string]string{
 	"cmd/hub/db.go:dbMain":                              "`hub db core-postgres`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/ha.go:haMaintenanceMain":                   "`hub ha maintenance`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/ha.go:haDBHoldMain":                        "`hub ha db-hold`, its own process: a client of the host control socket (LeaderGate)",
+	"cmd/hub/hostcare.go:hostCareCall":                  "`hub hostcare …`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/gate.go:realGateDeps":                      "`hub descheduler-gate`, its own process in the rebalancer's pod (never the Hub server): execs the descheduler (core ruling R36-21)",
 }
 

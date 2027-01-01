@@ -398,9 +398,14 @@ for (const theme of ['dark', 'light'] as const) {
       await settle(page);
       await off.getByRole('link', { name: 'Open Settings → SSH' }).click();
       await page.waitForURL(`${HUB_URL}settings/?section=ssh`);
-      // Wait for the Settings → SSH card to finish loading before the test ends.
       const settings = page.locator('#ssh-settings-root');
       await expect(settings.getByText('SSH access is off')).toBeVisible();
+      // The card shows the read cached on the Access page, and a read of
+      // GET /api/ssh/settings starts right after (CI traces: 12 ms after
+      // this check). The test must not end while the 'off' route handler
+      // awaits its fetch: closing the context disposes the response
+      // ("apiResponse.json: Response has been disposed").
+      await settle(page);
     });
 
     test('long ids on the phone', async ({ page }) => {
@@ -472,6 +477,11 @@ for (const theme of ['dark', 'light'] as const) {
       await expectReadOnly(page.locator('[data-access-actions]').getByRole('button', { name: 'New grant…' }));
       await body(page, 'grants').getByRole('button', { name: 'Edit web-admins…' }).click();
       const sheet = page.locator('[data-ssh-grant-form]');
+      // The Hub's check (web-admins has full sudo) answers first: its note
+      // and the typed field go in above the buttons and move Preview down,
+      // so a click sent before it can land where Preview no longer is.
+      await expect(sheet.locator('[data-ssh-privileged]')).toBeVisible();
+      await expect(sheet.locator('[data-ssh-confirm]')).toBeVisible();
       await sheet.getByRole('button', { name: 'Preview' }).click();
       await expect(sheet.locator('[data-ssh-preview]')).toContainText('Who could reach what with this grant');
       await expectReadOnly(sheet.getByRole('button', { name: 'Save', exact: true }));

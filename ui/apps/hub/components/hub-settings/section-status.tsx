@@ -34,13 +34,18 @@ export function SectionStatusLine() {
   );
 }
 
-/** Sets the header's status line while the calling section is mounted. */
+/**
+ * Sets the header's status line while the calling section is mounted.
+ * Layout effects: the line changes in the same commit as the section, so
+ * it never reads "Loading…" beside a loaded body (a passive effect runs
+ * after the paint when a read lands, and the line lagged a frame).
+ */
 export function useSectionStatus(text: string | undefined): void {
   const set = React.useContext(SetContext);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     set?.(text);
   }, [set, text]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!set) return;
     return () => set(undefined);
   }, [set]);

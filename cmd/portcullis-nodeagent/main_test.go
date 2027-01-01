@@ -20,6 +20,14 @@ func TestMainUsage(t *testing.T) {
 		{[]string{"serve", "--probes-only", "--root", "relative"}, 2, "usage"},
 		{[]string{"serve", "--root", "/x", "--probes-only"}, 2, "usage"},
 		{[]string{"serve", "--bogus"}, 2, "usage"},
+		{[]string{"hostcare"}, 2, "usage"},
+		{[]string{"hostcare", "nope"}, 2, "usage"},
+		{[]string{"hostcare", "state", "x"}, 2, "usage"},
+		{[]string{"hostcare", "disable", "--force"}, 2, "usage"},
+		{[]string{"hostcare", "enable", "--bogus"}, 2, "usage"},
+		{[]string{"hostcare", "enable", "--binary-file"}, 2, "usage"},
+		{[]string{"hostcare", "enable", "--config-stdin", "--config-stdin"}, 2, "usage"},
+		{[]string{"hostcare", "enable", "--binary-file", "/a", "--binary-file", "/b"}, 2, "usage"},
 		// No state under the root: refused before any listener.
 		{[]string{"serve", "--probes-only", "--root", "/nonexistent-nodeagent-root"}, 1, "hasn't joined a cluster"},
 	} {

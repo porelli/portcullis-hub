@@ -1,29 +1,24 @@
-import type { NavCounts } from '@portcullis/api';
+import type { AttentionItem, NavCounts } from '@portcullis/api';
 import type { NavBadge } from '@portcullis/ui';
 
 /**
- * backupsNavBadges: the amber Backups count in the sidebar.
- * Returns undefined when n?.backups is null (the caller can't read Backups)
- * or backups_error is set (the core status couldn't be read: its flags are
- * unknown, not false). Otherwise returns [{key:'backups', tone:'warn', count, label}], where:
- * - count = (core_stale || core_overdue ? 1 : 0) + skipped_schedules
- * - label joins its parts with "; ": "the core backup is stale" / "the core backup is overdue" / "<n> scheduled run(s) skipped"
+ * The Backups attention items (GET /api/nav-counts' backups.items,
+ * hub.BackupsAttention): the badge counts them and the Backups page lists
+ * them (<AttentionList>), from the same read. [] when Backups can't be read.
+ */
+export function backupsItems(n?: NavCounts): AttentionItem[] {
+  const items = n?.backups?.items;
+  return Array.isArray(items) ? items : [];
+}
+
+/**
+ * backupsNavBadges: the amber Backups count in the sidebar: one per item
+ * the Backups page lists, its label their titles joined with " ". No badge
+ * (undefined) when the caller can't read Backups; a count of 0 renders
+ * nothing.
  */
 export function backupsNavBadges(n?: NavCounts): NavBadge[] | undefined {
-  if (!n?.backups || n.backups_error) return undefined;
-
-  const { core_stale, core_overdue, skipped_schedules } = n.backups;
-
-  const count = (core_stale || core_overdue ? 1 : 0) + skipped_schedules;
-
-  const parts: string[] = [];
-  if (core_stale) parts.push('the core backup is stale');
-  if (core_overdue) parts.push('the core backup is overdue');
-  if (skipped_schedules > 0) {
-    const plural = skipped_schedules === 1 ? 'run' : 'runs';
-    parts.push(`${skipped_schedules} scheduled ${plural} skipped`);
-  }
-  const label = parts.join('; ');
-
-  return [{ key: 'backups', tone: 'warn', count, label }];
+  if (!n?.backups) return undefined;
+  const items = backupsItems(n);
+  return [{ key: 'backups', tone: 'warn', count: items.length, label: items.map((i) => i.title).join(' ') }];
 }

@@ -92,6 +92,9 @@ func newDirFixture(t *testing.T, adjust func(*directory.Service)) (*Server, *lld
 		Audit:   &directory.AuditLog{Path: filepath.Join(data, "audit.jsonl")},
 		Apps:    h.DirectoryApps,
 	}}
+	// Edits the tests make behind the Hub's back are read at once, not
+	// after the shared recent read's 5 s window.
+	ll.OnEdit = s.Directory.Invalidate
 	if adjust != nil {
 		adjust(s.Directory)
 	}

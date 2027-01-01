@@ -236,6 +236,11 @@ for (const theme of ['dark', 'light'] as const) {
       // axe on the dialog at rest (the pointer off the button it clicked).
       await page.mouse.move(0, 0);
       await expectNoA11yViolations(page);
+      // GET /api/updates can be read again after the last check (CI trace:
+      // 33 ms after axe ended and closed its helper page). The
+      // test must not end while the list's route handler awaits its fetch:
+      // closing the context disposes the response.
+      await settle(page);
     });
 
     test('batch running', async ({ page }) => {

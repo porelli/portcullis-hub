@@ -6,17 +6,19 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/prometheus/common/expfmt"
 	"golang.org/x/sys/unix"
 
 	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/e2etest"
+	"github.com/portcullis/hub/internal/hostcare"
 	rt "github.com/portcullis/hub/internal/runtime"
 )
 
@@ -188,9 +190,29 @@ func (c unhealthyCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
+// handleMetrics is GET /v1/metrics: the agent's registry in the text
+// format, then host care's portcullis_host_* families rendered from
+// <data>/hostcare/status.json (§21.10, without a server label: link's
+// fetch adds server=<id>). While the status is missing or unreadable no
+// host family is written, never stale or partial numbers.
 func (a *Agent) handleMetrics(w http.ResponseWriter, r *http.Request) {
-	a.metricsOnce.Do(func() {
-		a.metrics = promhttp.HandlerFor(a.registry(), promhttp.HandlerOpts{})
-	})
-	a.metrics.ServeHTTP(w, r)
+	a.metricsOnce.Do(func() { a.metrics = a.registry() })
+	mfs, err := a.metrics.Gather()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "the metrics can't be gathered")
+		return
+	}
+	var buf bytes.Buffer
+	for _, mf := range mfs {
+		if _, err := expfmt.MetricFamilyToText(&buf, mf); err != nil {
+			writeError(w, http.StatusInternalServerError, "the metrics can't be written")
+			return
+		}
+	}
+	if _, st, err := readHostCareStatus(filepath.Join(a.cfg.DataDir, "hostcare")); err == nil {
+		buf.Write(hostcare.RenderMetrics(st, ""))
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(buf.Bytes())
 }

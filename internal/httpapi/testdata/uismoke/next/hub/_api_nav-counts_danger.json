@@ -1,16 +1,119 @@
 {
-  "backups": { "core_stale": true, "core_overdue": false, "skipped_schedules": 1 },
-  "doctor": { "problems": 1, "warnings": 3 },
+  "backups": {
+    "core_stale": true,
+    "core_overdue": false,
+    "skipped_schedules": 1,
+    "items": [
+      {
+        "key": "core_backup",
+        "tone": "warn",
+        "title": "The last offsite core backup is more than 26 hours old.",
+        "action": "Run ./portcullis backup on the server, and check its timer: ./portcullis backup schedule --systemd.",
+        "href": "/backups/?section=core",
+        "link": "Open the core backup",
+        "at": "2026-12-20T01:41:00Z"
+      },
+      {
+        "key": "schedule_skipped:nas-2",
+        "tone": "warn",
+        "title": "nas-2's scheduled instance backups are skipped: the server is unreachable.",
+        "action": "Bring the server back, or change its schedule.",
+        "href": "/settings/?section=servers",
+        "link": "Open Settings → Servers",
+        "at": "2026-12-27T03:00:00Z"
+      }
+    ]
+  },
+  "doctor": {
+    "problems": 1,
+    "warnings": 3
+  },
   "settings": {
     "tabs": {
-      "signin": { "count": 0, "tone": "", "reasons": [] },
-      "network": { "count": 1, "tone": "warn", "reasons": ["1 domain needs attention"] },
-      "storage": { "count": 0, "tone": "", "reasons": [] },
-      "mail": { "count": 1, "tone": "warn", "reasons": ["a void of the mail passwords is owed"] },
-      "ai": { "count": 0, "tone": "", "reasons": [] },
-      "servers": { "count": 1, "tone": "danger", "reasons": ["1 server offline"] },
-      "ssh": { "count": 0, "tone": "", "reasons": [] },
-      "sources": { "count": 0, "tone": "", "reasons": [] }
+      "signin": {
+        "count": 0,
+        "tone": "",
+        "reasons": [],
+        "items": []
+      },
+      "network": {
+        "count": 1,
+        "tone": "warn",
+        "reasons": [
+          "1 domain needs attention"
+        ],
+        "items": [
+          {
+            "key": "domain:team-b.example.org",
+            "tone": "warn",
+            "title": "team-b.example.org isn't ready (dns pending).",
+            "action": "Open it under Domains on the Network tab to see what it waits for.",
+            "href": "/settings/?section=network",
+            "link": "Open Settings → Network",
+            "at": null
+          }
+        ]
+      },
+      "storage": {
+        "count": 0,
+        "tone": "",
+        "reasons": [],
+        "items": []
+      },
+      "mail": {
+        "count": 1,
+        "tone": "warn",
+        "reasons": [
+          "a void of the mail passwords is owed"
+        ],
+        "items": [
+          {
+            "key": "mail_void",
+            "tone": "warn",
+            "title": "A void of every mail password is owed.",
+            "action": "Press Retry on the Mail tab's Mail server card.",
+            "href": "/settings/?section=mail",
+            "link": "Open Settings → Mail",
+            "at": null
+          }
+        ]
+      },
+      "ai": {
+        "count": 0,
+        "tone": "",
+        "reasons": [],
+        "items": []
+      },
+      "servers": {
+        "count": 1,
+        "tone": "danger",
+        "reasons": [
+          "1 server offline"
+        ],
+        "items": [
+          {
+            "key": "server_offline:nas-2",
+            "tone": "danger",
+            "title": "nas-2 is offline.",
+            "action": "Check that the server is up and its agent runs (./portcullis worker status on it).",
+            "href": "/settings/?section=servers",
+            "link": "Open Settings → Servers",
+            "at": null
+          }
+        ]
+      },
+      "ssh": {
+        "count": 0,
+        "tone": "",
+        "reasons": [],
+        "items": []
+      },
+      "sources": {
+        "count": 0,
+        "tone": "",
+        "reasons": [],
+        "items": []
+      }
     },
     "count": 3,
     "tone": "danger"

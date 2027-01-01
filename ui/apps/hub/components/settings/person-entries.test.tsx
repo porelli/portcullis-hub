@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
 import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +11,15 @@ import { renderEditor, serveEditors } from '../../test/editor-render';
 import { AXE_RULES } from '../../test/test-render';
 import { IMPERSONATING, json, makeSession } from '../../../../packages/ui/test/session-fixture';
 
+const oldTZ = process.env.TZ;
+beforeEach(() => {
+  // "entered, 3 Dec 2026" is the browser's day (dayDate): the browser is
+  // in UTC here, whatever the runner's zone (10:00Z is 4 Dec in UTC+14).
+  process.env.TZ = 'UTC';
+});
 afterEach(() => {
+  if (oldTZ === undefined) delete process.env.TZ;
+  else process.env.TZ = oldTZ;
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
