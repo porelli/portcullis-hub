@@ -68,7 +68,9 @@ export function RuleEditor({
   const problem = mode === 'text' ? (text.trim() ? '' : 'the rule is empty') : T.incomplete(tree);
   const bodyKey = JSON.stringify(body);
 
-  React.useEffect(() => {
+  // A layout effect: the parent's copy (Save's hasError) changes in the same
+  // commit as the error it reflects, never a task later.
+  React.useLayoutEffect(() => {
     const t = mode === 'text' ? text : asText.key === bodyKey ? asText.text : '';
     onState?.({ body: JSON.parse(bodyKey) as RuleBody, problem, hasError: !!err, text: t });
   }, [bodyKey, problem, err, onState, mode, text, asText]);
@@ -99,7 +101,9 @@ export function RuleEditor({
         const re = ruleErrorOf(e);
         if (re) {
           setPreview({ kind: 'none' });
-          setErr(re);
+          // An edit clears the error, so one already set is newer than this
+          // check (a switch's refusal, a save's): it stays.
+          setErr((cur) => cur ?? re);
         } else setPreview({ kind: 'failed', message: errText(e) });
       }
     }, 300);
