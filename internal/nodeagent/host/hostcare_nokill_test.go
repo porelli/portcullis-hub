@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -399,7 +400,8 @@ func TestHostCareProgressBeforeWaitEnds(t *testing.T) {
 
 // A call whose ctx ended before systemd-run started runs nothing and
 // doesn't claim a background run: exit 1, "interrupted: nothing was run".
-// Through enable: nothing ran, no cleanup (the node reads incomplete).
+// Through enable: nothing ran, so the enable cleans up (R66: the node
+// reads off, not incomplete).
 func TestHostCareCallInterruptedBeforeStart(t *testing.T) {
 	r := newHCRig(t)
 	rec := &unitRec{}
@@ -429,8 +431,78 @@ func TestHostCareCallInterruptedBeforeStart(t *testing.T) {
 	if code != 1 || !strings.Contains(b.String(), msgNothingRun) || strings.Contains(b.String(), msgBackground) {
 		t.Fatalf("enable: %d %q", code, b.String())
 	}
-	if r.hc.subs() != nil || stopped(r.hc.units()) || !r.exists(HostCareBinary) || !r.exists(hcConfig) || !r.exists(HostCareDir) || r.state() != HostCareIncomplete {
+	// R66: nothing ran, so the enable removed its own files: off.
+	if r.hc.subs() != nil || stopped(r.hc.units()) || !r.gone() || r.state() != HostCareOff {
 		t.Fatalf("calls %q units %q state %s", r.hc.subs(), r.hc.units(), r.state())
+	}
+}
+
+// startFailRunner is a Runner whose systemd-run never starts once ctx has
+// ended (as ExecRunner's Start: a *StartError); the state read answers
+// inactive and cancels ctx first (the Ctrl-C lands between hcUnitCall's
+// ctx check and Start).
+type startFailRunner struct {
+	cancel func()
+	calls  []string
+}
+
+func (s *startFailRunner) Run(ctx context.Context, c Cmd) ([]byte, error) {
+	s.calls = append(s.calls, c.Name+" "+strings.Join(c.Args, " "))
+	if c.Name == "systemctl" {
+		return []byte("inactive\n"), nil
+	}
+	s.cancel()
+	<-ctx.Done()
+	return nil, &StartError{Name: "systemd-run", Err: ctx.Err()}
+}
+
+// The ctx check / Start race: a Start that failed because ctx ended is
+// nothing run (1, msgNothingRun), never a background run; a client that
+// started and was killed stays background (6). ExecRunner reports a Start
+// on an ended ctx as *StartError, a kill after Start as an *ExitError.
+func TestHostCareStartRaceIsNothingRun(t *testing.T) {
+	r := newHCRig(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sf := &startFailRunner{cancel: cancel}
+	r.a.cfg.Run = sf
+	// The ctx check passes (ctx live); the runner cancels it, then Start fails.
+	out, code := r.a.hcCmd(ctx, "run")
+	if code != 1 || string(out) != msgNothingRun+"\n" {
+		t.Fatalf("%d %q %q", code, out, sf.calls)
+	}
+	// The real runner: Start on an ended ctx is a *StartError, a kill
+	// after Start is not.
+	dead, stop := context.WithCancel(context.Background())
+	stop()
+	var se *StartError
+	if _, err := (ExecRunner{}).Run(dead, Cmd{Name: "/bin/sh", Args: []string{"-c", "exit 0"}}); !errors.As(err, &se) {
+		t.Fatalf("Start on an ended ctx: %T %v", err, err)
+	}
+	short, stop2 := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer stop2()
+	if _, err := (ExecRunner{}).Run(short, Cmd{Name: "/bin/sh", Args: []string{"-c", "exec sleep 5"}}); errors.As(err, &se) {
+		t.Fatalf("a killed client reported as never started: %v", err)
+	}
+}
+
+// A Ctrl-C during enable's wait for a running round: exit 1, "enable
+// interrupted: nothing was changed" (not the round's busy 6).
+func TestHostCareEnableInterruptedLockWait(t *testing.T) {
+	r := newHCRig(t)
+	r.a.cfg.HostCare.LockWait = 10 * time.Second
+	rel, err := r.a.hcLock(context.Background(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rel()
+	snap := r.snapshot()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	var b strings.Builder
+	code := r.a.HostCareEnable(ctx, EnableOptions{}, &b)
+	if code != 1 || !strings.Contains(b.String(), msgEnableInterrupted) || strings.Contains(b.String(), msgRoundRunning) || r.snapshot() != snap || r.nodeadm.paths() != nil {
+		t.Fatalf("%d %q %v", code, b.String(), r.nodeadm.paths())
 	}
 }
 
@@ -504,8 +576,11 @@ func TestHostCareRoundDuringDisableWaitStartsNoRun(t *testing.T) {
 	go func() { done <- r.a.HostCareDisable(context.Background(), DisableOptions{}, &out) }()
 	waitFor(t, "the wait", func() bool { return countOf(r.hc.units(), "show") >= 2 })
 	r.round()
-	if r.hc.ran("run") != 0 {
-		t.Fatalf("a round ran hostcare during the wait: %q", r.hc.subs())
+	// The round bailed at hcLock: no nodeadm contact at all (a round that
+	// got the lock GETs /v1/hostcare first), so the "no run" isn't just
+	// the unit's busy 6.
+	if r.hc.ran("run") != 0 || r.nodeadm.paths() != nil {
+		t.Fatalf("a round got past the lock during the wait: %q %v", r.hc.subs(), r.nodeadm.paths())
 	}
 	if code := <-done; code != 0 || r.hc.ran("run") != 0 || stopped(r.hc.units()) {
 		t.Fatalf("disable: %d %q, calls %q", code, out.String(), r.hc.subs())

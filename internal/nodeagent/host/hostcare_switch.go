@@ -51,6 +51,10 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		progress(fmt.Sprintf("waiting for the running host-care round to finish (at most %d s)", secsUp(a.cfg.HostCare.LockWait)))
 		rel, err = a.hcLock(ctx, a.cfg.HostCare.LockWait)
 	}
+	if err != nil && ctx.Err() != nil {
+		say(msgEnableInterrupted)
+		return 1
+	}
 	if err != nil {
 		say(err.Error())
 		if err.Error() == msgRoundRunning {
@@ -159,11 +163,11 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		return 6
 	}
 	if res.interrupted {
-		// Interrupted before `hostcare enable` started: nothing ran, and
-		// the enable stops as it is (no cleanup: the node reads
-		// incomplete, a disable finishes it).
+		// R66: interrupted before `hostcare enable` started: nothing ran,
+		// so the enable's own files are removed (the node reads off, not
+		// incomplete). cleanup needs no ctx (local removals only).
 		say(string(trimNL(res.out)))
-		say(msgIncomplete)
+		cleanup()
 		return 1
 	}
 	if outb, code := res.out, res.code; code != 0 {

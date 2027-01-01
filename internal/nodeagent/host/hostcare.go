@@ -73,6 +73,7 @@ const (
 	msgNoticePending      = "nodeadm didn't take the local-off notice: it is pending, and the nodeagent sends it again"
 	msgDisableInterrupted = "disable interrupted: nothing was changed"
 	msgNothingRun         = "interrupted: nothing was run"
+	msgEnableInterrupted  = "enable interrupted: nothing was changed"
 	msgBackground         = "the host-care run continues in the background; check with sudo " + AgentBinary + " hostcare state"
 )
 
@@ -309,11 +310,13 @@ var hcRunFailPrefixes = []string{"Failed to start transient service unit", "Fail
 // runs; anything else or an unreadable state runs nothing (exit 1).
 // `systemd-run --wait` exits with the unit's exit code (6 busy comes
 // through); its "already exists" refusal is 6 too. nodeagent never stops
-// or kills the unit (R19, R64): when the wait ends early (past
-// CallTimeout, a CLI's Ctrl-C, the service's shutdown) only the
-// systemd-run client is killed (SIGKILL, ExecRunner), the unit runs on in
-// the background and the call is busy (exit 6, msgBackground); the next
-// call sees the unit through its ActiveState (busy, 6).
+// or kills the unit (R19, R64): only the systemd-run client is ever
+// killed — by nodeagent (SIGKILL, ExecRunner) past CallTimeout or on a
+// CLI's Ctrl-C, or by systemd's stop of the nodeagent service — and
+// either way the unit lives on in its own cgroup. The call is then busy
+// (exit 6, msgBackground); the next call sees the unit through its
+// ActiveState (busy, 6). A ctx that ended before systemd-run started is
+// exit 1, msgNothingRun (nothing ran).
 func (a *Agent) hcCmd(ctx context.Context, args ...string) ([]byte, int) {
 	r := a.hcUnitCall(ctx, nil, args...)
 	return r.out, r.code
@@ -330,7 +333,8 @@ func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]by
 // msgBackground). A caller that changes the host after a call (enable's
 // cleanup, disable's config removal) leaves everything as it is then.
 // interrupted: ctx had ended before systemd-run started (code 1, out
-// msgNothingRun): nothing ran; enable leaves its files as they are.
+// msgNothingRun, or the client's Start failed with ctx ended): nothing
+// ran; enable removes its own files (R66).
 type hcResult struct {
 	out         []byte
 	code        int
@@ -361,8 +365,17 @@ func (a *Agent) hcUnitCall(ctx context.Context, stdin []byte, args ...string) hc
 	argv := append([]string{"--wait", "--pipe", "--collect", "--quiet", "--unit=" + hcUnit, "--", a.fs.p(HostCareBinary)}, args...)
 	out, err := a.cfg.Run.Run(cctx, Cmd{Name: "systemd-run", Args: argv, Stdin: stdin})
 	if cctx.Err() != nil {
-		// R64: the wait ended, whatever err says (a run that finished just
-		// then is busy too: fail closed). The unit is never stopped.
+		// The ctx ended between the check above and Start: systemd-run
+		// never started (ExecRunner's *StartError, only from a failed
+		// Start), so no unit exists and nothing runs on.
+		var se *StartError
+		if errors.As(err, &se) {
+			a.log.Warn("host care: interrupted before hostcare started: nothing was run", "sub", args[0])
+			return hcResult{out: []byte(msgNothingRun + "\n"), code: 1, interrupted: true}
+		}
+		// R64: the wait ended once the client had started, whatever err
+		// says (a run that finished just then is busy too: fail closed).
+		// The unit is never stopped.
 		a.log.Warn("host care: stopped waiting for hostcare: its unit runs on in the background (never stopped)",
 			"sub", args[0], "timeout", errors.Is(context.Cause(cctx), errHCCallTimeout))
 		return hcResult{out: []byte(msgBackground + "\n"), code: 6, background: true}
