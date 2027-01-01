@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/portcullis/hub/internal/hostcare"
 )
@@ -25,7 +26,6 @@ type EnableOptions struct {
 // HostCareEnable is `nodeagent hostcare enable`: host care turned on from
 // off (on: "already on", exit 0; incomplete: exit 1; nothing changed).
 func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writer) int {
-	ctx = withHostCareCLI(ctx) // Ctrl-C stops the unit it started (R19)
 	say := func(s string) { fmt.Fprintln(out, s) }
 	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
 	if err != nil {
@@ -121,8 +121,15 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		cleanup()
 		return 1
 	}
-	outb, code := a.hcCmd(ctx, "enable")
-	if code != 0 {
+	res := a.hcUnitCall(ctx, nil, "enable")
+	if res.background {
+		// R64: `hostcare enable` runs on (a Ctrl-C, CallTimeout): nothing is
+		// removed under it. The state then reads on or incomplete (a
+		// later disable, or the loop, finishes an incomplete node).
+		say(string(trimNL(res.out)))
+		return 6
+	}
+	if outb, code := res.out, res.code; code != 0 {
 		if code == 6 {
 			say(msgHostcareBusy)
 		} else if len(outb) > 0 {
@@ -135,7 +142,14 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 	// in nodeadm). A run that fails leaves host care on (the loop goes on).
 	now := a.cfg.Now()
 	a.hcWriteInputs(ans, now)
-	if outb, code := a.hcCmd(ctx, "run"); code != 0 {
+	if res := a.hcUnitCall(ctx, nil, "run"); res.code != 0 {
+		outb, code := res.out, res.code
+		if res.background {
+			// R64: the first run goes on; host care is on, the call busy.
+			say(string(trimNL(outb)))
+			say("host care is on")
+			return 6
+		}
 		if code == 6 {
 			say(msgHostcareBusy + " (host care is on; the nodeagent runs it again)")
 			say("host care is on")
@@ -187,17 +201,19 @@ func checkConfigStdin(b []byte, st State) error {
 
 // HostCareDisable is `nodeagent hostcare disable`: the disable procedure,
 // then (step 6 done, state.json readable) the window ended and the
-// local-off notice sent.
+// local-off notice sent. R58 (core #282's rule for `host disable`): a
+// running host-care run is never stopped. The disable takes the host-care
+// lock (a running round waited for) and then waits for the hostcare unit
+// to be idle, both within DisableWait; past it (exit 6), on Ctrl-C or on a
+// unit state it can't read (exit 1) it refuses with nothing changed.
+// nodeagent stops nothing while it waits (the lock keeps rounds out), so
+// nothing needs putting back.
 func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
-	ctx = withHostCareCLI(ctx) // Ctrl-C stops the unit it started (R19)
 	say := func(s string) { fmt.Fprintln(out, s) }
-	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
-	if err != nil {
-		say(err.Error())
-		if err.Error() == msgRoundRunning {
-			return 6
-		}
-		return 1
+	deadline := time.Now().Add(a.cfg.HostCare.DisableWait)
+	rel, code := a.hcDisableLock(ctx, deadline, say)
+	if rel == nil {
+		return code
 	}
 	defer rel()
 	_, serr := a.readNodeState()
@@ -208,6 +224,9 @@ func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
 			say(msgAlreadyOff)
 			return 0
 		}
+	}
+	if code := a.hcDisableWaitIdle(ctx, deadline, say); code != 0 {
+		return code
 	}
 	r := a.hcDisable(ctx, haveState, say)
 	if !r.done {
@@ -223,6 +242,79 @@ func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
 	}
 	say("host care is off")
 	return r.code
+}
+
+// disableWaitSecs is DisableWait in whole seconds (rounded up), for the
+// messages.
+func (a *Agent) disableWaitSecs() int {
+	return int((a.cfg.HostCare.DisableWait + time.Second - 1) / time.Second)
+}
+
+// disableStillGoing is the refusal past DisableWait (core #282's wording).
+func (a *Agent) disableStillGoing(what string) string {
+	return fmt.Sprintf("a host-care run is still going (%s) after %d s: nothing was changed; wait for it to finish (journalctl -u %s) and run sudo %s hostcare disable again",
+		what, a.disableWaitSecs(), hcUnit, AgentBinary)
+}
+
+// hcDisableLock takes the host-care lock for a disable, waiting for a
+// running round until deadline: the release, or nil and the exit code
+// (6 past the bound, 1 interrupted or a lock error; nothing changed).
+func (a *Agent) hcDisableLock(ctx context.Context, deadline time.Time, say func(string)) (func(), int) {
+	rel, err := a.hcLock(ctx, 0)
+	if err == nil {
+		return rel, 0
+	}
+	if err.Error() != msgRoundRunning {
+		say(err.Error())
+		return nil, 1
+	}
+	say(fmt.Sprintf("waiting for the running host-care round to finish (at most %d s; a run is never stopped mid-way)", a.disableWaitSecs()))
+	rel, err = a.hcLock(ctx, time.Until(deadline))
+	switch {
+	case err == nil:
+		return rel, 0
+	case ctx.Err() != nil:
+		say(msgDisableInterrupted)
+		return nil, 1
+	case err.Error() != msgRoundRunning:
+		say(err.Error())
+		return nil, 1
+	}
+	say(a.disableStillGoing("a host-care round"))
+	return nil, 6
+}
+
+// hcDisableWaitIdle waits until the hostcare unit is idle (inactive or
+// failed), polling every DisablePoll until deadline; the unit is never
+// stopped. 0 idle; 6 past the bound; 1 interrupted or an unreadable
+// state (never taken for idle). Nothing is changed on any of them.
+func (a *Agent) hcDisableWaitIdle(ctx context.Context, deadline time.Time, say func(string)) int {
+	said := false
+	for {
+		switch st := a.hcUnitState(); {
+		case st == "inactive" || st == "failed":
+			return 0
+		case hcUnitBusy[st]:
+		default:
+			say("the state of " + hcUnit + ".service is unreadable: nothing was changed; run sudo " + AgentBinary + " hostcare disable again")
+			return 1
+		}
+		if !said {
+			say(fmt.Sprintf("waiting for the running %s.service to finish (at most %d s; a run is never stopped mid-way)", hcUnit, a.disableWaitSecs()))
+			said = true
+		}
+		left := time.Until(deadline)
+		if left <= 0 {
+			say(a.disableStillGoing(hcUnit + ".service"))
+			return 6
+		}
+		select {
+		case <-ctx.Done():
+			say(msgDisableInterrupted)
+			return 1
+		case <-time.After(min(left, a.cfg.HostCare.DisablePoll)):
+		}
+	}
 }
 
 // makeHostCareDir creates HostCareDir (0700; the nodeagent's state dir

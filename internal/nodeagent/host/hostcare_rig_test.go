@@ -243,9 +243,10 @@ type fakeHC struct {
 	hook func(sub string)
 	// unit lists the unit calls in order: systemctl's verb ("show" for
 	// the ActiveState read), or "run" for a systemd-run; unitState is what
-	// the read answers ("" = inactive).
+	// the read answers ("" = inactive), after unitSeq's states in turn.
 	unit      []string
 	unitState string
+	unitSeq   []string
 }
 
 func (h *fakeHC) units() []string {
@@ -268,6 +269,9 @@ func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
 		h.mu.Lock()
 		h.unit = append(h.unit, "show")
 		st := h.unitState
+		if len(h.unitSeq) > 0 {
+			st, h.unitSeq = h.unitSeq[0], h.unitSeq[1:]
+		}
 		h.mu.Unlock()
 		if st == "" {
 			st = "inactive"
@@ -435,6 +439,8 @@ func newHCRig(t *testing.T) *hcRig {
 	os.WriteFile(r.mountinfo, []byte("22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n"), 0o600)
 	r.a.cfg.HostCare.Mountinfo = r.mountinfo
 	r.a.cfg.HostCare.LockWait = 2 * time.Second
+	r.a.cfg.HostCare.DisableWait = 300 * time.Millisecond
+	r.a.cfg.HostCare.DisablePoll = 10 * time.Millisecond
 	r.a.cfg.HostCare.BootWait = 300 * time.Millisecond
 	r.a.cfg.HostCare.BootPoll = 20 * time.Millisecond
 	r.hc = &fakeHC{r: r, next: r.run}

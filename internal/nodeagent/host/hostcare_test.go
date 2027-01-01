@@ -394,7 +394,8 @@ func TestHostCareLoopRoundHoldsLockLocalWaits(t *testing.T) {
 	if code != 6 || strings.TrimSpace(out) != msgRoundRunning || !r.gone() || r.nodeadm.paths() != nil {
 		t.Fatalf("enable past the wait: %d %q", code, out)
 	}
-	if code, out := r.disable(); code != 6 || strings.TrimSpace(out) != msgRoundRunning {
+	// Disable waits DisableWait (R58), then refuses with nothing changed.
+	if code, out := r.disable(); code != 6 || !strings.Contains(out, "a host-care run is still going (a host-care round)") || !strings.Contains(out, "nothing was changed") {
 		t.Fatalf("disable past the wait: %d %q", code, out)
 	}
 }
@@ -855,7 +856,7 @@ func TestHostCareActiveLeftoverIsBusy(t *testing.T) {
 		t.Fatalf("the round ran: %v %v", r.hc.subs(), r.nodeadm.paths())
 	}
 	code, out := r.disable()
-	if code != 6 || !strings.Contains(out, msgHostcareBusy) || !r.exists(HostCareDir) || !r.exists(HostCareBinary) {
+	if code != 6 || !strings.Contains(out, "a host-care run is still going") || !strings.Contains(out, "nothing was changed") || !r.exists(HostCareDir) || !r.exists(HostCareBinary) {
 		t.Fatalf("disable: %d %q", code, out)
 	}
 	if slices.Contains(r.hc.units(), "stop") {
@@ -870,69 +871,47 @@ func TestHostCareActiveLeftoverIsBusy(t *testing.T) {
 	}
 }
 
-// R19 N2: the unit is stopped past the per-call timeout and when a CLI
-// enable / disable's own context ends; never when the service's context
-// ends (its shutdown), nor after a call that ended in time.
-func TestHostCareUnitStopOnlyOnTimeoutOrCLI(t *testing.T) {
+// R64 (was R19 N2's stop): whatever ends the wait — the per-call timeout,
+// a CLI's Ctrl-C through the entry point, the service's shutdown —
+// nodeagent issues no systemctl call on the unit but the state read
+// (no stop, no kill), in the hcCmd path and through the CLI alike. The
+// per-call cases are in TestHostCareUnitNeverStopped.
+func TestHostCareUnitNoStopOnTimeoutOrCLI(t *testing.T) {
 	r := newHCRig(t)
-	stops := func(rec *unitRec) int {
-		n := 0
-		for _, s := range rec.argvs() {
-			if s == hcStop {
-				n++
-			}
-		}
-		return n
-	}
-	// The per-call timeout.
-	r.a.cfg.HostCare.CallTimeout = 50 * time.Millisecond
-	rec := &unitRec{block: true}
-	r.a.cfg.Run = rec
-	if _, code := r.a.hcCmd(context.Background(), "run"); code == 0 || stops(rec) != 1 {
-		t.Fatalf("timeout: %d %q", code, rec.argvs())
-	}
-	r.a.cfg.HostCare.CallTimeout = time.Hour
-	// The service's context ends (nodeagent shutting down): left running.
-	rec = &unitRec{block: true}
-	r.a.cfg.Run = rec
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	if _, code := r.a.hcCmd(ctx, "run"); code == 0 || stops(rec) != 0 {
-		t.Fatalf("service shutdown: %d %q", code, rec.argvs())
-	}
-	cancel()
-	// A CLI's own context ends (Ctrl-C): stopped.
-	rec = &unitRec{block: true}
-	r.a.cfg.Run = rec
-	ctx, cancel = context.WithTimeout(withHostCareCLI(context.Background()), 50*time.Millisecond)
-	if _, code := r.a.hcCmd(ctx, "run"); code == 0 || stops(rec) != 1 {
-		t.Fatalf("CLI cancel: %d %q", code, rec.argvs())
-	}
-	cancel()
-	// In time: nothing after it.
-	rec = &unitRec{}
-	r.a.cfg.Run = rec
-	r.a.hcCmd(context.Background(), "run")
-	if stops(rec) != 0 || len(rec.calls) != 2 {
-		t.Fatalf("in time: %q", rec.argvs())
-	}
-	// Through the CLI entry point: Ctrl-C during disable's hostcare
-	// stops the unit.
-	r = newHCRig(t)
 	r.on()
 	gate := make(chan struct{})
+	defer close(gate)
 	r.hc.set(func(h *fakeHC) { h.gate = map[string]chan struct{}{"disable": gate}; h.entered = make(chan string, 4) })
-	ctx, cancel = context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int)
 	go func() { done <- r.a.HostCareDisable(ctx, io.Discard) }()
 	<-r.hc.entered
 	cancel()
-	if code := <-done; code == 0 {
-		t.Fatal("a cancelled disable answered 0")
+	if code := <-done; code != 6 {
+		t.Fatalf("a cancelled disable answered %d", code)
 	}
-	if !slices.Contains(r.hc.units(), "stop") {
-		t.Fatalf("units %q", r.hc.units())
+	for _, u := range r.hc.units() {
+		if u != "show" && u != "run" {
+			t.Fatalf("a unit call other than the state read and systemd-run: %q", r.hc.units())
+		}
 	}
-	close(gate)
+}
+
+// R64: ExecRunner ends a program whose ctx ended with SIGKILL only: a
+// program ignoring TERM, INT and HUP (as a systemd-run client would
+// handle them) still ends at once, long before WaitDelay.
+func TestExecRunnerCancelIsSIGKILL(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := ExecRunner{}.Run(ctx, Cmd{Name: "/bin/sh", Args: []string{"-c", "trap '' TERM INT HUP; exec sleep 30"}})
+	if took := time.Since(start); err == nil || took > 3*time.Second {
+		t.Fatalf("err %v after %v", err, took)
+	}
+	var ee *ExitError
+	if !errors.As(err, &ee) || ee.Code != -1 {
+		t.Fatalf("not killed by a signal: %v", err)
+	}
 }
 
 // R17 / R19: the loop's calls go through the unit, each after its state
