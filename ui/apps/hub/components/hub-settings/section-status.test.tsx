@@ -66,6 +66,44 @@ describe('useSectionStatus', () => {
     expect(line()).toBe('Loading…');
   });
 
+  it('the line changes in the same commit as the section (never Loading… beside its loaded body)', async () => {
+    // A read that lands outside a click (a query's answer): no act(), as in the browser.
+    const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const wasAct = g.IS_REACT_ACT_ENVIRONMENT;
+    let land!: (t: string) => void;
+    const read = new Promise<string>((r) => (land = r));
+    function Loads() {
+      const [text, setText] = React.useState<string | undefined>(undefined);
+      React.useEffect(() => {
+        void read.then(setText);
+      }, []);
+      useSectionStatus(text);
+      return text ? <p data-loaded="">{text}</p> : null;
+    }
+    render(
+      <SectionStatusProvider>
+        <SectionStatusLine />
+        <Loads />
+      </SectionStatusProvider>
+    );
+    g.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      // The line as it reads the moment the body is in the DOM.
+      const atBody = new Promise<string | null>((resolve) => {
+        const mo = new MutationObserver(() => {
+          if (!document.querySelector('[data-loaded]')) return;
+          mo.disconnect();
+          resolve(line());
+        });
+        mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+      });
+      land(SIGNIN);
+      expect(await atBody).toBe(SIGNIN);
+    } finally {
+      g.IS_REACT_ACT_ENVIRONMENT = wasAct;
+    }
+  });
+
   it('outside a provider it does nothing', () => {
     expect(() => render(<Section />)).not.toThrow();
   });
