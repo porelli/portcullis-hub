@@ -262,12 +262,16 @@ func hostCare(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		fmt.Fprintln(stdout, s)
 		return 0
 	}
+	// The result is printed at the end (stdout on 0, else stderr); the
+	// "waiting …" lines reach stderr as they happen (a disable may wait up
+	// to an hour for a running host-care run).
 	var out bytes.Buffer
 	var code int
 	if args[0] == "enable" {
+		o.Progress = stderr
 		code = a.HostCareEnable(ctx, o, &out)
 	} else {
-		code = a.HostCareDisable(ctx, &out)
+		code = a.HostCareDisable(ctx, host.DisableOptions{Progress: stderr}, &out)
 	}
 	w := stdout
 	if code != 0 {

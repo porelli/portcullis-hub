@@ -63,14 +63,18 @@ const (
 
 // The nodeagent's host-care messages.
 const (
-	msgAlreadyOn       = "host care is already on"
-	msgAlreadyOff      = "host care is already off"
-	msgIncomplete      = "an earlier enable or disable didn't finish; run sudo " + AgentBinary + " hostcare disable"
-	msgInstallHost     = "this is the install host: turn host care on with ./portcullis host enable"
-	msgHostcareBusy    = "hostcare is busy (another run holds its lock); try again"
-	msgRoundRunning    = "a host-care round is running; try again"
-	msgPriorNotRestore = "no prior.json: the package-manager configuration was not restored; check it by hand"
-	msgNoticePending   = "nodeadm didn't take the local-off notice: it is pending, and the nodeagent sends it again"
+	msgAlreadyOn          = "host care is already on"
+	msgAlreadyOff         = "host care is already off"
+	msgIncomplete         = "an earlier enable or disable didn't finish; run sudo " + AgentBinary + " hostcare disable"
+	msgInstallHost        = "this is the install host: turn host care on with ./portcullis host enable"
+	msgHostcareBusy       = "hostcare is busy (another run holds its lock); try again"
+	msgRoundRunning       = "a host-care round is running; try again"
+	msgPriorNotRestore    = "no prior.json: the package-manager configuration was not restored; check it by hand"
+	msgNoticePending      = "nodeadm didn't take the local-off notice: it is pending, and the nodeagent sends it again"
+	msgDisableInterrupted = "disable interrupted: nothing was changed"
+	msgNothingRun         = "interrupted: nothing was run"
+	msgEnableInterrupted  = "enable interrupted: nothing was changed"
+	msgBackground         = "the host-care run continues in the background; check with sudo " + AgentBinary + " hostcare state"
 )
 
 // HostCareState is the node's host-care state (contract §20.3).
@@ -90,15 +94,20 @@ type HostCareDeps struct {
 	// re-post interval (10 min), RunEvery the longest gap between two
 	// `hostcare run`s (1 h).
 	Poll, Repost, RunEvery time.Duration
-	// LockWait is how long enable and disable wait for a loop round
-	// (60 s).
+	// LockWait is how long enable waits for a loop round (60 s; disable
+	// waits up to DisableWait).
 	LockWait time.Duration
 	// BootWait bounds the post-boot wait for node_ready (15 min), BootPoll
 	// its GET interval (10 s).
 	BootWait, BootPoll time.Duration
-	// CallTimeout bounds one hostcare call (2 h; hostcare caps a package
-	// install at 30 min itself): past it the unit is stopped (R19).
+	// CallTimeout bounds the wait for one hostcare call (2 h; hostcare caps
+	// a package install at 30 min itself): past it nodeagent stops waiting
+	// and the unit runs on in the background, never stopped (R19, R64).
 	CallTimeout time.Duration
+	// DisableWait bounds how long a local disable waits for a running
+	// round and a running hostcare unit (1 h, core's HOST_DISABLE_WAIT),
+	// DisablePoll its unit-state reads (5 s).
+	DisableWait, DisablePoll time.Duration
 	// Mountinfo is the mount table the leftover removal reads
 	// (/proc/self/mountinfo; never under Config.Root).
 	Mountinfo string
@@ -117,6 +126,8 @@ func (d *HostCareDeps) defaults() {
 	def(&d.BootWait, 15*time.Minute)
 	def(&d.BootPoll, 10*time.Second)
 	def(&d.CallTimeout, 2*time.Hour)
+	def(&d.DisableWait, time.Hour)
+	def(&d.DisablePoll, 5*time.Second)
 	if d.Mountinfo == "" {
 		d.Mountinfo = "/proc/self/mountinfo"
 	}
@@ -277,17 +288,9 @@ func (a *Agent) hcLock(ctx context.Context, wait time.Duration) (func(), error) 
 // hcUnit is the fixed transient unit every hostcare call runs as (R17).
 const hcUnit = "portcullis-nodeagent-hostcare"
 
-// hcUnitStopWait bounds the systemctl calls around a hostcare unit.
-const hcUnitStopWait = 2 * time.Minute
-
-// hcCLIKey marks a CLI enable / disable's context: when it ends (Ctrl-C)
-// the unit it started is stopped (R19). The service's context is never
-// marked: its shutdown leaves a running hostcare alone.
-type hcCLIKey struct{}
-
-func withHostCareCLI(ctx context.Context) context.Context {
-	return context.WithValue(ctx, hcCLIKey{}, true)
-}
+// hcUnitCtlWait bounds the systemctl calls around a hostcare unit (the
+// ActiveState read, reset-failed).
+const hcUnitCtlWait = 2 * time.Minute
 
 // errHCCallTimeout is the per-call timeout's cause.
 var errHCCallTimeout = errors.New("the hostcare call took longer than its limit")
@@ -306,44 +309,81 @@ var hcRunFailPrefixes = []string{"Failed to start transient service unit", "Fail
 // nothing run, hostcare's own lock rule; failed is reset first; inactive
 // runs; anything else or an unreadable state runs nothing (exit 1).
 // `systemd-run --wait` exits with the unit's exit code (6 busy comes
-// through); its "already exists" refusal is 6 too. The unit is stopped
-// only past CallTimeout or when a CLI's own context ends.
+// through); its "already exists" refusal is 6 too. nodeagent never stops
+// or kills the unit (R19, R64): only the systemd-run client is ever
+// killed — by nodeagent (SIGKILL, ExecRunner) past CallTimeout or on a
+// CLI's Ctrl-C, or by systemd's stop of the nodeagent service — and
+// either way the unit lives on in its own cgroup. The call is then busy
+// (exit 6, msgBackground); the next call sees the unit through its
+// ActiveState (busy, 6). A ctx that ended before systemd-run started is
+// exit 1, msgNothingRun (nothing ran).
 func (a *Agent) hcCmd(ctx context.Context, args ...string) ([]byte, int) {
-	return a.hcCmdIn(ctx, nil, args...)
+	r := a.hcUnitCall(ctx, nil, args...)
+	return r.out, r.code
 }
 
 // hcCmdIn is hcCmd with stdin (passed through by --pipe).
 func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]byte, int) {
+	r := a.hcUnitCall(ctx, stdin, args...)
+	return r.out, r.code
+}
+
+// hcResult is how one hostcare call ended: its output and exit code;
+// background: the wait ended early and the unit runs on (code 6, out
+// msgBackground). A caller that changes the host after a call (enable's
+// cleanup, disable's config removal) leaves everything as it is then.
+// interrupted: ctx had ended before systemd-run started (code 1, out
+// msgNothingRun, or the client's Start failed with ctx ended): nothing
+// ran; enable removes its own files (R66).
+type hcResult struct {
+	out         []byte
+	code        int
+	background  bool
+	interrupted bool
+}
+
+// hcUnitCall is hcCmdIn with the background flag.
+func (a *Agent) hcUnitCall(ctx context.Context, stdin []byte, args ...string) hcResult {
 	switch st := a.hcUnitState(); {
 	case st == "inactive":
 	case st == "failed":
 		a.hcUnitCtl("reset-failed")
 	case hcUnitBusy[st]:
 		a.log.Info("host care: a hostcare unit is still running (started before): it runs on, nothing more is started", "state", st)
-		return []byte("hostcare is busy: an earlier run is still going\n"), 6
+		return hcResult{out: []byte("hostcare is busy: an earlier run is still going\n"), code: 6}
 	default:
 		a.log.Warn("host care: the hostcare unit's state is unreadable: nothing was run", "state", st)
-		return []byte("the hostcare unit's state is unreadable: nothing was run\n"), 1
+		return hcResult{out: []byte("the hostcare unit's state is unreadable: nothing was run\n"), code: 1}
+	}
+	// Interrupted before systemd-run starts: nothing ran, nothing runs on.
+	if ctx.Err() != nil {
+		a.log.Warn("host care: interrupted before hostcare started: nothing was run", "sub", args[0])
+		return hcResult{out: []byte(msgNothingRun + "\n"), code: 1, interrupted: true}
 	}
 	cctx, cancel := context.WithTimeoutCause(ctx, a.cfg.HostCare.CallTimeout, errHCCallTimeout)
 	defer cancel()
 	argv := append([]string{"--wait", "--pipe", "--collect", "--quiet", "--unit=" + hcUnit, "--", a.fs.p(HostCareBinary)}, args...)
 	out, err := a.cfg.Run.Run(cctx, Cmd{Name: "systemd-run", Args: argv, Stdin: stdin})
 	if cctx.Err() != nil {
-		timedOut := errors.Is(context.Cause(cctx), errHCCallTimeout)
-		if cli, _ := ctx.Value(hcCLIKey{}).(bool); timedOut || cli {
-			a.log.Warn("host care: the hostcare call ended early: its unit is stopped", "timeout", timedOut)
-			a.hcUnitCtl("stop")
+		// The ctx ended between the check above and Start: systemd-run
+		// never started (ExecRunner's *StartError, only from a failed
+		// Start), so no unit exists and nothing runs on.
+		var se *StartError
+		if errors.As(err, &se) {
+			a.log.Warn("host care: interrupted before hostcare started: nothing was run", "sub", args[0])
+			return hcResult{out: []byte(msgNothingRun + "\n"), code: 1, interrupted: true}
 		}
-		if err == nil {
-			err = cctx.Err()
-		}
-		return out, exitCode(err)
+		// R64: the wait ended once the client had started, whatever err
+		// says (a run that finished just then is busy too: fail closed).
+		// The unit is never stopped.
+		a.log.Warn("host care: stopped waiting for hostcare: its unit runs on in the background (never stopped)",
+			"sub", args[0], "timeout", errors.Is(context.Cause(cctx), errHCCallTimeout))
+		return hcResult{out: []byte(msgBackground + "\n"), code: 6, background: true}
 	}
 	var ee *ExitError
 	if err != nil && !errors.As(err, &ee) {
 		a.log.Warn("host care: systemd-run itself failed (hostcare didn't run)", "err", err.Error())
-		return out, 1
+		return hcResult{out: out, code: 1}
 	}
 	// R48 m1: systemd-run's own failure is its exit 1 with its message on
 	// the first line; hostcare's own output (any exit) never matches.
@@ -355,22 +395,27 @@ func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]by
 			}
 			if bytes.Contains(first, []byte("already exists")) || bytes.Contains(first, []byte("already loaded")) {
 				a.log.Info("host care: a hostcare unit started meanwhile: busy")
-				return out, 6
+				return hcResult{out: out, code: 6}
 			}
 			a.log.Warn("host care: systemd-run itself failed (hostcare didn't run)", "exit", ee.Code, "out", string(trimNL(out)))
-			return out, 1
+			return hcResult{out: out, code: 1}
 		}
 	}
-	return out, exitCode(err)
+	return hcResult{out: out, code: exitCode(err)}
 }
 
 // hcUnitBusy are the ActiveStates of a unit still running.
 var hcUnitBusy = map[string]bool{"active": true, "activating": true, "deactivating": true, "reloading": true, "maintenance": true, "refreshing": true}
 
 // hcUnitState is the unit's ActiveState ("" when systemctl fails): a
-// unit that was never loaded is inactive.
-func (a *Agent) hcUnitState() string {
-	ctx, cancel := context.WithTimeout(context.Background(), hcUnitStopWait)
+// unit that was never loaded is inactive. Its own deadline (the caller's
+// ctx may have ended); hcUnitStateCtx for a read that ends with ctx.
+func (a *Agent) hcUnitState() string { return a.hcUnitStateCtx(context.Background()) }
+
+// hcUnitStateCtx is hcUnitState ending with ctx too (a disable's wait:
+// Ctrl-C takes effect at once; the caller tells that from unreadable).
+func (a *Agent) hcUnitStateCtx(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, hcUnitCtlWait)
 	defer cancel()
 	out, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"show", "-p", "ActiveState", "--value", hcUnit + ".service"}})
 	if err != nil {
@@ -380,9 +425,10 @@ func (a *Agent) hcUnitState() string {
 }
 
 // hcUnitCtl runs `systemctl <verb> hcUnit.service` on its own deadline
-// (ctx may have ended); a unit that isn't loaded is no error.
+// (ctx may have ended); a unit that isn't loaded is no error. Only
+// reset-failed: nodeagent never stops or kills the unit (R19, R64).
 func (a *Agent) hcUnitCtl(verb string) {
-	ctx, cancel := context.WithTimeout(context.Background(), hcUnitStopWait)
+	ctx, cancel := context.WithTimeout(context.Background(), hcUnitCtlWait)
 	defer cancel()
 	a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{verb, hcUnit + ".service"}})
 }

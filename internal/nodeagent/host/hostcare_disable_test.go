@@ -662,7 +662,8 @@ func TestHostCareDisableBusyUnitChangesNothing(t *testing.T) {
 		if code != c.code || r.snapshot() != before || r.exists(hcDisabling) || r.hc.subs() != nil || r.nodeadm.paths() != nil {
 			t.Fatalf("%s: disable %d %q, calls %v %v", c.unit, code, out, r.hc.subs(), r.nodeadm.paths())
 		}
-		if c.code == 6 && !strings.Contains(out, msgHostcareBusy) {
+		// R58: the local disable waits DisableWait for the unit first.
+		if c.code == 6 && !strings.Contains(out, "a host-care run is still going (portcullis-nodeagent-hostcare.service)") {
 			t.Fatalf("%s: %q", c.unit, out)
 		}
 		// The loop's finish of the incomplete node (the binary is missing).

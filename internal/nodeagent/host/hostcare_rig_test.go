@@ -243,9 +243,14 @@ type fakeHC struct {
 	hook func(sub string)
 	// unit lists the unit calls in order: systemctl's verb ("show" for
 	// the ActiveState read), or "run" for a systemd-run; unitState is what
-	// the read answers ("" = inactive).
+	// the read answers ("" = inactive), after unitSeq's states in turn;
+	// showHang: once unitSeq is used up, the read hangs until its ctx ends.
 	unit      []string
 	unitState string
+	unitSeq   []string
+	showHang  bool
+	showHook  func() // runs on every ActiveState read
+
 }
 
 func (h *fakeHC) units() []string {
@@ -268,7 +273,21 @@ func (h *fakeHC) Run(ctx context.Context, c Cmd) ([]byte, error) {
 		h.mu.Lock()
 		h.unit = append(h.unit, "show")
 		st := h.unitState
+		hang := false
+		if len(h.unitSeq) > 0 {
+			st, h.unitSeq = h.unitSeq[0], h.unitSeq[1:]
+		} else {
+			hang = h.showHang
+		}
+		hook := h.showHook
 		h.mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+		if hang { // a hung systemctl: answers only when its ctx ends
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
 		if st == "" {
 			st = "inactive"
 		}
@@ -435,6 +454,8 @@ func newHCRig(t *testing.T) *hcRig {
 	os.WriteFile(r.mountinfo, []byte("22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n"), 0o600)
 	r.a.cfg.HostCare.Mountinfo = r.mountinfo
 	r.a.cfg.HostCare.LockWait = 2 * time.Second
+	r.a.cfg.HostCare.DisableWait = 300 * time.Millisecond
+	r.a.cfg.HostCare.DisablePoll = 10 * time.Millisecond
 	r.a.cfg.HostCare.BootWait = 300 * time.Millisecond
 	r.a.cfg.HostCare.BootPoll = 20 * time.Millisecond
 	r.hc = &fakeHC{r: r, next: r.run}
@@ -556,7 +577,7 @@ func (r *hcRig) enable(o EnableOptions) (int, string) {
 
 func (r *hcRig) disable() (int, string) {
 	var b strings.Builder
-	code := r.a.HostCareDisable(context.Background(), &b)
+	code := r.a.HostCareDisable(context.Background(), DisableOptions{}, &b)
 	return code, b.String()
 }
 

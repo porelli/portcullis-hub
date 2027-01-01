@@ -57,8 +57,27 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	} else {
 		cmd.Stdout, cmd.Stderr = &buf, &buf
 	}
+	// ctx ending kills the program with SIGKILL (os/exec's default, pinned
+	// here belt and braces for R64: the client runs no code of its own on
+	// the way out). systemd-run itself never stops its unit: src/run/run.c
+	// has no StopUnit / KillUnit on any path and installs signal handlers
+	// only in PTY mode, so a hostcare unit lives on in PID 1 when its
+	// `systemd-run --wait` client is killed. WaitDelay: with --pipe the
+	// unit holds the write ends of our output pipes, so a killed client
+	// doesn't close them; their read ends are closed 5 s after the kill.
+	cmd.Cancel = func() error { return cmd.Process.Kill() }
 	cmd.WaitDelay = 5 * time.Second
-	err := cmd.Run()
+	// Start apart from Wait: a Start failure (no such program, or ctx had
+	// ended, R64) is a *StartError — the program never ran — while
+	// anything after it (a kill included) is not.
+	if err := cmd.Start(); err != nil {
+		cause := errors.Unwrap(err)
+		if cause == nil {
+			cause = err
+		}
+		return nil, &StartError{Name: filepath.Base(c.Name), Err: cause}
+	}
+	err := cmd.Wait()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -68,6 +87,16 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// StartError is a program that never started (Start failed: not found,
+// not executable, or its ctx had ended first).
+type StartError struct {
+	Name string
+	Err  error
+}
+
+func (e *StartError) Error() string { return fmt.Sprintf("%s: %v", e.Name, e.Err) }
+func (e *StartError) Unwrap() error { return e.Err }
 
 // ExitError is a program that ran and exited non-zero (its code: hostcare's
 // exit codes mean something, contract §21.14).

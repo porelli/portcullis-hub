@@ -82,7 +82,15 @@ func (a *Agent) hcDisable(ctx context.Context, haveState bool, say func(string))
 			rewrote = true
 		}
 		// Step 2.
-		out, code := a.hcCmd(ctx, "disable")
+		res := a.hcUnitCall(ctx, nil, "disable")
+		if res.background {
+			// R64: `hostcare disable` runs on: everything stays as it is
+			// (the marker, a rewritten config: hostcare reads it). The
+			// node reads incomplete; a later disable waits for the unit.
+			say(string(trimNL(res.out)))
+			return disableResult{code: 6}
+		}
+		out, code := res.out, res.code
 		if code != 0 {
 			if code == 6 {
 				say(msgHostcareBusy)
