@@ -191,6 +191,38 @@ describe('RuleEditor', () => {
     expect(ta.value).toBe('team in ("family", "guests") and city ');
   });
 
+  it('a late preview error never replaces the switch refusal', async () => {
+    // The 300 ms preview and the toggle both check the same text; the
+    // preview's answer landing second must not drop "Can’t switch…".
+    const parseError = () => json({ error: 'unterminated string', column: 9, end: 13 }, 400);
+    let held: (() => void) | null = null;
+    let ruleCalls = 0;
+    serveSetup(
+      previewRoute(async (b) => {
+        if (!('rule' in b)) return ok(['alice']);
+        if (++ruleCalls === 1) await new Promise<void>((r) => (held = r));
+        return parseError();
+      })
+    );
+    renderSetup(<RuleEditor initial={RULE} fields={FIELDS} usernames={USERS} />);
+    await ready();
+    await userEvent.click(q('[data-re="toggle"]'));
+    const ta = (await screen.findByRole('textbox', { name: 'Rule' })) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: 'city = "Mil' } });
+    // The preview's request is in flight (held); then the toggle's answers first.
+    await waitFor(() => expect(held).not.toBeNull());
+    await userEvent.click(q('[data-re="toggle"]'));
+    await waitFor(() =>
+      expect(q('.pd-re-error')).toHaveTextContent('Can’t switch until the rule parses: unterminated string')
+    );
+    await act(async () => {
+      held!();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(ruleCalls).toBe(2);
+    expect(q('.pd-re-error')).toHaveTextContent('Can’t switch until the rule parses: unterminated string');
+  });
+
   it('the error underlines its span', async () => {
     const text = 'city is "Milan" or team in ("family", "gue';
     serveSetup(
