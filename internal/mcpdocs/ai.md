@@ -225,7 +225,13 @@ admin tools, the `people` one for people tools, the app's for a companion;
   through the gate — time, person, AI client, resource, instance and
   companion, `direct` or `aggregate`, the method, the tool, the SHA-256 of the
   arguments, the decision (`allow`, `deny:<reason>`, `confirm:<id>`,
-  `rate_limited`), the upstream status and duration. **Never the arguments,
+  `rate_limited`), the upstream status and duration. An answer the AI
+  client reads too slowly (no write progress for 60 s; a reader under
+  about 15.5 KiB/s) is cut, and the request gets a `deny:write_timeout`
+  line after its own line if it had one; unless it fills a tool call's
+  reserved line, that line can be dropped when the log is busy
+  ([contracts §15.8](../guides/integration-contracts.md#158-access-log)).
+  **Never the arguments,
   a result, a token or a credential.** Kept 90 days. When the log can't be
   written for more than 30 s, tool calls are refused ("AI activity can't be
   logged right now").

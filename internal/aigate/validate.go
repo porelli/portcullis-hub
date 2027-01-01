@@ -1,8 +1,10 @@
 package aigate
 
 // Validation, ported rule for rule from core
-// mcp-gate/internal/config/config.go (File.validate, Resource.validate,
-// validateCompanion, CredFile.validate): a file these rules refuse would
+// mcp-gate/src/config/validate.rs (GateFile::validate, validate_resource,
+// validate_companion, validate_creds — Go's File.validate,
+// Resource.validate, validateCompanion, CredFile.validate): a file these
+// rules refuse would
 // make the gate refuse every request. Keep the two in step.
 
 import (
@@ -108,7 +110,7 @@ func forbiddenHeader(h string) bool {
 	return false
 }
 
-// Validate applies the gate's rules (core config.go File.validate).
+// Validate applies the gate's rules (core validate.rs GateFile::validate).
 func (f *File) Validate() error {
 	if f.Version != FileVersion {
 		return fmt.Errorf("version: not %d", FileVersion)
@@ -187,7 +189,7 @@ func validPort(p string, empty bool) bool {
 	return err == nil && n >= 1 && n <= 65535 && strconv.Itoa(n) == p
 }
 
-// validate checks one resource in f (core config.go Resource.validate).
+// validate checks one resource in f (core validate.rs validate_resource).
 func (r *Resource) validate(f *File) error {
 	if !ValidHostname(r.Host) {
 		return fmt.Errorf("host: invalid")
@@ -369,7 +371,7 @@ func validRule(n signin.Node, methods []string) error {
 	return walk(n)
 }
 
-// Validate applies the gate's rules (core config.go CredFile.validate).
+// Validate applies the gate's rules (core validate.rs validate_creds).
 func (c *CredFile) Validate() error {
 	if c.Version != 1 {
 		return fmt.Errorf("version: not 1")

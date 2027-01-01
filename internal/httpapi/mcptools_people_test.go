@@ -579,28 +579,48 @@ func TestPeopleDelegateToolsOffAggregate(t *testing.T) {
 	}
 }
 
-// TestCoreAggregateDelegatesComplete (G38): the gate's delegateTools
-// (mcp-gate/internal/aggregate) is exactly peopleDelegateTools (sibling
-// core checkout, PORTCULLIS_CORE_DIR in CI; skipped without one).
+// TestCoreAggregateDelegatesComplete (G38): the gate's DELEGATE_TOOLS
+// (mcp-gate/src/aggregate/mod.rs) is exactly peopleDelegateTools, and so
+// is the Go gate's delegateTools (mcp-gate/internal/aggregate) while core
+// still has it (sibling core checkout, PORTCULLIS_CORE_DIR in CI; skipped
+// without one, a failure when PORTCULLIS_CORE_DIR is set and core has
+// neither list).
 func TestCoreAggregateDelegatesComplete(t *testing.T) {
-	core := os.Getenv("PORTCULLIS_CORE_DIR")
-	if core == "" {
+	core, set := os.LookupEnv("PORTCULLIS_CORE_DIR")
+	if !set || core == "" {
 		core = filepath.Join("..", "..", "..", "portcullis")
 	}
-	b, err := os.ReadFile(filepath.Join(core, "mcp-gate", "internal", "aggregate", "aggregate.go"))
-	if err != nil {
-		t.Skipf("no core checkout: %v", err)
+	found := 0
+	for _, g := range []struct {
+		file string
+		list *regexp.Regexp
+	}{
+		{filepath.Join(core, "mcp-gate", "src", "aggregate", "mod.rs"), regexp.MustCompile(`pub const DELEGATE_TOOLS: \[&str; [0-9]+\] = \[([^\]]*)\]`)},
+		{filepath.Join(core, "mcp-gate", "internal", "aggregate", "aggregate.go"), regexp.MustCompile(`var delegateTools = \[\]string\{([^}]*)\}`)},
+	} {
+		b, err := os.ReadFile(g.file)
+		if err != nil {
+			continue
+		}
+		found++
+		m := g.list.FindSubmatch(b)
+		if m == nil {
+			t.Errorf("%s: the gate's delegate tools list wasn't found", g.file)
+			continue
+		}
+		var gate []string
+		for _, q := range regexp.MustCompile(`"([a-z_]+)"`).FindAllSubmatch(m[1], -1) {
+			gate = append(gate, string(q[1]))
+		}
+		if !slices.Equal(sorted(gate), sorted(peopleDelegateTools)) {
+			t.Errorf("%s: the gate filters %v, the Hub's delegate tools are %v", g.file, gate, peopleDelegateTools)
+		}
 	}
-	m := regexp.MustCompile(`var delegateTools = \[\]string\{([^}]*)\}`).FindSubmatch(b)
-	if m == nil {
-		t.Fatal("the gate's delegateTools list wasn't found")
-	}
-	var gate []string
-	for _, q := range regexp.MustCompile(`"([a-z_]+)"`).FindAllSubmatch(m[1], -1) {
-		gate = append(gate, string(q[1]))
-	}
-	if !slices.Equal(sorted(gate), sorted(peopleDelegateTools)) {
-		t.Errorf("the gate filters %v, the Hub's delegate tools are %v", gate, peopleDelegateTools)
+	if found == 0 {
+		if set && core != "" {
+			t.Fatalf("PORTCULLIS_CORE_DIR is set but core's delegate tools list isn't readable under %s", core)
+		}
+		t.Skip("no core checkout")
 	}
 }
 

@@ -1,6 +1,7 @@
 // Package mcpsdk is the one place the Hub touches the official MCP Go SDK
-// (github.com/modelcontextprotocol/go-sdk, pinned v1.9.1, the gate's
-// version; preflight G18) and its JSON Schema library, so a later SDK
+// (github.com/modelcontextprotocol/go-sdk, pinned v1.9.1: the version whose
+// wire behaviour the Rust gate's mcp-gate/src/mcpsdk ports; preflight G18)
+// and its JSON Schema library, so a later SDK
 // version has one place to change. The Hub's MCP (contract §15.10) is a
 // stateless Streamable HTTP server: Handler builds it.
 package mcpsdk

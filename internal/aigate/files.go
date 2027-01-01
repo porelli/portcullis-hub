@@ -4,7 +4,7 @@
 // credentials and caller secrets, age-encrypted to the gate's recipient).
 //
 // The types, the strict decoding and every validation rule mirror the
-// gate's decoder (core mcp-gate/internal/config: config.go, strict.go),
+// gate's decoder (core mcp-gate/src/config: file.rs, shape.rs, validate.rs),
 // which refuses the whole file on any violation. The Hub validates with
 // the same rules before every write (WriteFile, WriteCredFile), so it
 // never publishes a file the gate would refuse; both sides commit the

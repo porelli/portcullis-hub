@@ -28,7 +28,7 @@ import (
 //
 // G38: the gate's aggregate ("all my apps", §15.9) lists the people
 // tools through this server's tools/list and drops the names in its
-// delegateTools (mcp-gate/internal/aggregate) — a name convention, so
+// DELEGATE_TOOLS (mcp-gate/src/aggregate/mod.rs) — a name convention, so
 // peopleDelegateTools is that list (TestPeopleDelegateToolsOffAggregate,
 // TestCoreAggregateDelegatesComplete). The delegate tools are only on
 // people.<d>/mcp.

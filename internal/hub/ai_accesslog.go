@@ -37,7 +37,8 @@ const accessLogTail = 4 << 20
 const myAILines = 50
 
 // AccessLine is one access-log line (§15.8; core's
-// mcp-gate/internal/accesslog wire form, keys in its order).
+// mcp-gate/src/accesslog/wire.rs wire form, keys in its order;
+// TestAccessLogWireVectors runs its shared testdata/accesslog_wire.json).
 type AccessLine struct {
 	Time           time.Time `json:"time"`
 	User           string    `json:"user"`
@@ -53,6 +54,10 @@ type AccessLine struct {
 	UpstreamStatus int       `json:"upstream_status"`
 	DurationMS     int64     `json:"duration_ms"`
 	ConfirmationID string    `json:"confirmation_id,omitempty"`
+	// After (§15.8, optional): "allow" only on a deny:write_timeout
+	// written after its request's own allow line — the answer was cut off
+	// because the client stopped reading; "" = the key is absent.
+	After string `json:"after,omitempty"`
 	// DecisionKind and DenyCode are the Hub's own (§15.8 "The Hub's
 	// views of a line"), derived from Decision by decisionKindOf; never
 	// read from the log (accessWire has neither key).
@@ -107,10 +112,34 @@ type accessWire struct {
 	UpstreamStatus int    `json:"upstream_status"`
 	DurationMS     int64  `json:"duration_ms"`
 	ConfirmationID string `json:"confirmation_id,omitempty"`
+	// After: present only as "allow" on a deny:write_timeout line
+	// (afterAllow); raw so that a null is refused, not read as absent.
+	After json.RawMessage `json:"after,omitempty"`
 }
 
-// parseAccessLine decodes one line as core's ParseLine does: strict (no
-// unknown key, one document), time RFC 3339.
+// writeTimeoutDecision is the one decision that may carry after.
+const writeTimeoutDecision = "deny:write_timeout"
+
+// afterAllow checks a line's after key: absent, or exactly "allow" on a
+// deny:write_timeout line; anything else refuses the line.
+func afterAllow(raw json.RawMessage, decision string) (string, error) {
+	if raw == nil {
+		return "", nil
+	}
+	var s string
+	if bytes.Equal(raw, []byte("null")) || json.Unmarshal(raw, &s) != nil || s != DecisionAllow {
+		return "", errors.New(`after: only "allow"`)
+	}
+	if decision != writeTimeoutDecision {
+		return "", errors.New("after: only on " + writeTimeoutDecision)
+	}
+	return s, nil
+}
+
+// parseAccessLine decodes one line as the gate's parse_line does
+// (mcp-gate/src/accesslog/wire.rs, Go's ParseLine): strict (no
+// unknown key, one document), time RFC 3339; the optional after only as
+// afterAllow admits it.
 func parseAccessLine(b []byte) (AccessLine, error) {
 	var w accessWire
 	dec := json.NewDecoder(bytes.NewReader(b))
@@ -125,11 +154,15 @@ func parseAccessLine(b []byte) (AccessLine, error) {
 	if err != nil {
 		return AccessLine{}, err
 	}
+	after, err := afterAllow(w.After, w.Decision)
+	if err != nil {
+		return AccessLine{}, err
+	}
 	kind, deny := decisionKindOf(w.Decision)
 	return AccessLine{Time: t.UTC(), User: w.User, Client: w.Client, Resource: w.Resource, Instance: w.Instance,
 		Companion: w.Companion, Via: w.Via, Method: w.Method, Tool: w.Tool, ArgsSHA256: w.ArgsSHA256,
 		Decision: w.Decision, UpstreamStatus: w.UpstreamStatus, DurationMS: w.DurationMS, ConfirmationID: w.ConfirmationID,
-		DecisionKind: kind, DenyCode: deny}, nil
+		After: after, DecisionKind: kind, DenyCode: deny}, nil
 }
 
 // errAccessLog is the generic answer when the log can't be read.

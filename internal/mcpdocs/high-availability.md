@@ -494,6 +494,16 @@ second step.
 - **Hysteresis.** An address goes after 3 failed rounds 10 s apart (about
   30 s), comes back after 2 minutes of passing, and each name changes at
   most once a minute.
+  A round where the front door can't read nodeadm's snapshot or the DNS
+  provider tells it nothing: the counts pause over it, so a slow nodeadm
+  delays a change by the time it missed but never blocks it. Only a real
+  observation (the node seen unhealthy while its address waits to come
+  back, or seen healthy while it waits to go) starts a count again. A
+  round in which every prober that judges a node sent only an old answer
+  (a stalled nodeagent) tells the front door nothing about that node
+  either, and pauses its counts the same way. A pause longer than 2
+  minutes expires: the counts start over, so an address never goes on
+  failed rounds from minutes ago, nor comes back on passing ones.
 - **Fail static.** The last address of a name is never removed. If every
   node looks unhealthy, nothing changes: the probers are more likely wrong
   than every ingress node at once.
@@ -762,6 +772,14 @@ continue on the primary alone.
    A former primary that crash-loops (its log says "in production" or
    "shut down") may hold the last writes: it is still repaired only with
    the primary and one more instance ready.
+   An instance that **runs but never becomes Ready because its pg_rewind
+   keeps failing** ("postgres's portcullis-pg-<n> on <node> can't rejoin:
+   its pg_rewind keeps failing") is repaired the same way, with the
+   primary and one more instance ready. Seen when a former primary's
+   server restarted in the middle of its pg_rewind: an interrupted
+   pg_rewind leaves the data unusable for another one ("could not find
+   common ancestor of the source and target cluster's timelines"), and
+   CloudNativePG retries it forever.
 3. If an instance runs but doesn't stream, look at the Cluster:
    `kubectl -n cnpg-system get cluster portcullis-pg` (with the CLI's
    context, `secrets/kube/kubeconfig`).

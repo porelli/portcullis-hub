@@ -6875,6 +6875,11 @@ export interface components {
             duration_ms: number;
             confirmation_id?: string;
             /**
+             * @description Only on a deny:write_timeout line (§15.8): allow when the request's own allow line came first, so its answer was cut off because the client stopped reading; absent otherwise.
+             * @enum {string}
+             */
+            after?: "allow";
+            /**
              * @description The Hub's kind of decision (§15.8 "The Hub's views of a line"); other for any form it doesn't know, which enables nothing.
              * @enum {string}
              */

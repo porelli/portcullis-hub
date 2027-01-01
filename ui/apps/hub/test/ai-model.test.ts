@@ -84,6 +84,18 @@ describe('lib/ai/model', () => {
     expect(decisionWord('')).toEqual({ word: 'unknown', tone: 'off' });
   });
 
+  it('decisionWord: a write timeout after its allow is "answer cut off", without it a refusal', () => {
+    const cut = { word: 'answer cut off: the client stopped reading', tone: 'warn' };
+    expect(decisionWord('deny:write_timeout', 'allow')).toEqual(cut);
+    expect(decisionWord('deny:write_timeout')).toEqual({ word: '✗ denied: write_timeout', tone: 'bad' });
+    // after on any other decision changes nothing.
+    expect(decisionWord('deny:timeout', 'allow')).toEqual({ word: '✗ denied: timeout', tone: 'bad' });
+    expect(decisionWord('allow', 'allow')).toEqual({ word: '✓ allowed', tone: 'ok' });
+    expect(decisionWord('deny:write_timeout', 'deny').word).toBe('✗ denied: write_timeout');
+    const r = activityRow(line({ decision: 'deny:write_timeout', decision_kind: 'deny', deny_code: 'write_timeout', after: 'allow' }));
+    expect(decisionWord(r.decision, r.after)).toEqual(cut);
+  });
+
   it('restartWarning: only while running and not greyed; router labels only through the gate', () => {
     const v = aiView();
     expect(restartWarning(run, v)).toBe(

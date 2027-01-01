@@ -5,6 +5,7 @@
  * words, an AI request's "what", the columns and the empty words.
  */
 import type { AccessLine, AuditAccess, AuditPage } from '@portcullis/api';
+import { CUT_OFF_WORDS, cutOff } from '../ai/model';
 
 /** GET /api/audit's filter: all stands for the old '' (every change). */
 export type AuditFilter = 'all' | 'ai' | 'access';
@@ -63,9 +64,10 @@ export function resultWords(result: string): Word {
     : { word: String(result || ''), variant: 'secondary' };
 }
 
-/** An access-log decision (contract §15.8), the old aiDecision: the badge carries the word, no glyphs. */
-export function decisionWords(d: string): Word {
+/** An access-log decision (contract §15.8), the old aiDecision: the badge carries the word, no glyphs; after: the line's after. */
+export function decisionWords(d: string, after?: string): Word {
   d = String(d || '');
+  if (cutOff(d, after)) return { word: CUT_OFF_WORDS, variant: 'warn' };
   if (d === 'allow') return { word: 'allowed', variant: 'success' };
   if (d === 'rate_limited') return { word: 'rate limited', variant: 'warn' };
   if (d.startsWith('confirm:')) return { word: 'waiting for confirmation', variant: 'info' };

@@ -1,5 +1,5 @@
 // Package jsonstrict is the Hub's one strict JSON decoder (moved from
-// internal/aigate, which ports core mcp-gate/internal/config/strict.go:
+// internal/aigate, which ports core mcp-gate/src/config/shape.rs:
 // keep the two in step, the gate refuses what this refuses). The gate
 // files, link.json, join codes and the agent API decode through it.
 package jsonstrict
