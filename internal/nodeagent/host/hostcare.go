@@ -72,6 +72,7 @@ const (
 	msgPriorNotRestore    = "no prior.json: the package-manager configuration was not restored; check it by hand"
 	msgNoticePending      = "nodeadm didn't take the local-off notice: it is pending, and the nodeagent sends it again"
 	msgDisableInterrupted = "disable interrupted: nothing was changed"
+	msgNothingRun         = "interrupted: nothing was run"
 	msgBackground         = "the host-care run continues in the background; check with sudo " + AgentBinary + " hostcare state"
 )
 
@@ -328,10 +329,13 @@ func (a *Agent) hcCmdIn(ctx context.Context, stdin []byte, args ...string) ([]by
 // background: the wait ended early and the unit runs on (code 6, out
 // msgBackground). A caller that changes the host after a call (enable's
 // cleanup, disable's config removal) leaves everything as it is then.
+// interrupted: ctx had ended before systemd-run started (code 1, out
+// msgNothingRun): nothing ran; enable leaves its files as they are.
 type hcResult struct {
-	out        []byte
-	code       int
-	background bool
+	out         []byte
+	code        int
+	background  bool
+	interrupted bool
 }
 
 // hcUnitCall is hcCmdIn with the background flag.
@@ -346,6 +350,11 @@ func (a *Agent) hcUnitCall(ctx context.Context, stdin []byte, args ...string) hc
 	default:
 		a.log.Warn("host care: the hostcare unit's state is unreadable: nothing was run", "state", st)
 		return hcResult{out: []byte("the hostcare unit's state is unreadable: nothing was run\n"), code: 1}
+	}
+	// Interrupted before systemd-run starts: nothing ran, nothing runs on.
+	if ctx.Err() != nil {
+		a.log.Warn("host care: interrupted before hostcare started: nothing was run", "sub", args[0])
+		return hcResult{out: []byte(msgNothingRun + "\n"), code: 1, interrupted: true}
 	}
 	cctx, cancel := context.WithTimeoutCause(ctx, a.cfg.HostCare.CallTimeout, errHCCallTimeout)
 	defer cancel()
@@ -386,9 +395,14 @@ func (a *Agent) hcUnitCall(ctx context.Context, stdin []byte, args ...string) hc
 var hcUnitBusy = map[string]bool{"active": true, "activating": true, "deactivating": true, "reloading": true, "maintenance": true, "refreshing": true}
 
 // hcUnitState is the unit's ActiveState ("" when systemctl fails): a
-// unit that was never loaded is inactive.
-func (a *Agent) hcUnitState() string {
-	ctx, cancel := context.WithTimeout(context.Background(), hcUnitCtlWait)
+// unit that was never loaded is inactive. Its own deadline (the caller's
+// ctx may have ended); hcUnitStateCtx for a read that ends with ctx.
+func (a *Agent) hcUnitState() string { return a.hcUnitStateCtx(context.Background()) }
+
+// hcUnitStateCtx is hcUnitState ending with ctx too (a disable's wait:
+// Ctrl-C takes effect at once; the caller tells that from unreadable).
+func (a *Agent) hcUnitStateCtx(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, hcUnitCtlWait)
 	defer cancel()
 	out, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"show", "-p", "ActiveState", "--value", hcUnit + ".service"}})
 	if err != nil {

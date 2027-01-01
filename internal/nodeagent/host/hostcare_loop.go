@@ -190,10 +190,15 @@ func (a *Agent) hostCareOnRound(ctx context.Context, say func(string)) {
 	}
 }
 
-// hcRunOnce runs `hostcare run`: false when hostcare is busy (exit 6:
-// the round ends, no status post).
+// hcRunOnce runs `hostcare run`: false when hostcare is busy (exit 6,
+// a run going on in the background included: the round ends, no status
+// post, no recorded run) or the round was interrupted before it ran.
 func (a *Agent) hcRunOnce(ctx context.Context) bool {
-	out, code := a.hcCmd(ctx, "run")
+	res := a.hcUnitCall(ctx, nil, "run")
+	out, code := res.out, res.code
+	if res.interrupted {
+		return false
+	}
 	if code == 6 {
 		a.log.Info("host care: hostcare is busy (another run holds its lock): the next round runs it")
 		return false

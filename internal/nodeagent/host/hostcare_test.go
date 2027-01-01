@@ -391,7 +391,7 @@ func TestHostCareLoopRoundHoldsLockLocalWaits(t *testing.T) {
 	}
 	defer rel()
 	code, out := r.enable(EnableOptions{})
-	if code != 6 || strings.TrimSpace(out) != msgRoundRunning || !r.gone() || r.nodeadm.paths() != nil {
+	if code != 6 || !strings.HasSuffix(out, "\n"+msgRoundRunning+"\n") || !strings.HasPrefix(out, "waiting for the running host-care round to finish") || !r.gone() || r.nodeadm.paths() != nil {
 		t.Fatalf("enable past the wait: %d %q", code, out)
 	}
 	// Disable waits DisableWait (R58), then refuses with nothing changed.
@@ -770,8 +770,6 @@ func TestHostCareUnitArgvAndExitCodes(t *testing.T) {
 	}
 }
 
-const hcStop = "systemctl stop portcullis-nodeagent-hostcare.service"
-
 // R19 N1: a leftover unit still running (a nodeagent restarted mid-run,
 // a killed CLI) is busy: exit 6, nothing run, never stopped; a failed one
 // is reset, then the call runs; an unreadable state runs nothing.
@@ -884,7 +882,7 @@ func TestHostCareUnitNoStopOnTimeoutOrCLI(t *testing.T) {
 	r.hc.set(func(h *fakeHC) { h.gate = map[string]chan struct{}{"disable": gate}; h.entered = make(chan string, 4) })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int)
-	go func() { done <- r.a.HostCareDisable(ctx, io.Discard) }()
+	go func() { done <- r.a.HostCareDisable(ctx, DisableOptions{}, io.Discard) }()
 	<-r.hc.entered
 	cancel()
 	if code := <-done; code != 6 {

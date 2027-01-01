@@ -21,13 +21,36 @@ type EnableOptions struct {
 	// Config is --config-stdin's document (nil: none; the install host's
 	// CLI hands its own in).
 	Config []byte
+	// Progress gets the "waiting …" lines as they happen (the CLI: stderr;
+	// nil: the out writer).
+	Progress io.Writer
+}
+
+// DisableOptions are `nodeagent hostcare disable`'s options.
+type DisableOptions struct {
+	// Progress gets the "waiting …" lines as they happen (the CLI: stderr;
+	// nil: the out writer).
+	Progress io.Writer
+}
+
+// progressFunc prints a progress line to w, or to out when w is nil.
+func progressFunc(w, out io.Writer) func(string) {
+	if w == nil {
+		w = out
+	}
+	return func(s string) { fmt.Fprintln(w, s) }
 }
 
 // HostCareEnable is `nodeagent hostcare enable`: host care turned on from
 // off (on: "already on", exit 0; incomplete: exit 1; nothing changed).
 func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writer) int {
 	say := func(s string) { fmt.Fprintln(out, s) }
-	rel, err := a.hcLock(ctx, a.cfg.HostCare.LockWait)
+	progress := progressFunc(o.Progress, out)
+	rel, err := a.hcLock(ctx, 0)
+	if err != nil && err.Error() == msgRoundRunning {
+		progress(fmt.Sprintf("waiting for the running host-care round to finish (at most %d s)", secsUp(a.cfg.HostCare.LockWait)))
+		rel, err = a.hcLock(ctx, a.cfg.HostCare.LockWait)
+	}
 	if err != nil {
 		say(err.Error())
 		if err.Error() == msgRoundRunning {
@@ -36,12 +59,18 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		return 1
 	}
 	defer rel()
-	// R19: an earlier hostcare unit still running (a killed CLI, a
-	// restarted nodeagent): busy before anything changes, so the cleanup
-	// of a failed enable never runs under it.
-	if hcUnitBusy[a.hcUnitState()] {
+	// R19 / R48 m2 (as hcDisable): an earlier hostcare unit still running
+	// (a killed CLI, a restarted nodeagent) is busy and an unreadable unit
+	// state fails, both before anything changes or is installed, so the
+	// cleanup of a failed enable never runs under a unit.
+	switch st := a.hcUnitState(); {
+	case st == "inactive" || st == "failed":
+	case hcUnitBusy[st]:
 		say(msgHostcareBusy)
 		return 6
+	default:
+		say("the state of " + hcUnit + ".service is unreadable: nothing was changed")
+		return 1
 	}
 	state, err := a.hostCareState()
 	if err != nil {
@@ -129,6 +158,14 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 		say(string(trimNL(res.out)))
 		return 6
 	}
+	if res.interrupted {
+		// Interrupted before `hostcare enable` started: nothing ran, and
+		// the enable stops as it is (no cleanup: the node reads
+		// incomplete, a disable finishes it).
+		say(string(trimNL(res.out)))
+		say(msgIncomplete)
+		return 1
+	}
 	if outb, code := res.out, res.code; code != 0 {
 		if code == 6 {
 			say(msgHostcareBusy)
@@ -149,6 +186,13 @@ func (a *Agent) HostCareEnable(ctx context.Context, o EnableOptions, out io.Writ
 			say(string(trimNL(outb)))
 			say("host care is on")
 			return 6
+		}
+		if res.interrupted {
+			// Interrupted before the first run started: host care is on,
+			// the loop runs it.
+			say(string(trimNL(outb)))
+			say("host care is on")
+			return 1
 		}
 		if code == 6 {
 			say(msgHostcareBusy + " (host care is on; the nodeagent runs it again)")
@@ -207,11 +251,13 @@ func checkConfigStdin(b []byte, st State) error {
 // to be idle, both within DisableWait; past it (exit 6), on Ctrl-C or on a
 // unit state it can't read (exit 1) it refuses with nothing changed.
 // nodeagent stops nothing while it waits (the lock keeps rounds out), so
-// nothing needs putting back.
-func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
+// nothing needs putting back. The "waiting …" lines go to o.Progress as
+// they happen; the result to out.
+func (a *Agent) HostCareDisable(ctx context.Context, o DisableOptions, out io.Writer) int {
 	say := func(s string) { fmt.Fprintln(out, s) }
+	progress := progressFunc(o.Progress, out)
 	deadline := time.Now().Add(a.cfg.HostCare.DisableWait)
-	rel, code := a.hcDisableLock(ctx, deadline, say)
+	rel, code := a.hcDisableLock(ctx, deadline, say, progress)
 	if rel == nil {
 		return code
 	}
@@ -225,7 +271,7 @@ func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
 			return 0
 		}
 	}
-	if code := a.hcDisableWaitIdle(ctx, deadline, say); code != 0 {
+	if code := a.hcDisableWaitIdle(ctx, deadline, say, progress); code != 0 {
 		return code
 	}
 	r := a.hcDisable(ctx, haveState, say)
@@ -244,11 +290,11 @@ func (a *Agent) HostCareDisable(ctx context.Context, out io.Writer) int {
 	return r.code
 }
 
-// disableWaitSecs is DisableWait in whole seconds (rounded up), for the
-// messages.
-func (a *Agent) disableWaitSecs() int {
-	return int((a.cfg.HostCare.DisableWait + time.Second - 1) / time.Second)
-}
+// secsUp is d in whole seconds (rounded up), for the messages.
+func secsUp(d time.Duration) int { return int((d + time.Second - 1) / time.Second) }
+
+// disableWaitSecs is DisableWait in whole seconds (rounded up).
+func (a *Agent) disableWaitSecs() int { return secsUp(a.cfg.HostCare.DisableWait) }
 
 // disableStillGoing is the refusal past DisableWait (core #282's wording).
 func (a *Agent) disableStillGoing(what string) string {
@@ -259,7 +305,7 @@ func (a *Agent) disableStillGoing(what string) string {
 // hcDisableLock takes the host-care lock for a disable, waiting for a
 // running round until deadline: the release, or nil and the exit code
 // (6 past the bound, 1 interrupted or a lock error; nothing changed).
-func (a *Agent) hcDisableLock(ctx context.Context, deadline time.Time, say func(string)) (func(), int) {
+func (a *Agent) hcDisableLock(ctx context.Context, deadline time.Time, say, progress func(string)) (func(), int) {
 	rel, err := a.hcLock(ctx, 0)
 	if err == nil {
 		return rel, 0
@@ -268,7 +314,7 @@ func (a *Agent) hcDisableLock(ctx context.Context, deadline time.Time, say func(
 		say(err.Error())
 		return nil, 1
 	}
-	say(fmt.Sprintf("waiting for the running host-care round to finish (at most %d s; a run is never stopped mid-way)", a.disableWaitSecs()))
+	progress(fmt.Sprintf("waiting for the running host-care round to finish (at most %d s; a run is never stopped mid-way)", a.disableWaitSecs()))
 	rel, err = a.hcLock(ctx, time.Until(deadline))
 	switch {
 	case err == nil:
@@ -287,11 +333,18 @@ func (a *Agent) hcDisableLock(ctx context.Context, deadline time.Time, say func(
 // hcDisableWaitIdle waits until the hostcare unit is idle (inactive or
 // failed), polling every DisablePoll until deadline; the unit is never
 // stopped. 0 idle; 6 past the bound; 1 interrupted or an unreadable
-// state (never taken for idle). Nothing is changed on any of them.
-func (a *Agent) hcDisableWaitIdle(ctx context.Context, deadline time.Time, say func(string)) int {
+// state (never taken for idle). Nothing is changed on any of them. The
+// state reads end with ctx too: a Ctrl-C during a hung `systemctl show`
+// takes effect at once (interrupted, not unreadable).
+func (a *Agent) hcDisableWaitIdle(ctx context.Context, deadline time.Time, say, progress func(string)) int {
 	said := false
 	for {
-		switch st := a.hcUnitState(); {
+		st := a.hcUnitStateCtx(ctx)
+		if ctx.Err() != nil {
+			say(msgDisableInterrupted)
+			return 1
+		}
+		switch {
 		case st == "inactive" || st == "failed":
 			return 0
 		case hcUnitBusy[st]:
@@ -300,7 +353,7 @@ func (a *Agent) hcDisableWaitIdle(ctx context.Context, deadline time.Time, say f
 			return 1
 		}
 		if !said {
-			say(fmt.Sprintf("waiting for the running %s.service to finish (at most %d s; a run is never stopped mid-way)", hcUnit, a.disableWaitSecs()))
+			progress(fmt.Sprintf("waiting for the running %s.service to finish (at most %d s; a run is never stopped mid-way)", hcUnit, a.disableWaitSecs()))
 			said = true
 		}
 		left := time.Until(deadline)

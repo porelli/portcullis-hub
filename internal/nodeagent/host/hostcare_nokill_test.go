@@ -119,7 +119,7 @@ func TestHostCareDisableInterruptedWaitChangesNothing(t *testing.T) {
 	defer cancel()
 	var out syncBuf
 	done := make(chan int, 1)
-	go func() { done <- r.a.HostCareDisable(ctx, &out) }()
+	go func() { done <- r.a.HostCareDisable(ctx, DisableOptions{}, &out) }()
 	waitFor(t, "the wait", func() bool { return countOf(r.hc.units(), "show") >= 3 })
 	cancel()
 	var code int
@@ -192,7 +192,7 @@ func TestHostCareDisableWaitsForRound(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	var b strings.Builder
-	if code := r.a.HostCareDisable(ctx, &b); code != 1 || !strings.Contains(b.String(), "disable interrupted: nothing was changed") || r.snapshot() != before {
+	if code := r.a.HostCareDisable(ctx, DisableOptions{}, &b); code != 1 || !strings.Contains(b.String(), "disable interrupted: nothing was changed") || r.snapshot() != before {
 		t.Fatalf("interrupted: %d %q", code, b.String())
 	}
 }
@@ -269,7 +269,7 @@ func TestHostCareDisableInterruptedCallLeavesRunning(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var out syncBuf
 	done := make(chan int, 1)
-	go func() { done <- r.a.HostCareDisable(ctx, &out) }()
+	go func() { done <- r.a.HostCareDisable(ctx, DisableOptions{}, &out) }()
 	<-r.hc.entered
 	cancel()
 	if code := <-done; code != 6 {
@@ -348,5 +348,185 @@ func TestHostCareLoopRunPastTimeoutLeavesRunning(t *testing.T) {
 	r.a.hc.mu.Unlock()
 	if stopped(r.hc.units()) || r.hc.ran("run") != 1 || !last.IsZero() || r.nodeadm.count("POST /v1/hostcare/status") != 0 {
 		t.Fatalf("units %q, runs %d, lastRun %v, calls %v", r.hc.units(), r.hc.ran("run"), last, r.nodeadm.paths())
+	}
+}
+
+// The "waiting …" lines reach the progress writer while the wait is still
+// going (the CLI's stderr), never only at the end; the result goes to out.
+func TestHostCareProgressBeforeWaitEnds(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.a.cfg.HostCare.DisableWait = 10 * time.Second
+	r.hc.set(func(h *fakeHC) { h.unitState = "active" })
+	var prog, out syncBuf
+	done := make(chan int, 1)
+	go func() { done <- r.a.HostCareDisable(context.Background(), DisableOptions{Progress: &prog}, &out) }()
+	waitFor(t, "the waiting line", func() bool {
+		return strings.Contains(prog.String(), "waiting for the running portcullis-nodeagent-hostcare.service to finish")
+	})
+	select {
+	case code := <-done:
+		t.Fatalf("the disable ended (%d) before the line was checked", code)
+	default:
+	}
+	r.hc.set(func(h *fakeHC) { h.unitState = "" })
+	if code := <-done; code != 0 || strings.Contains(out.String(), "waiting") || !strings.Contains(out.String(), "host care is off") {
+		t.Fatalf("disable: %d out %q progress %q", code, out.String(), prog.String())
+	}
+	// Enable's wait for a running round too.
+	r = newHCRig(t)
+	r.a.cfg.HostCare.LockWait = 10 * time.Second
+	rel, err := r.a.hcLock(context.Background(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var eprog, eout syncBuf
+	edone := make(chan int, 1)
+	go func() { edone <- r.a.HostCareEnable(context.Background(), EnableOptions{Progress: &eprog}, &eout) }()
+	waitFor(t, "enable's waiting line", func() bool {
+		return strings.Contains(eprog.String(), "waiting for the running host-care round to finish")
+	})
+	select {
+	case code := <-edone:
+		t.Fatalf("the enable ended (%d) before the line was checked", code)
+	default:
+	}
+	rel()
+	if code := <-edone; code != 0 || strings.Contains(eout.String(), "waiting") {
+		t.Fatalf("enable: %d out %q", code, eout.String())
+	}
+}
+
+// A call whose ctx ended before systemd-run started runs nothing and
+// doesn't claim a background run: exit 1, "interrupted: nothing was run".
+// Through enable: nothing ran, no cleanup (the node reads incomplete).
+func TestHostCareCallInterruptedBeforeStart(t *testing.T) {
+	r := newHCRig(t)
+	rec := &unitRec{}
+	r.a.cfg.Run = rec
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	out, code := r.a.hcCmd(ctx, "run")
+	if code != 1 || string(out) != msgNothingRun+"\n" || !slices.Equal(rec.argvs(), []string{hcShow}) {
+		t.Fatalf("%d %q %q", code, out, rec.argvs())
+	}
+
+	r = newHCRig(t)
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	shows := 0
+	// The 1st read is enable's pre-check, the 2nd the `hostcare enable`
+	// call's own: the Ctrl-C lands between it and systemd-run.
+	r.hc.set(func(h *fakeHC) {
+		h.showHook = func() {
+			if shows++; shows == 2 {
+				cancel()
+			}
+		}
+	})
+	var b strings.Builder
+	code = r.a.HostCareEnable(ctx, EnableOptions{}, &b)
+	if code != 1 || !strings.Contains(b.String(), msgNothingRun) || strings.Contains(b.String(), msgBackground) {
+		t.Fatalf("enable: %d %q", code, b.String())
+	}
+	if r.hc.subs() != nil || stopped(r.hc.units()) || !r.exists(HostCareBinary) || !r.exists(hcConfig) || !r.exists(HostCareDir) || r.state() != HostCareIncomplete {
+		t.Fatalf("calls %q units %q state %s", r.hc.subs(), r.hc.units(), r.state())
+	}
+}
+
+// Enable's pre-check is hcDisable's three-way switch: an unreadable unit
+// state fails with nothing changed and nothing installed (no nodeadm
+// call); busy is 6; inactive and failed go on.
+func TestHostCareEnableUnitStateSwitch(t *testing.T) {
+	for _, st := range []string{"weird", "active"} {
+		r := newHCRig(t)
+		r.hc.set(func(h *fakeHC) { h.unitState = st })
+		snap := r.snapshot()
+		code, out := r.enable(EnableOptions{})
+		want := map[string]int{"weird": 1, "active": 6}[st]
+		if code != want || r.snapshot() != snap || r.nodeadm.paths() != nil || r.hc.subs() != nil || r.exists(HostCareBinary) {
+			t.Fatalf("%s: %d %q %v", st, code, out, r.nodeadm.paths())
+		}
+		if st == "weird" && !strings.Contains(out, "unreadable: nothing was changed") {
+			t.Fatalf("%s: %q", st, out)
+		}
+	}
+	r := newHCRig(t)
+	r.hc.set(func(h *fakeHC) { h.unitState = "failed" })
+	if code, out := r.enable(EnableOptions{}); code != 0 || r.hc.ran("enable") != 1 {
+		t.Fatalf("failed: %d %q", code, out)
+	}
+}
+
+// A Ctrl-C during a hung `systemctl show` in disable's wait takes effect
+// at once (not after the read's 2 min cap): exit 1, interrupted, nothing
+// changed.
+func TestHostCareDisableInterruptDuringHungShow(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.a.cfg.HostCare.DisableWait = time.Hour
+	r.hc.set(func(h *fakeHC) { h.unitSeq = []string{"active"}; h.showHang = true })
+	before := r.snapshot()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var out syncBuf
+	done := make(chan int, 1)
+	go func() { done <- r.a.HostCareDisable(ctx, DisableOptions{}, &out) }()
+	waitFor(t, "the hung read", func() bool { return countOf(r.hc.units(), "show") >= 2 })
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	select {
+	case code := <-done:
+		if code != 1 || !strings.Contains(out.String(), msgDisableInterrupted) || strings.Contains(out.String(), "unreadable") {
+			t.Fatalf("disable: %d %q", code, out.String())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the Ctrl-C waited for the hung systemctl")
+	}
+	if r.snapshot() != before || r.exists(hcDisabling) || r.hc.subs() != nil || stopped(r.hc.units()) {
+		t.Fatalf("something changed: %q %q", r.hc.subs(), r.hc.units())
+	}
+}
+
+// While a disable waits for the unit it holds the host-care lock: a loop
+// round that comes meanwhile (a run due) starts no `hostcare run`.
+func TestHostCareRoundDuringDisableWaitStartsNoRun(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.a.cfg.HostCare.DisableWait = 5 * time.Second
+	seq := make([]string, 30)
+	for i := range seq {
+		seq[i] = "active"
+	}
+	r.hc.set(func(h *fakeHC) { h.unitSeq = seq })
+	var out syncBuf
+	done := make(chan int, 1)
+	go func() { done <- r.a.HostCareDisable(context.Background(), DisableOptions{}, &out) }()
+	waitFor(t, "the wait", func() bool { return countOf(r.hc.units(), "show") >= 2 })
+	r.round()
+	if r.hc.ran("run") != 0 {
+		t.Fatalf("a round ran hostcare during the wait: %q", r.hc.subs())
+	}
+	if code := <-done; code != 0 || r.hc.ran("run") != 0 || stopped(r.hc.units()) {
+		t.Fatalf("disable: %d %q, calls %q", code, out.String(), r.hc.subs())
+	}
+}
+
+// Post-boot whose `hostcare post-boot` ends in the background (past
+// CallTimeout): the window isn't ended (no {"on":false}), nothing is
+// stopped.
+func TestHostCarePostBootBackgroundKeepsWindow(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	r.a.cfg.HostCare.CallTimeout = 50 * time.Millisecond
+	gate := make(chan struct{})
+	defer close(gate)
+	r.hc.set(func(h *fakeHC) { h.lastResult = "pending"; h.gate = map[string]chan struct{}{"post-boot": gate} })
+	r.a.PostBoot(context.Background())
+	if r.hc.ran("post-boot --health ok") != 1 || r.nodeadm.count("POST /v1/hostcare/maintenance") != 0 || stopped(r.hc.units()) {
+		t.Fatalf("calls %q %v units %q", r.hc.subs(), r.nodeadm.paths(), r.hc.units())
+	}
+	if !strings.Contains(r.log.String(), "runs on in the background") {
+		t.Fatalf("log %q", r.log.String())
 	}
 }

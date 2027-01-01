@@ -57,13 +57,14 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) ([]byte, error) {
 	} else {
 		cmd.Stdout, cmd.Stderr = &buf, &buf
 	}
-	// ctx ending kills the program with SIGKILL only (never SIGTERM or
-	// SIGINT; os/exec's default, pinned here). R64: a hostcare call's
-	// `systemd-run --wait` client may react to TERM / INT by stopping the
-	// transient unit it waits for; a KILLed client runs no cleanup, and the
-	// unit lives on in PID 1 on its own (hostcare and apt / dnf / dpkg are
-	// never interrupted mid-install). WaitDelay then bounds the wait for the
-	// output pipes (the unit holds their write ends through --pipe).
+	// ctx ending kills the program with SIGKILL (os/exec's default, pinned
+	// here belt and braces for R64: the client runs no code of its own on
+	// the way out). systemd-run itself never stops its unit: src/run/run.c
+	// has no StopUnit / KillUnit on any path and installs signal handlers
+	// only in PTY mode, so a hostcare unit lives on in PID 1 when its
+	// `systemd-run --wait` client is killed. WaitDelay: with --pipe the
+	// unit holds the write ends of our output pipes, so a killed client
+	// doesn't close them; their read ends are closed 5 s after the kill.
 	cmd.Cancel = func() error { return cmd.Process.Kill() }
 	cmd.WaitDelay = 5 * time.Second
 	err := cmd.Run()
