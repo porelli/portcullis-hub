@@ -193,6 +193,24 @@ var (
 	checkIDs   = []string{"run", "disk_root", "disk_data", "boot_space", "time_sync", "failed_units", "os_eol", "reboot_pending", "updates_tool"}
 )
 
+// reToken: §21.18's shape of an informational value a reader doesn't
+// know (kept raw, shown as unknown, never as ok).
+var reToken = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
+
+// open: an informational enum (§21.18): one of vals or an unknown token.
+// Decision fields (carrier, settings content, last.result, maintenance
+// state) stay oneOf.
+func open(s string, vals ...string) bool { return oneOf(s, vals...) || reToken.MatchString(s) }
+
+// KnownSeverity: a check's or kernel group's severity when this reader
+// knows it; an unknown one reads as a warning, never as ok.
+func KnownSeverity(s string) string {
+	if oneOf(s, "ok", "note", "warning", "critical") {
+		return s
+	}
+	return "warning"
+}
+
 func oneOf(s string, vals ...string) bool {
 	for _, v := range vals {
 		if s == v {
@@ -299,7 +317,7 @@ func (o StatusOS) validate() error {
 		return fault("bad_version_id")
 	case !printable(o.PrettyName, 128):
 		return fault("bad_pretty_name")
-	case !oneOf(o.Family, "debian", "ubuntu", "fedora", "rhel"):
+	case !open(o.Family, "debian", "ubuntu", "fedora", "rhel"):
 		return fault("bad_family")
 	}
 	if o.EOLDate != nil {
@@ -307,7 +325,7 @@ func (o StatusOS) validate() error {
 			return fault("bad_eol_date")
 		}
 	}
-	if !oneOf(o.EOLState, "supported", "soon", "past", "unknown") {
+	if !open(o.EOLState, "supported", "soon", "past", "unknown") {
 		return fault("bad_eol_state")
 	}
 	if !optChars(o.NextStep, 200) {
@@ -317,7 +335,7 @@ func (o StatusOS) validate() error {
 }
 
 func (s StatusSettings) validate() error {
-	if !oneOf(s.Source, "hub", "cli", "nodeadm", "none") {
+	if !open(s.Source, "hub", "cli", "nodeadm", "none") {
 		return fault("bad_source")
 	}
 	if s.Seq != nil && *s.Seq > maxSafe {
@@ -332,7 +350,7 @@ func (s StatusSettings) validate() error {
 		if r.Seq != nil && *r.Seq > maxSafe {
 			return fault("bad_seq")
 		}
-		if !oneOf(r.Why, "invalid", "seq_not_newer", "unreadable", "owner", "too_large") {
+		if !open(r.Why, "invalid", "seq_not_newer", "unreadable", "owner", "too_large") {
 			return fault("bad_why")
 		}
 	}
@@ -341,7 +359,7 @@ func (s StatusSettings) validate() error {
 
 func (u StatusUpdates) validate() error {
 	switch {
-	case !oneOf(u.Tool, "unattended-upgrades", "dnf-automatic"):
+	case !open(u.Tool, "unattended-upgrades", "dnf-automatic"):
 		return fault("bad_tool")
 	case u.SecurityPending > maxSafe:
 		return fault("bad_security_pending")
@@ -361,7 +379,7 @@ func (u StatusUpdates) validate() error {
 	switch {
 	case !optTime(u.CheckedAt), !optTime(u.AutoLastRunAt):
 		return fault("bad_time")
-	case !oneOf(u.AutoLastResult, "ok", "failed", "unknown"):
+	case !open(u.AutoLastResult, "ok", "failed", "unknown"):
 		return fault("bad_auto_last_result")
 	}
 	return nil
@@ -371,9 +389,18 @@ func (r StatusReboot) validate() error {
 	if !optTime(r.Since) {
 		return fault("bad_time")
 	}
-	// reasons: a subset of rebootWhys, in that order.
+	// reasons: no value twice; the known ones a subset of rebootWhys in
+	// that order, the unknown ones (§21.18) anywhere.
+	seen := map[string]bool{}
 	next := 0
 	for _, why := range r.Reasons {
+		if seen[why] || !reToken.MatchString(why) {
+			return fault("bad_reasons")
+		}
+		seen[why] = true
+		if !oneOf(why, rebootWhys...) {
+			continue
+		}
 		i := next
 		for i < len(rebootWhys) && rebootWhys[i] != why {
 			i++
@@ -404,7 +431,7 @@ func (r StatusReboot) validate() error {
 		if !validTime(sc.At) || !optTime(sc.AnnouncedAt) {
 			return fault("bad_time")
 		}
-		if !oneOf(sc.Kind, "auto", "requested") {
+		if !open(sc.Kind, "auto", "requested") {
 			return fault("bad_kind")
 		}
 	}
@@ -412,7 +439,7 @@ func (r StatusReboot) validate() error {
 		switch {
 		case !validTime(p.At), !optTime(p.Until):
 			return fault("bad_time")
-		case !oneOf(p.Reason, "operation_running", "ops_file_stale", "cli_lock_held", "nodeadm_busy", "backup_failed", "window_ended", "maintenance_refused", "rate_limited", "runtime_install_failed", "hold", "reboot_missed", "container_list_failed"):
+		case !open(p.Reason, "operation_running", "ops_file_stale", "cli_lock_held", "nodeadm_busy", "backup_failed", "window_ended", "maintenance_refused", "rate_limited", "runtime_install_failed", "hold", "reboot_missed", "container_list_failed"):
 			return fault("bad_reason")
 		case !chars(p.Text, 200):
 			return fault("bad_text")
@@ -430,7 +457,7 @@ func (r StatusReboot) validate() error {
 		switch {
 		case !validTime(l.At):
 			return fault("bad_time")
-		case !oneOf(l.By, "hostcare", "other"):
+		case !open(l.By, "hostcare", "other"):
 			return fault("bad_by")
 		case !oneOf(l.Result, "pending", "healthy", "unhealthy"):
 			return fault("bad_result")
@@ -442,9 +469,9 @@ func (r StatusReboot) validate() error {
 		switch {
 		case !reHex16.MatchString(q.ID):
 			return fault("bad_id")
-		case !oneOf(q.Kind, "reboot_now", "reboot_window"):
+		case !open(q.Kind, "reboot_now", "reboot_window"):
 			return fault("bad_kind")
-		case !oneOf(q.State, "accepted", "done", "refused", "expired"):
+		case !open(q.State, "accepted", "done", "refused", "expired"):
 			return fault("bad_state")
 		case !chars(q.Text, 200):
 			return fault("bad_text")
@@ -453,20 +480,25 @@ func (r StatusReboot) validate() error {
 	return nil
 }
 
-// validateChecks: exactly checkIDs, each once, in order (bad_check_set),
-// then each entry's values.
+// validateChecks: every id of checkIDs present, no id twice, a check this
+// reader doesn't know (§21.18: a token) in any place (bad_check_set), then
+// each entry's values.
 func (s Status) validateChecks() error {
-	if len(s.Checks) != len(checkIDs) {
-		return fault("bad_check_set")
+	seen := map[string]bool{}
+	for _, c := range s.Checks {
+		if seen[c.ID] || !reToken.MatchString(c.ID) {
+			return fault("bad_check_set")
+		}
+		seen[c.ID] = true
 	}
-	for i, c := range s.Checks {
-		if c.ID != checkIDs[i] {
+	for _, id := range checkIDs {
+		if !seen[id] {
 			return fault("bad_check_set")
 		}
 	}
 	for _, c := range s.Checks {
 		switch {
-		case !oneOf(c.Severity, "ok", "note", "warning", "critical"):
+		case !open(c.Severity, "ok", "note", "warning", "critical"):
 			return fault("bad_severity")
 		case !chars(c.Text, 200):
 			return fault("bad_text")
@@ -485,13 +517,13 @@ func (k Kernel) validate() error {
 		switch {
 		case !reHex16.MatchString(g.ID):
 			return fault("bad_id")
-		case !oneOf(g.Category, "io_error", "fs_readonly", "oom_kill", "machine_check", "segfault"):
+		case !open(g.Category, "io_error", "fs_readonly", "oom_kill", "machine_check", "segfault"):
 			return fault("bad_category")
 		case !chars(g.Subject, 64):
 			return fault("bad_subject")
 		case g.ContainerID != nil && !reHex64.MatchString(*g.ContainerID):
 			return fault("bad_container_id")
-		case !oneOf(g.Severity, "ok", "note", "warning", "critical"):
+		case !open(g.Severity, "ok", "note", "warning", "critical"):
 			return fault("bad_severity")
 		case g.Count > maxSafe:
 			return fault("bad_count")
@@ -515,13 +547,13 @@ func (s Status) validateFixes() error {
 	seen := map[string]bool{}
 	for _, f := range s.Fixes {
 		switch {
-		case !oneOf(f.ID, "old_kernels", "package_cache"):
+		case !open(f.ID, "old_kernels", "package_cache"):
 			return fault("bad_id")
 		case seen[f.ID]:
 			return fault("bad_fixes")
 		case !validTime(f.At):
 			return fault("bad_time")
-		case !oneOf(f.Result, "ok", "failed", "skipped"):
+		case !open(f.Result, "ok", "failed", "skipped"):
 			return fault("bad_result")
 		case !optChars(f.Detail, 200):
 			return fault("bad_detail")

@@ -13,20 +13,25 @@ import (
 	"time"
 )
 
-// vectorCase is one case of a testdata/contract/<doc>_vectors.json file
+// vectorCase is one case of a testdata/contract/<doc>/v1/ vectors file
 // (core's byte copies, never edited or regenerated).
 type vectorCase struct {
-	Name    string          `json:"name"`
-	Doc     json.RawMessage `json:"doc"`
-	Valid   bool            `json:"valid"`
-	Why     *string         `json:"why"`
-	Now     *string         `json:"now"`
-	LastSeq *uint64         `json:"last_seq"`
+	Name       string          `json:"name"`
+	Supersedes string          `json:"supersedes"`
+	Doc        json.RawMessage `json:"doc"`
+	Valid      bool            `json:"valid"`
+	Why        *string         `json:"why"`
+	Now        *string         `json:"now"`
+	LastSeq    *uint64         `json:"last_seq"`
 }
 
-func loadVectors(t *testing.T, doc string) []vectorCase {
+// readVectors: one vectors file's cases (none when the file is missing).
+func readVectors(t *testing.T, path string) []vectorCase {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "contract", doc+"_vectors.json"))
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,13 +39,59 @@ func loadVectors(t *testing.T, doc string) []vectorCase {
 		V     int          `json:"v"`
 		Cases []vectorCase `json:"cases"`
 	}
-	if err := json.Unmarshal(b, &f); err != nil {
-		t.Fatal(err)
-	}
-	if f.V != 1 || len(f.Cases) == 0 {
-		t.Fatalf("%s: v %d, %d cases", doc, f.V, len(f.Cases))
+	if err := json.Unmarshal(b, &f); err != nil || f.V != 1 || len(f.Cases) == 0 {
+		t.Fatalf("%s: %v (v %d, %d cases)", path, err, f.V, len(f.Cases))
 	}
 	return f.Cases
+}
+
+// loadVectors: a document's v1 cases (core's vectors README): the released
+// <doc>/v1/<doc>_vectors.json without the cases compat_vectors.json
+// supersedes, then every compat case (§21.18; a superseding case takes
+// the released case's document and now).
+func loadVectors(t *testing.T, doc string) []vectorCase {
+	t.Helper()
+	dir := filepath.Join("testdata", "contract", doc, "v1")
+	base := readVectors(t, filepath.Join(dir, doc+"_vectors.json"))
+	compat := readVectors(t, filepath.Join(dir, "compat_vectors.json"))
+	if compat == nil {
+		t.Fatalf("%s: compat_vectors.json is missing", dir)
+	}
+	byName := map[string]vectorCase{}
+	for _, c := range base {
+		byName[c.Name] = c
+	}
+	gone := map[string]bool{}
+	var fresh []vectorCase
+	for _, c := range compat {
+		if c.Supersedes == "" {
+			if _, dup := byName[c.Name]; dup {
+				t.Fatalf("%s: compat case %q reuses a released name", doc, c.Name)
+			}
+			fresh = append(fresh, c)
+			continue
+		}
+		old, ok := byName[c.Supersedes]
+		if !ok || gone[c.Supersedes] || c.Doc != nil {
+			t.Fatalf("%s: compat case %q: bad supersedes %q", doc, c.Name, c.Supersedes)
+		}
+		gone[c.Supersedes] = true
+		c.Doc = old.Doc
+		if c.Now == nil {
+			c.Now = old.Now
+		}
+		if c.LastSeq == nil {
+			c.LastSeq = old.LastSeq
+		}
+		fresh = append(fresh, c)
+	}
+	var out []vectorCase
+	for _, c := range base {
+		if !gone[c.Name] {
+			out = append(out, c)
+		}
+	}
+	return append(out, fresh...)
 }
 
 // caseBytes returns a case's exact bytes: the decoded raw_b64, or the doc
@@ -173,6 +224,24 @@ func TestContractVectors(t *testing.T) {
 			st, err := DecodeStatus(caseBytes(t, c))
 			if checkOutcome(t, c, err) {
 				roundTrip(t, c.Name, st, MaxStatus, EncodeStatus, DecodeStatus)
+			}
+		}
+	})
+	// config and maintenance have compat cases only (§21.18).
+	t.Run("config", func(t *testing.T) {
+		for _, c := range loadVectors(t, "config") {
+			cfg, err := DecodeConfig(caseBytes(t, c))
+			if checkOutcome(t, c, err) {
+				roundTrip(t, c.Name, cfg, MaxConfig, EncodeConfig, DecodeConfig)
+			}
+		}
+	})
+	t.Run("maintenance", func(t *testing.T) {
+		for _, c := range loadVectors(t, "maintenance") {
+			now := caseNow(t, c)
+			m, err := DecodeMaintenanceFile(caseBytes(t, c), now)
+			if checkOutcome(t, c, err) {
+				roundTrip(t, c.Name, m, MaxMaintenance, EncodeMaintenanceFile, func(b []byte) (MaintenanceFile, error) { return DecodeMaintenanceFile(b, now) })
 			}
 		}
 	})

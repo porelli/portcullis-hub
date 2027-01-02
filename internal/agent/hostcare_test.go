@@ -22,17 +22,22 @@ import (
 var hcContract = filepath.Join("..", "hostcare", "testdata", "contract")
 
 type hcCase struct {
-	Name    string          `json:"name"`
-	Doc     json.RawMessage `json:"doc"`
-	Valid   bool            `json:"valid"`
-	Why     *string         `json:"why"`
-	Now     *string         `json:"now"`
-	LastSeq *uint64         `json:"last_seq"`
+	Name       string          `json:"name"`
+	Supersedes string          `json:"supersedes"`
+	Doc        json.RawMessage `json:"doc"`
+	Valid      bool            `json:"valid"`
+	Why        *string         `json:"why"`
+	Now        *string         `json:"now"`
+	LastSeq    *uint64         `json:"last_seq"`
 }
 
-func hcVectors(t *testing.T, doc string) []hcCase {
+// hcReadVectors: one vectors file's cases (none when the file is missing).
+func hcReadVectors(t *testing.T, path string) []hcCase {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(hcContract, doc+"_vectors.json"))
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,9 +46,58 @@ func hcVectors(t *testing.T, doc string) []hcCase {
 		Cases []hcCase `json:"cases"`
 	}
 	if err := json.Unmarshal(b, &f); err != nil || f.V != 1 || len(f.Cases) == 0 {
-		t.Fatalf("%s vectors: %v (v %d, %d cases)", doc, err, f.V, len(f.Cases))
+		t.Fatalf("%s: %v (v %d, %d cases)", path, err, f.V, len(f.Cases))
 	}
 	return f.Cases
+}
+
+// hcVectors: a document's v1 cases (core's vectors README): the released
+// <doc>/v1/<doc>_vectors.json without the cases compat_vectors.json
+// supersedes, then every compat case (§21.18; a superseding case takes
+// the released case's document and now).
+func hcVectors(t *testing.T, doc string) []hcCase {
+	t.Helper()
+	dir := filepath.Join(hcContract, doc, "v1")
+	base := hcReadVectors(t, filepath.Join(dir, doc+"_vectors.json"))
+	compat := hcReadVectors(t, filepath.Join(dir, "compat_vectors.json"))
+	if compat == nil {
+		t.Fatalf("%s: compat_vectors.json is missing", dir)
+	}
+	byName := map[string]hcCase{}
+	for _, c := range base {
+		byName[c.Name] = c
+	}
+	gone := map[string]bool{}
+	var fresh []hcCase
+	for _, c := range compat {
+		if c.Supersedes == "" {
+			if _, dup := byName[c.Name]; dup {
+				t.Fatalf("%s: compat case %q reuses a released name", doc, c.Name)
+			}
+			fresh = append(fresh, c)
+			continue
+		}
+		old, ok := byName[c.Supersedes]
+		if !ok || gone[c.Supersedes] || c.Doc != nil {
+			t.Fatalf("%s: compat case %q: bad supersedes %q", doc, c.Name, c.Supersedes)
+		}
+		gone[c.Supersedes] = true
+		c.Doc = old.Doc
+		if c.Now == nil {
+			c.Now = old.Now
+		}
+		if c.LastSeq == nil {
+			c.LastSeq = old.LastSeq
+		}
+		fresh = append(fresh, c)
+	}
+	var out []hcCase
+	for _, c := range base {
+		if !gone[c.Name] {
+			out = append(out, c)
+		}
+	}
+	return append(out, fresh...)
 }
 
 // hcBytes is a case's exact bytes: raw_b64 decoded, else the doc compacted.
@@ -194,9 +248,9 @@ func TestHostCareNeverCreatesDir(t *testing.T) {
 	}
 }
 
-// TestHostCareSettingsWritten0640: settings.json is the re-encoded typed
-// value (compact, not the request's bytes), 0640, in the configured group,
-// with no temporary file left behind.
+// TestHostCareSettingsWritten0640: settings.json is the request's bytes
+// as they came (§21.18 rule 6: never a re-encoding), 0640, in the
+// configured group, with no temporary file left behind.
 func TestHostCareSettingsWritten0640(t *testing.T) {
 	a, dir := hcAPI(t, true, hcAt)
 	gid := os.Getgid()
@@ -212,8 +266,8 @@ func TestHostCareSettingsWritten0640(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Equal(b, sent) || string(b) != hcSettings {
-		t.Errorf("settings.json = %s, want the re-encoding %s", b, hcSettings)
+	if !bytes.Equal(b, sent) {
+		t.Errorf("settings.json = %q, want the bytes sent %q", b, sent)
 	}
 	fi, err := os.Lstat(filepath.Join(dir, "settings.json"))
 	hcMust(t, err)
@@ -251,14 +305,14 @@ func TestHostCareSettingsWritten0640(t *testing.T) {
 	}
 }
 
-// TestHostCareSettingsUnknownField400: an unknown key is 400 with kind
-// unknown_key (FR9), and nothing is written.
+// TestHostCareSettingsUnknownField400: an unknown key crit names is 400
+// with kind unknown_critical (FR9, §21.18), and nothing is written.
 func TestHostCareSettingsUnknownField400(t *testing.T) {
 	a, dir := hcAPI(t, true, hcAt)
-	body := strings.Replace(hcSettings, `"v":1,`, `"v":1,"enabled":true,`, 1)
+	body := strings.Replace(hcSettings, `"v":1,`, `"v":1,"crit":["enabled"],"enabled":true,`, 1)
 	rec := hcDo(a, "PUT", "/v1/hostcare/settings", []byte(body))
-	if msg, kind := hcErr(t, rec); rec.Code != 400 || kind != "unknown_key" || msg == "" || len([]rune(msg)) > 200 {
-		t.Errorf("unknown key: %d %s", rec.Code, rec.Body)
+	if msg, kind := hcErr(t, rec); rec.Code != 400 || kind != "unknown_critical" || msg == "" || len([]rune(msg)) > 200 {
+		t.Errorf("unknown critical key: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := os.Lstat(filepath.Join(dir, "settings.json")); !os.IsNotExist(err) {
 		t.Errorf("an invalid document was written: %v", err)
@@ -397,9 +451,9 @@ func TestAgentStatusTooLargeRefused(t *testing.T) {
 		t.Errorf("at the cap: %d (%d bytes)", rec.Code, rec.Body.Len())
 	}
 	for name, b := range map[string][]byte{
-		"64 KiB + 1":  append(append([]byte{}, atCap...), ' '),
-		"invalid":     []byte(`{"v":1}`),
-		"unknown key": bytes.Replace(hcStatusBytes(t, hcFullStatus), []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1),
+		"64 KiB + 1":           append(append([]byte{}, atCap...), ' '),
+		"invalid":              []byte(`{"v":1}`),
+		"unknown critical key": bytes.Replace(hcStatusBytes(t, hcFullStatus), []byte(`{"v":1,`), []byte(`{"v":1,"crit":["x"],"x":1,`), 1),
 	} {
 		hcMust(t, os.WriteFile(p, b, 0o644))
 		rec := hcDo(a, "GET", "/v1/hostcare/status", nil)
@@ -455,7 +509,7 @@ func hcMetrics(t *testing.T, data string) string {
 
 func hcGolden(t *testing.T, name string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(hcContract, name))
+	b, err := os.ReadFile(filepath.Join(hcContract, "metrics", "v1", name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -532,6 +586,46 @@ func TestHostCareRoutesNeedReadyAndControl(t *testing.T) {
 		want := 204
 		if rec := call(StateReady, CNControl, p); rec.Code != want {
 			t.Errorf("hub.control %s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestHostCareRelaysUnchanged: §21.18 rule 6. Each document with a crit
+// this agent knows and keys it doesn't (top level and nested) is written
+// byte for byte; one whose crit names a key it doesn't know is refused
+// (unknown_critical) and the file keeps its previous bytes.
+func TestHostCareRelaysUnchanged(t *testing.T) {
+	a, dir := hcAPI(t, true, hcAt)
+	docs := map[string]struct{ file, doc, bad string }{
+		"/v1/hostcare/settings": {"settings.json",
+			`{"v":1,"seq":7,"mode":"C","window":{"days":["sun"],"start":"03:00","minutes":120,"tz":"Europe/Rome"},"grace_days":14,` +
+				`"updates":"security","written_at":"2026-12-27T10:00:00Z","actor":"alice","crit":["window.start"],"x_new":{"a":[1,null]}}`,
+			`"crit":["window.tz"]`},
+		"/v1/hostcare/request": {"request.json",
+			`{"v":1,"id":"3f9a0c1d2e4b5a69","kind":"reboot_now","at":"2026-12-27T10:00:00Z","actor":"alice","crit":["kind"],"x_why":"kept"}`,
+			`"crit":["x_why"]`},
+		"/v1/hostcare/running-ops": {"running-ops.json",
+			`{"v":1,"written_at":"2026-12-27T10:00:00Z","ops":[{"op_id":"0123456789abcdef","op":"backup","key":"core","started_at":"2026-12-27T09:59:00Z","x_step":3}],"crit":["ops.key"],"x":true}`,
+			`"crit":["ops.x_step"]`},
+	}
+	for p, c := range docs {
+		if rec := hcDo(a, "PUT", p, []byte(c.doc)); rec.Code != 204 {
+			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, c.file))
+		hcMust(t, err)
+		if string(b) != c.doc {
+			t.Errorf("%s = %s, want the bytes sent %s", c.file, b, c.doc)
+		}
+		i := strings.Index(c.doc, `"crit":[`)
+		j := i + strings.Index(c.doc[i:], "]") + 1
+		bad := c.doc[:i] + c.bad + c.doc[j:]
+		rec := hcDo(a, "PUT", p, []byte(bad))
+		if _, kind := hcErr(t, rec); rec.Code != 400 || kind != "unknown_critical" {
+			t.Errorf("%s with an unknown crit: %d %s", p, rec.Code, rec.Body)
+		}
+		if b2, _ := os.ReadFile(filepath.Join(dir, c.file)); !bytes.Equal(b2, b) {
+			t.Errorf("%s changed after a refusal: %s", c.file, b2)
 		}
 	}
 }

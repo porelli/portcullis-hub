@@ -121,7 +121,7 @@ type kubeHostCareFixture struct {
 // settings.seq seq.
 func (f *kubeHostCareFixture) kubeStatusDoc(t *testing.T, node string, seq uint64) []byte {
 	t.Helper()
-	raw, err := os.ReadFile("../hostcare/testdata/contract/status_vectors.json")
+	raw, err := os.ReadFile("../hostcare/testdata/contract/status/v1/status_vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}

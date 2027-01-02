@@ -157,6 +157,15 @@ describe('host care model', () => {
     expect(m.requestLine).toBe('Requested reboot (in the next window): refused: a hold is set');
   });
 
+  it('a request kind a newer hostcare reports (§21.18) shows as it came, never as the next window', () => {
+    type Req = NonNullable<Reboot['request']>;
+    const m = withStatus({
+      reboot: { request: { id: '3f9a0c1d2e4b5a69', kind: 'reboot_later' as Req['kind'], state: 'waiting' as Req['state'], text: '' } },
+    });
+    expect(m.requestLine).toBe('Requested reboot (reboot_later): waiting');
+    expect(m.requestLine).not.toContain('window');
+  });
+
   it('no settings yet is report only', () => {
     const m = withStatus({ settings: { source: 'none', seq: null, effective: null }, reboot: required });
     expect(m.rebootLine).toBe('Report only: no settings yet');
@@ -211,6 +220,21 @@ describe('host care model', () => {
       ['disk_root', 'danger'], ['os_eol', 'secondary'], ['failed_units', 'warn'],
     ]);
     expect(severityTone('ok')).toBe('success');
+  });
+
+  it('a value a newer hostcare adds (§21.18) reads as a warning and shows as it came', () => {
+    type Check = HostCareStatus['checks'][number];
+    const unknown = (v: string) => v as Check['severity'];
+    const m = withStatus({
+      checks: [
+        { id: 'run', severity: 'ok', text: 'the run finished', value: 0 },
+        { id: 'raid' as Check['id'], severity: unknown('degraded'), text: 'one disk missing', value: null },
+      ],
+      reboot: { ...required, reasons: ['kernel', 'firmware' as Reboot['reasons'][number]] } as Partial<Reboot>,
+    });
+    expect(m.checks.map((c) => [c.id, c.tone])).toEqual([['raid', 'warn']]);
+    expect(severityTone(unknown('degraded'))).toBe('warn');
+    expect(m.pendingLine ?? m.rebootLine).toContain('a newer kernel is installed, firmware');
   });
 
   it('kernel groups order and raw container id', () => {

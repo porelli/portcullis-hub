@@ -100,6 +100,34 @@ func TestHostCareWritesFilesWhenOn(t *testing.T) {
 	}
 }
 
+// relays_documents_unchanged (§21.18 rule 6): the settings and the
+// request nodeadm sent, with a crit nodeagent knows and keys it doesn't,
+// are written byte for byte; settings whose crit names a key it doesn't
+// know aren't written (the previous file stays).
+func TestHostCareRelaysDocumentsUnchanged(t *testing.T) {
+	r := newHCRig(t)
+	r.on()
+	at := r.clk.Now().UTC().Format(time.RFC3339)
+	set := `{"v":1,"seq":3,"mode":"A","window":{"days":["sat","sun"],"start":"02:00","minutes":180,"tz":"Europe/Rome"},"grace_days":7,` +
+		`"updates":"security","written_at":"` + at + `","actor":"admin","crit":["window.start","mode"],"x_new":{"a":[1,null]}}`
+	req := `{"v":1,"id":"00000000000000b1","kind":"reboot_now","at":"` + at + `","actor":"admin","crit":["kind"],"x_why":"kept"}`
+	r.nodeadm.set(func(f *hcNodeadm) { f.settings, f.request = set, req })
+	r.round()
+	if got := r.read(HostCareDir + "/" + hcSettingsFile); got != set {
+		t.Fatalf("settings\n got %s\nwant %s", got, set)
+	}
+	if got := r.read(HostCareDir + "/" + hcRequestFile); got != req {
+		t.Fatalf("request\n got %s\nwant %s", got, req)
+	}
+	bad := strings.Replace(strings.Replace(set, `["window.start","mode"]`, `["window.tz"]`, 1), `"seq":3`, `"seq":4`, 1)
+	r.nodeadm.set(func(f *hcNodeadm) { f.settings = bad })
+	r.clk.add(5 * time.Minute)
+	r.round()
+	if got := r.read(HostCareDir + "/" + hcSettingsFile); got != set {
+		t.Fatalf("settings with an unknown crit were written: %s", got)
+	}
+}
+
 // off_dir_missing_runs_nothing_writes_nothing (U3).
 func TestHostCareOffDirMissingRunsNothingWritesNothing(t *testing.T) {
 	r := newHCRig(t)

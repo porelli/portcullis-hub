@@ -79,9 +79,12 @@ func hostCareDocError(w http.ResponseWriter, doc, id string) {
 
 // hostCarePut is a PUT of one §21 document: decoded strictly within its
 // cap (400 too_large over it, ruling R26; 400 with the reader id when invalid), the
-// clock checks at the agent's own clock, then the typed value re-encoded
-// and written as <dir>/<file>, 0640 in the appfiles group (10001), 204.
-func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now time.Time) ([]byte, error)) http.HandlerFunc {
+// clock checks at the agent's own clock, then the bytes as they came
+// written as <dir>/<file>, 0640 in the appfiles group (10001), 204. §21.18
+// rule 6: a relay passes a document through unchanged or refuses it — a
+// re-encoding of the typed value would drop its crit and every key this
+// agent doesn't know.
+func (a *API) hostCarePut(doc, file string, max int, check func(b []byte, now time.Time) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		fd, err := openHostCareDir(a.hostCareDir())
 		if errors.Is(err, errHostCareMissing) || errors.Is(err, errHostCareOff) {
@@ -102,17 +105,17 @@ func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now
 			writeError(w, http.StatusBadRequest, "the body can't be read")
 			return
 		}
-		out, err := reencode(b, a.now())
+		err = check(b, a.now())
 		var de *hostcare.DocError
 		if errors.As(err, &de) {
 			hostCareDocError(w, doc, de.ID)
 			return
 		}
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "the "+doc+" document can't be encoded")
+			writeError(w, http.StatusInternalServerError, "the "+doc+" document can't be read")
 			return
 		}
-		if err := writeAtDir(fd, file, out, 0o640, a.appfilesGID()); err != nil {
+		if err := writeAtDir(fd, file, b, 0o640, a.appfilesGID()); err != nil {
 			writeError(w, http.StatusInternalServerError, clipMsg("host care's "+file+": "+err.Error()))
 			return
 		}
@@ -121,32 +124,23 @@ func (a *API) hostCarePut(doc, file string, max int, reencode func(b []byte, now
 }
 
 func (a *API) hostCareSettings() http.HandlerFunc {
-	return a.hostCarePut("settings", "settings.json", hostcare.MaxSettings, func(b []byte, _ time.Time) ([]byte, error) {
-		s, err := hostcare.DecodeSettings(b)
-		if err != nil {
-			return nil, err
-		}
-		return hostcare.EncodeSettings(s)
+	return a.hostCarePut("settings", "settings.json", hostcare.MaxSettings, func(b []byte, _ time.Time) error {
+		_, err := hostcare.DecodeSettings(b)
+		return err
 	})
 }
 
 func (a *API) hostCareRequest() http.HandlerFunc {
-	return a.hostCarePut("request", "request.json", hostcare.MaxRequest, func(b []byte, now time.Time) ([]byte, error) {
-		q, err := hostcare.DecodeRequest(b, now)
-		if err != nil {
-			return nil, err
-		}
-		return hostcare.EncodeRequest(q)
+	return a.hostCarePut("request", "request.json", hostcare.MaxRequest, func(b []byte, now time.Time) error {
+		_, err := hostcare.DecodeRequest(b, now)
+		return err
 	})
 }
 
 func (a *API) hostCareRunningOps() http.HandlerFunc {
-	return a.hostCarePut("running-ops", "running-ops.json", hostcare.MaxRunningOps, func(b []byte, now time.Time) ([]byte, error) {
-		o, err := hostcare.DecodeRunningOps(b, now)
-		if err != nil {
-			return nil, err
-		}
-		return hostcare.EncodeRunningOps(o)
+	return a.hostCarePut("running-ops", "running-ops.json", hostcare.MaxRunningOps, func(b []byte, now time.Time) error {
+		_, err := hostcare.DecodeRunningOps(b, now)
+		return err
 	})
 }
 

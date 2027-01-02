@@ -131,7 +131,8 @@ func TestConfigValueRules(t *testing.T) {
 		{`"gid": 1000`, `"gid": 0`, "bad_gid"},
 		{`"runtime": "docker"`, `"runtime": "lxc"`, "bad_runtime"},
 		{`"v": 1`, `"v": 2`, "bad_version"},
-		{`"v": 1,`, `"v": 1, "extra": 1,`, "unknown_key"},
+		{`"user": "pc"`, `"user": "pc", "extra": 1`, "unknown_key"}, // the operator is closed (§21.18)
+		{`"v": 1,`, `"v": 1, "crit": ["extra"],`, "unknown_critical"},
 		{`"checkout": "/srv/portcullis",`, ``, "missing_key"},
 		{`"holds_core": true`, `"holds_core": null`, "null_key"},
 	} {
@@ -142,6 +143,10 @@ func TestConfigValueRules(t *testing.T) {
 		if id := configID(t, []byte(doc)); id != c.id {
 			t.Errorf("%s -> %s: %s, want %s", c.from, c.to, id, c.id)
 		}
+	}
+	// An unknown key outside the operator is ignored (§21.18).
+	if _, err := DecodeConfig([]byte(strings.Replace(base, `"v": 1,`, `"v": 1, "extra": {"a": [1]},`, 1))); err != nil {
+		t.Fatalf("an unknown top-level key: %v", err)
 	}
 	// A kubernetes node name, and a worker id.
 	for server, ok := range map[string]bool{"n1": true, "0n": true, "a-b": true, "a-": false, "-a": false, "A1": false, strings.Repeat("a", 63): true, strings.Repeat("a", 64): false} {
@@ -204,12 +209,16 @@ func TestMaintenanceFile(t *testing.T) {
 		{`{"v": 1, "state": "granted", "until": "2026-12-27T12:00:00Z", "why": "x", "at": "2026-12-27T10:00:00Z", "solo": false}`, "bad_why"},
 		{`{"v": 1, "state": "wanted", "until": null, "why": "x", "at": "2026-12-27T10:00:00Z", "solo": false}`, "bad_state"},
 		{`{"v": 1, "state": "refused", "until": null, "why": "x", "at": "2026-12-27T10:00:00.5Z", "solo": false}`, "bad_time"},
-		{`{"v": 1, "state": "refused", "until": null, "why": "x", "at": "2026-12-27T10:00:00Z", "solo": false, "kind": "rate_limited"}`, "unknown_key"},
+		{`{"v": 1, "state": "refused", "until": null, "why": "x", "at": "2026-12-27T10:00:00Z", "solo": false, "kind": "rate_limited", "kind": "x"}`, "duplicate_key"},
 		{`{"v": 1, "state": "refused", "until": null, "why": "` + strings.Repeat("é", 201) + `", "at": "2026-12-27T10:00:00Z", "solo": false}`, "bad_why"},
 	} {
 		if got := id([]byte(c.doc), now); got != c.id {
 			t.Errorf("%s: %s, want %s", c.doc, got, c.id)
 		}
+	}
+	// An unknown key is ignored (§21.18).
+	if _, err := DecodeMaintenanceFile([]byte(`{"v": 1, "state": "refused", "until": null, "why": "x", "at": "2026-12-27T10:00:00Z", "solo": false, "kind": "rate_limited"}`), now); err != nil {
+		t.Fatalf("an unknown key: %v", err)
 	}
 	// Older than 10 min is stale; more than 5 min ahead is future.
 	if got := id(granted, now.Add(5*time.Minute+time.Second)); got != "stale" {

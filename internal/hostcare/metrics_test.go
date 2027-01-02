@@ -26,7 +26,7 @@ func goldenStatus(t *testing.T, name string) *Status {
 
 func readGolden(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "contract", name))
+	b, err := os.ReadFile(filepath.Join("testdata", "contract", "metrics", "v1", name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +44,16 @@ const (
 // metrics_golden.prom without a server label (FR7).
 func TestRenderMetricsGolden(t *testing.T) {
 	got := RenderMetrics(goldenStatus(t, goldenFullName), "")
+	if want := readGolden(t, "metrics_golden.prom"); !bytes.Equal(got, want) {
+		t.Errorf("rendering differs from metrics_golden.prom:\n got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestRenderMetricsExactKeys: keys that differ from known ones only in
+// case (REBOOT, CHECKS, Carrier, Updates after the real ones) are unknown
+// keys: the full case's metrics, as hostcare and nodeadm render them.
+func TestRenderMetricsExactKeys(t *testing.T) {
+	got := RenderMetrics(goldenStatus(t, "compat: keys differing from known ones only in case are unknown keys (ignored)"), "")
 	if want := readGolden(t, "metrics_golden.prom"); !bytes.Equal(got, want) {
 		t.Errorf("rendering differs from metrics_golden.prom:\n got:\n%s\nwant:\n%s", got, want)
 	}
@@ -91,5 +101,28 @@ func TestRenderMetricsNil(t *testing.T) {
 func TestRenderMetricsEscapesLabels(t *testing.T) {
 	if got := escapeLabel("a\"b\\c\nd"); got != `a\"b\\c\nd` {
 		t.Errorf("escape = %s", got)
+	}
+}
+
+// TestMetricsUnknownValues (§21.18): an informational value the Hub doesn't
+// know keeps its raw label, and an unknown severity counts as a warning (2),
+// never as ok.
+func TestMetricsUnknownValues(t *testing.T) {
+	s := goldenStatus(t, goldenFullName)
+	s.Checks[1].Severity = "info"
+	s.Checks = append(s.Checks, Check{ID: "raid", Severity: "ok", Text: "ok"})
+	s.Kernel.Groups[0].Category, s.Kernel.Groups[0].Severity = "gpu_error", "fatal"
+	if err := s.Validate(); err != nil {
+		t.Fatalf("a status with unknown tokens: %v", err)
+	}
+	got := string(RenderMetrics(s, ""))
+	for _, want := range []string{
+		`portcullis_host_check_severity{check="disk_root"} 2` + "\n",
+		`portcullis_host_check_severity{check="raid"} 0` + "\n",
+		`category="gpu_error",severity="fatal"}`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
 	}
 }

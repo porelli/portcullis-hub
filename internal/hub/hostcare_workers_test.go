@@ -109,7 +109,7 @@ func (f *hostCareFixture) addWorker(t *testing.T, id string) *hcWorker {
 // with settings.seq seq.
 func (f *hostCareFixture) workerStatus(t *testing.T, id string, at time.Time, seq uint64) []byte {
 	t.Helper()
-	raw, err := os.ReadFile("../hostcare/testdata/contract/status_vectors.json")
+	raw, err := os.ReadFile("../hostcare/testdata/contract/status/v1/status_vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -537,7 +537,7 @@ func TestAgentUsageStrictDecode(t *testing.T) {
 // status, written now.
 func hostCareWorkerStatus(t *testing.T) []byte {
 	t.Helper()
-	raw, err := os.ReadFile("../../hostcare/testdata/contract/status_vectors.json")
+	raw, err := os.ReadFile("../../hostcare/testdata/contract/status/v1/status_vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -644,9 +644,9 @@ func TestBackendHostCareRefusalKind(t *testing.T) {
 	}{
 		"future request":    {func() error { return b.HostCarePutRequest(ctx, r) }, "future"},
 		"stale running-ops": {func() error { return b.HostCarePutRunningOps(ctx, o) }, "stale"},
-		"unknown key": {func() error {
-			return b.HostCarePutForTest(ctx, "HostCareSettings", bytes.Replace(settings, []byte(`{"v":1,`), []byte(`{"v":1,"x":1,`), 1))
-		}, "unknown_key"},
+		"unknown critical key": {func() error {
+			return b.HostCarePutForTest(ctx, "HostCareSettings", bytes.Replace(settings, []byte(`{"v":1,`), []byte(`{"v":1,"crit":["x"],"x":1,`), 1))
+		}, "unknown_critical"},
 		"settings over the cap": {func() error {
 			return b.HostCarePutForTest(ctx, "HostCareSettings", append(settings, bytes.Repeat([]byte(" "), hostcare.MaxSettings)...))
 		}, "too_large"},

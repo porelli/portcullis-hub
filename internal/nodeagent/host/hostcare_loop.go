@@ -213,18 +213,17 @@ func (a *Agent) hcRunOnce(ctx context.Context) bool {
 }
 
 // hcWriteInputs writes the answer's settings and request (each re-read
-// strictly) and running-ops from busy; true when a new request arrived.
-// Never config.json.
+// strictly, then written as nodeadm sent them: §21.18 rule 6, a relay
+// passes a document through unchanged or refuses it — a re-encoding would
+// drop its crit and every key this nodeagent doesn't know) and
+// running-ops from busy (nodeagent's own document); true when a new
+// request arrived. Never config.json.
 func (a *Agent) hcWriteInputs(ans *na.HostCareAnswer, now time.Time) bool {
 	now = utcSecond(now)
 	if ans.Settings.Valid {
-		s, err := hostcare.DecodeSettings(ans.Settings.V)
-		var b []byte
+		_, err := hostcare.DecodeSettings(ans.Settings.V)
 		if err == nil {
-			b, err = hostcare.EncodeSettings(s)
-		}
-		if err == nil {
-			err = a.writeInput(hcSettingsFile, b)
+			err = a.writeInput(hcSettingsFile, ans.Settings.V)
 		}
 		if err != nil {
 			a.log.Warn("host care: nodeadm's settings aren't written", "err", err.Error())
@@ -233,12 +232,8 @@ func (a *Agent) hcWriteInputs(ans *na.HostCareAnswer, now time.Time) bool {
 	newReq := false
 	if ans.Request.Valid {
 		r, err := hostcare.DecodeRequest(ans.Request.V, now)
-		var b []byte
 		if err == nil {
-			b, err = hostcare.EncodeRequest(r)
-		}
-		if err == nil {
-			err = a.writeInput(hcRequestFile, b)
+			err = a.writeInput(hcRequestFile, ans.Request.V)
 		}
 		if err != nil {
 			a.log.Warn("host care: nodeadm's reboot request isn't written", "err", err.Error())
