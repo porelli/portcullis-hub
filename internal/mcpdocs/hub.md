@@ -2531,6 +2531,93 @@ button on the instance page, and no AI tool can reach them.
 `lan_only_exposed` judges each port against **its own server's** Local
 networks. An address in the link subnet or the built-in VPN subnet never
 counts as local, whatever the list says.
+
+### Host care
+
+Below the findings, the Doctor tab has a **Host care** section with one card
+per server: the primary, each [worker](servers.md) (ready or offline) and, on
+Kubernetes, each cluster node. [Host care](host-care.md) is optional and off
+by default, and Portcullis runs the same with it off. Only administrators see
+the section.
+
+While host care is off on a server, its card is one line, with no buttons and
+no warnings: "Host care is off on <name>. To turn it on, run
+`./portcullis host enable` on that server." A Kubernetes node's line names
+[the commands for a node](host-care.md#host-care-on-kubernetes), and may add
+"Turned off by <actor> at <time>". The Hub has no control that turns host care
+on.
+
+A worker whose agent is older than the Hub shows "this server's agent is older
+than the Hub: ./portcullis worker upgrade on it" instead, and the Hub sends it
+nothing for host care. There is no doctor finding of its own for this: the
+`server_agent_outdated` and `server_agent_incompatible` findings name the
+agent.
+
+While it is on, the card shows:
+
+- the state: on, or stale (no report for over 2 h by the Hub's clock, or a
+  report more than 5 minutes in the future), or "Can't read host care's
+  status.";
+- the settings in effect: mode, window and grace, in the server's time zone,
+  and "Waiting for the host to apply (seq n)" while a saved change hasn't
+  reached the server yet;
+- the pending updates, with the held runtime packages;
+- the reboot: pending, scheduled, postponed with the reason, or held;
+- every check that isn't ok, and the kernel error groups (five, then
+  **Show all**).
+
+| Button | Does | Needs | Audited as |
+|--------|------|-------|------------|
+| **Change settings** | Mode, window, grace days, and security or all updates. The server applies them at its next run | An administrator | `host.settings` (every field) |
+| **Reboot now**, **Reboot in the next window** | Asks for a reboot | A fresh sign-in | `host.reboot_request` |
+| **Turn host care off** (Kubernetes nodes only) | Turns that node off | A confirmation | `host.node_disabled` |
+
+The buttons are off while you are signed in as someone else.
+
+**A reboot from the Hub is held by the 24 h limit.** Host care reboots a
+server at most once in 24 hours on its own or from the Hub. If it rebooted in
+the last 24 hours, the request waits. **Reboot now** stays valid for 6 hours,
+the other button until the end of the first window that starts after you ask,
+so a request can expire while it waits. A reboot also waits for the
+[other steps](host-care.md#when-it-reboots): no hold, no running operation
+and, on a server that holds the core, a backup. Sign-in is down while such a
+server reboots; a worker's apps are down while it reboots.
+
+If a server is reachable but its host care has stopped reporting, the card is
+stale and the buttons still work: the request runs when host care next runs,
+if it is still valid. An [offline worker](servers.md#when-something-is-down)
+keeps its last report under an **Offline** badge, and its buttons are off:
+"This server is offline: settings and reboot requests can't reach it until
+it's back." A worker's agent that refuses what the Hub sends makes the save
+fail with the reason, and a hint to check the two clocks when the reason is
+the time.
+
+**Hold.** If a server comes back unhealthy after a reboot, its card shows the
+hold and why, and no further reboot starts. Fix the cause, then clear it on
+that server ([A boot-loop hold](host-care.md#a-boot-loop-hold)). The card
+names `sudo ./portcullis host clear-hold`; on a Kubernetes node that isn't
+the install host, use `sudo /usr/local/lib/portcullis/hostcare clear-hold
+--actor <you>` instead. The Hub can't clear a hold.
+
+**On Kubernetes:**
+
+- The settings are one set for the whole cluster: the form says "Settings
+  apply to every node.", and saving on any node's card changes **every node**.
+  If someone saved in between, the save is refused: reload and save again.
+- The window uses the time zone pinned from the node's first report, shown
+  next to the window.
+- The card lists "Host care's maintenance windows" on the node: from when to
+  when, and whether it was the host-care window or a reboot request.
+- On a single-node cluster, sign-in is down during the reboot.
+- After **Turn host care off**, the card shows "Turned off by <actor> at
+  <time>". The node acts at its next poll. Turning a node off on the node
+  itself adds no such line.
+
+**What the Hub can't do.** It has no shell on the server, can't name a package
+to install or remove, and can't run a command of its choosing. It writes a few
+small files with fixed fields, and the root program reads them: see
+[Hardening](hardening.md#host-care).
+
 ## Usage
 
 The **Usage** tab shows how much CPU, memory, network, disk IO and storage each
