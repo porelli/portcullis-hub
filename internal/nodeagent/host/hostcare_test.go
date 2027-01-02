@@ -46,7 +46,7 @@ func TestHostCareStateOnOffIncomplete(t *testing.T) {
 		{name: "a crashed enable (dir without P)", dir: true, want: HostCareIncomplete},
 		{name: "a crash after the rewrite (adopted, holds_core false)", dir: true, s: true, p: true, cfg: true, bin: true, adopted: true, want: HostCareIncomplete},
 		{name: "holds_core true on a joined node", dir: true, s: true, p: true, cfg: true, bin: true, cfgBody: "holds", want: HostCareIncomplete},
-		{name: "an unknown key", dir: true, s: true, p: true, cfg: true, bin: true, cfgBody: "unknown", want: HostCareIncomplete},
+		{name: "an unknown critical key", dir: true, s: true, p: true, cfg: true, bin: true, cfgBody: "unknown", want: HostCareIncomplete},
 		{name: "a bad carrier", dir: true, s: true, p: true, cfg: true, bin: true, cfgBody: "carrier", want: HostCareIncomplete},
 		{name: "not JSON", dir: true, s: true, p: true, cfg: true, bin: true, cfgBody: "nojson", want: HostCareIncomplete},
 		{name: "a dangling config symlink", dir: true, s: true, p: true, bin: true, danglingCfg: true, want: HostCareIncomplete},
@@ -78,7 +78,7 @@ func TestHostCareStateOnOffIncomplete(t *testing.T) {
 				case "holds":
 					body = string(r.config(true))
 				case "unknown":
-					body = strings.Replace(body, `{"v":1,`, `{"v":1,"extra":1,`, 1)
+					body = strings.Replace(body, `{"v":1,`, `{"v":1,"crit":["extra"],"extra":1,`, 1)
 				case "carrier":
 					body = strings.Replace(body, `"carrier":"kubernetes"`, `"carrier":"cloud"`, 1)
 				case "nojson":

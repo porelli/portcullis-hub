@@ -306,7 +306,7 @@ func TestRunHostCareOpsLogsAgainAfterRecovery(t *testing.T) {
 // and settings.seq seq.
 func (f *hostCareFixture) writeStatus(t *testing.T, seq uint64, edit ...func(*hostcare.Status)) {
 	t.Helper()
-	raw, err := os.ReadFile("../hostcare/testdata/contract/status_vectors.json")
+	raw, err := os.ReadFile("../hostcare/testdata/contract/status/v1/status_vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}

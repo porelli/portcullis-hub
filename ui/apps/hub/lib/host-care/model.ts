@@ -37,6 +37,12 @@ const REBOOT_EVERY = 24 * HOUR;
 
 const TONES: Record<Severity, SeverityTone> = { ok: 'success', note: 'secondary', warning: 'warn', critical: 'danger' };
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, note: 2, ok: 3 };
+/**
+ * A severity this page doesn't know (contract §21.18: a newer hostcare's
+ * informational value) reads as a warning, never as ok.
+ */
+const toneOf = (s: Severity): SeverityTone => TONES[s] ?? TONES.warning;
+const rankOf = (s: Severity): number => RANK[s] ?? RANK.warning;
 
 const REASONS: Record<Reboot['reasons'][number], string> = {
   kernel: 'a newer kernel is installed',
@@ -173,7 +179,7 @@ const OLDER_AGENT = "This server's agent is older than the Hub: `./portcullis wo
 const WORKER_OPS_STALE = "the primary's Hub hasn't reached this server for over 10 minutes";
 
 export function severityTone(s: Severity): SeverityTone {
-  return TONES[s];
+  return toneOf(s);
 }
 
 /** 24 h after host care's own last reboot, while that is still ahead; else null. */
@@ -223,7 +229,8 @@ const ageWords = (iso: string, now: number) => agoWords(iso, now).replace(/ ago$
 function pendingText(r: Reboot, clock: Clock): string | null {
   if (!r.required) return null;
   const since = r.since ? ` since ${clock.date(r.since)}` : '';
-  const why = r.reasons.map((x) => REASONS[x]).join(', ');
+  // An unknown reason (§21.18) is shown as it came.
+  const why = r.reasons.map((x) => REASONS[x] ?? x).join(', ');
   return `Reboot pending${since}${why ? ` (${why})` : ''}`;
 }
 
@@ -379,17 +386,17 @@ export function toHostCareModel(
   m.requestLine = requestText(status.reboot);
   m.updatesLine = updatesText(status);
 
-  const checks = status.checks.map((c) => ({ id: c.id, severity: c.severity, tone: TONES[c.severity], text: c.text }));
+  const checks = status.checks.map((c) => ({ id: c.id, severity: c.severity, tone: toneOf(c.severity), text: c.text }));
   m.checks = checks.filter((c) => c.severity !== 'ok');
 
   m.kernelGroups = [...status.kernel.groups]
-    .sort((a, b) => RANK[a.severity] - RANK[b.severity] || Date.parse(b.last_at) - Date.parse(a.last_at))
+    .sort((a, b) => rankOf(a.severity) - rankOf(b.severity) || Date.parse(b.last_at) - Date.parse(a.last_at))
     .map((g) => ({
       id: g.id,
       category: g.category,
       subject: g.subject,
       severity: g.severity,
-      tone: TONES[g.severity],
+      tone: toneOf(g.severity),
       container: g.container_id?.slice(0, 12) ?? null,
       count: g.count,
       firstAt: clock.time(g.first_at),

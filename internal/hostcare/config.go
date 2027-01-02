@@ -41,6 +41,10 @@ type Operator struct {
 	RuntimeDir *string `json:"runtime_dir"`
 }
 
+// closedObject: §21.18 rule 3, the operator object refuses unknown keys
+// (it decides who hostcare runs ./portcullis as).
+func (Operator) closedObject() {}
+
 var (
 	reUnixUser = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 	reWorkerID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)

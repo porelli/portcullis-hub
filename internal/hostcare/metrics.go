@@ -80,7 +80,7 @@ func RenderMetrics(s *Status, server string) []byte {
 	add("portcullis_host_reboot_hold", "1 while a boot-loop hold stops automatic reboots.", one(b2i(r.Hold != nil)))
 	var checks []metricSample
 	for _, c := range s.Checks {
-		checks = append(checks, metricSample{labels: [][2]string{{"check", c.ID}}, value: severityValue[c.Severity]})
+		checks = append(checks, metricSample{labels: [][2]string{{"check", c.ID}}, value: severityValue[KnownSeverity(c.Severity)]})
 	}
 	add("portcullis_host_check_severity", "Each host check's severity: 0 ok, 1 note, 2 warning, 3 critical.", checks)
 	newest := map[[2]string]time.Time{}

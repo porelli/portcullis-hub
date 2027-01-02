@@ -213,6 +213,21 @@ describe('host care model', () => {
     expect(severityTone('ok')).toBe('success');
   });
 
+  it('a value a newer hostcare adds (§21.18) reads as a warning and shows as it came', () => {
+    type Check = HostCareStatus['checks'][number];
+    const unknown = (v: string) => v as Check['severity'];
+    const m = withStatus({
+      checks: [
+        { id: 'run', severity: 'ok', text: 'the run finished', value: 0 },
+        { id: 'raid' as Check['id'], severity: unknown('degraded'), text: 'one disk missing', value: null },
+      ],
+      reboot: { ...required, reasons: ['kernel', 'firmware' as Reboot['reasons'][number]] } as Partial<Reboot>,
+    });
+    expect(m.checks.map((c) => [c.id, c.tone])).toEqual([['raid', 'warn']]);
+    expect(severityTone(unknown('degraded'))).toBe('warn');
+    expect(m.pendingLine ?? m.rebootLine).toContain('a newer kernel is installed, firmware');
+  });
+
   it('kernel groups order and raw container id', () => {
     const g = (id: string, severity: 'note' | 'warning' | 'critical', last_at: string, container_id: string | null = null) => ({
       id, category: 'io_error' as const, subject: 'sda', container_id, severity, count: 1,

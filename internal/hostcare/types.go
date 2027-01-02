@@ -397,13 +397,25 @@ func decodeDoc(b []byte, max int, out any, ids map[string]string, pre func(*jnod
 		return fault("bad_json")
 	}
 	t := reflect.TypeOf(out).Elem()
-	for _, pass := range []keyPass{passUnknown, passDuplicate, passMissing, passNull} {
+	// §21.18: an unknown key is a fault only in a closed object (passUnknown
+	// skips the others); a duplicate is refused at any depth, inside
+	// ignored values too.
+	if id := checkKeys(root, t, passUnknown); id != "" {
+		return fault(id)
+	}
+	if hasDuplicate(root) {
+		return fault("duplicate_key")
+	}
+	for _, pass := range []keyPass{passMissing, passNull} {
 		if id := checkKeys(root, t, pass); id != "" {
 			return fault(id)
 		}
 	}
 	if v := root.get("v"); v.kind != jNum || v.s != "1" {
 		return fault("bad_version")
+	}
+	if err := checkCrit(root, t); err != nil {
+		return err
 	}
 	if pre != nil {
 		if err := pre(root); err != nil {
@@ -722,11 +734,99 @@ func (p *parser) number() (*jnode, error) {
 type keyPass int
 
 const (
-	passUnknown keyPass = iota
-	passDuplicate
+	passUnknown keyPass = iota // only in closed objects (§21.18 rule 3)
 	passMissing
 	passNull
 )
+
+// closedObject marks a document type whose unknown keys are refused
+// (§21.18 rule 3: config's operator); every other object ignores them.
+type closedObject interface{ closedObject() }
+
+var closedType = reflect.TypeOf((*closedObject)(nil)).Elem()
+
+// hasDuplicate: a key twice in one object anywhere in the tree.
+func hasDuplicate(n *jnode) bool {
+	if n.kind == jObj {
+		seen := map[string]bool{}
+		for _, k := range n.keys {
+			if seen[k] {
+				return true
+			}
+			seen[k] = true
+		}
+	}
+	for _, v := range n.vals {
+		if hasDuplicate(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// maxCrit: §21.18's cap on a document's crit list.
+const maxCrit = 32
+
+var reCritPart = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+// checkCrit is §21.18's crit check (step 4a, after v): absent is fine;
+// else a list of 1–32 distinct names of 1–8 keys joined by "." (bad_crit,
+// null included), each naming a key of t through objects, lists and
+// optional values (unknown_critical).
+func checkCrit(root *jnode, t reflect.Type) error {
+	crit := root.get("crit")
+	if crit == nil {
+		return nil
+	}
+	if crit.kind != jArr || len(crit.vals) == 0 || len(crit.vals) > maxCrit {
+		return fault("bad_crit")
+	}
+	seen := map[string]bool{}
+	for _, v := range crit.vals {
+		if v.kind != jStr || seen[v.s] || !critName(v.s) {
+			return fault("bad_crit")
+		}
+		seen[v.s] = true
+	}
+	for _, v := range crit.vals {
+		if !knows(t, strings.Split(v.s, ".")) {
+			return fault("unknown_critical")
+		}
+	}
+	return nil
+}
+
+func critName(s string) bool {
+	parts := strings.Split(s, ".")
+	if len(parts) > 8 {
+		return false
+	}
+	for _, p := range parts {
+		if !reCritPart.MatchString(p) {
+			return false
+		}
+	}
+	return true
+}
+
+// knows: whether path names a key of t.
+func knows(t reflect.Type, path []string) bool {
+	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
+		t = t.Elem()
+	}
+	if len(path) == 0 {
+		return true
+	}
+	if t.Kind() != reflect.Struct || t == timeType {
+		return false
+	}
+	for _, f := range fieldsOf(t) {
+		if f.name == path[0] {
+			return knows(f.t, path[1:])
+		}
+	}
+	return false
+}
 
 var timeType = reflect.TypeOf(time.Time{})
 
@@ -778,6 +878,9 @@ func checkKeys(n *jnode, t reflect.Type, pass keyPass) string {
 	fs := fieldsOf(t)
 	switch pass {
 	case passUnknown:
+		if !t.Implements(closedType) {
+			break
+		}
 		for _, k := range n.keys {
 			known := false
 			for _, f := range fs {
@@ -786,14 +889,6 @@ func checkKeys(n *jnode, t reflect.Type, pass keyPass) string {
 			if !known {
 				return "unknown_key"
 			}
-		}
-	case passDuplicate:
-		seen := map[string]bool{}
-		for _, k := range n.keys {
-			if seen[k] {
-				return "duplicate_key"
-			}
-			seen[k] = true
 		}
 	case passMissing:
 		for _, f := range fs {

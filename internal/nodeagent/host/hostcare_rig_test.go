@@ -460,7 +460,7 @@ func newHCRig(t *testing.T) *hcRig {
 	r.a.cfg.HostCare.BootPoll = 20 * time.Millisecond
 	r.hc = &fakeHC{r: r, next: r.run}
 	r.a.cfg.Run = r.hc
-	raw, err := os.ReadFile("../../hostcare/testdata/contract/nodeadm_vectors.json")
+	raw, err := os.ReadFile("../../hostcare/testdata/contract/nodeadm/v1/nodeadm_vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}
