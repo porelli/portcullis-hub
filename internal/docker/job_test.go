@@ -80,3 +80,33 @@ func TestRunJobProtocolOnlyOnStdout(t *testing.T) {
 		t.Fatalf("stderr isn't kept as diagnostic text:\n%.300s", res.Output)
 	}
 }
+
+// A job's start slower than requestTimeout is waited for (startTimeout,
+// flaky-tests A).
+func TestRunJobSlowStart(t *testing.T) {
+	oldReq, oldStart := requestTimeout, startTimeout
+	t.Cleanup(func() { requestTimeout, startTimeout = oldReq, oldStart })
+	requestTimeout, startTimeout = 50*time.Millisecond, 2*time.Second
+	c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/containers/create":
+			fmt.Fprint(w, `{"Id":"job1"}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/containers/job1/start":
+			time.Sleep(200 * time.Millisecond)
+			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/containers/job1/logs":
+			w.Header().Set("Content-Type", "application/vnd.docker.multiplexed-stream")
+			w.Write(frame(Stdout, "PCU result=ok\n"))
+		case r.Method == http.MethodPost && r.URL.Path == "/containers/job1/wait":
+			fmt.Fprint(w, `{"StatusCode":0}`)
+		case r.Method == http.MethodDelete && r.URL.Path == "/containers/job1":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, `{"message":"unexpected `+r.Method+" "+r.URL.Path+`"}`, 404)
+		}
+	}))
+	if res, err := c.RunJob(context.Background(), testJobSpec(), nil); err != nil || res.ExitCode != 0 {
+		t.Fatalf("slow start: %+v %v", res, err)
+	}
+}

@@ -168,10 +168,7 @@ func (c *Client) RunHelper(ctx context.Context, s RunSpec, out func(tar io.Reade
 			return nil, fmt.Errorf("copy into helper: %w", err)
 		}
 	}
-	sctx, cancel := context.WithTimeout(ctx, requestTimeout)
-	_, err = c.api.ContainerStart(sctx, id, client.ContainerStartOptions{})
-	cancel()
-	if err != nil {
+	if err := c.startContainer(ctx, id, "helper", s.Label); err != nil {
 		return nil, fmt.Errorf("start helper: %w", err)
 	}
 	code, err := c.waitHelper(ctx, id, s.Timeout)
@@ -193,6 +190,38 @@ func (c *Client) RunHelper(ctx context.Context, s RunSpec, out func(tar io.Reade
 		}
 	}
 	return res, nil
+}
+
+// startTimeout bounds the start of a started helper or job (POST
+// /containers/{id}/start), not requestTimeout: a start is engine work
+// (the mounts, the OCI spec, containerd's container record, runc), not a
+// lookup. It normally takes ~50 ms, but right after a core restore the
+// engine once sat on it for over 30 s while the host and every other
+// service answered, and answered again the moment the Hub gave up
+// (flaky-tests A, e2e-filesharing restore_core): under requestTimeout
+// that turned a Samba restart into a failure. `docker compose up` waits
+// on its own starts without a bound; this one stays bounded. A var for
+// tests.
+var startTimeout = 2 * time.Minute
+
+// slowStart: a start at least this slow is logged with its duration (the
+// engine's stall, for the next investigation).
+const slowStart = 5 * time.Second
+
+// startContainer starts the created helper or job id (kind, label: for
+// the log) under startTimeout.
+func (c *Client) startContainer(ctx context.Context, id, kind, label string) error {
+	began := time.Now()
+	sctx, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	_, err := c.api.ContainerStart(sctx, id, client.ContainerStartOptions{})
+	if d := time.Since(began); d >= slowStart {
+		log.Printf("docker: the engine took %s to start %s %s (%s): %v", d.Round(100*time.Millisecond), kind, shortID(id), label, err)
+	}
+	if err != nil && errors.Is(sctx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return fmt.Errorf("the engine did not start it within %s: %w", startTimeout, err)
+	}
+	return err
 }
 
 // waitHelper waits for the started helper to stop. Past timeout, or when

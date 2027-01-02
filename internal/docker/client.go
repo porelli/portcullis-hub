@@ -45,7 +45,8 @@ const (
 
 // requestTimeout bounds the non-streaming calls (list, inspect, ping, exec
 // create/inspect); logs, exec output and events are bounded by the
-// caller's context instead. A var for tests.
+// caller's context instead; a helper's or job's start has startTimeout
+// (run.go). A var for tests.
 var requestTimeout = 30 * time.Second
 
 // Client talks to one Docker daemon.
