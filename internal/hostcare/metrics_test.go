@@ -49,6 +49,16 @@ func TestRenderMetricsGolden(t *testing.T) {
 	}
 }
 
+// TestRenderMetricsExactKeys: keys that differ from known ones only in
+// case (REBOOT, CHECKS, Carrier, Updates after the real ones) are unknown
+// keys: the full case's metrics, as hostcare and nodeadm render them.
+func TestRenderMetricsExactKeys(t *testing.T) {
+	got := RenderMetrics(goldenStatus(t, "compat: keys differing from known ones only in case are unknown keys (ignored)"), "")
+	if want := readGolden(t, "metrics_golden.prom"); !bytes.Equal(got, want) {
+		t.Errorf("rendering differs from metrics_golden.prom:\n got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // TestRenderMetricsGoldenNone: source none renders exactly
 // metrics_golden_none.prom (FR7).
 func TestRenderMetricsGoldenNone(t *testing.T) {

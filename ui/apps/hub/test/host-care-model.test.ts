@@ -157,6 +157,15 @@ describe('host care model', () => {
     expect(m.requestLine).toBe('Requested reboot (in the next window): refused: a hold is set');
   });
 
+  it('a request kind a newer hostcare reports (§21.18) shows as it came, never as the next window', () => {
+    type Req = NonNullable<Reboot['request']>;
+    const m = withStatus({
+      reboot: { request: { id: '3f9a0c1d2e4b5a69', kind: 'reboot_later' as Req['kind'], state: 'waiting' as Req['state'], text: '' } },
+    });
+    expect(m.requestLine).toBe('Requested reboot (reboot_later): waiting');
+    expect(m.requestLine).not.toContain('window');
+  });
+
   it('no settings yet is report only', () => {
     const m = withStatus({ settings: { source: 'none', seq: null, effective: null }, reboot: required });
     expect(m.rebootLine).toBe('Report only: no settings yet');

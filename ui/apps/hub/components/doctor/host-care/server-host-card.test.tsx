@@ -168,6 +168,34 @@ describe('<ServerHostCard>', () => {
     expect(dlg.textContent).not.toContain(zonedTime('Europe/Rome', start));
   });
 
+  it('values a newer hostcare adds (§21.18) show as they came: a refusal why, a kernel category', async () => {
+    type St = ReturnType<typeof status>;
+    const r = render({
+      [`GET ${PATH}`]: () =>
+        json(
+          view({
+            status: status({
+              settings: { refused: { seq: 9, why: 'too_old' as NonNullable<St['settings']['refused']>['why'] } },
+              kernel: {
+                groups: [
+                  {
+                    id: '0123456789abcdef', category: 'gpu_error' as St['kernel']['groups'][number]['category'], subject: 'gpu0',
+                    container_id: null, severity: 'warning', count: 2, first_at: '2026-04-20T08:00:00Z',
+                    last_at: '2026-04-20T08:30:00Z', sample: 'x',
+                  },
+                ],
+              },
+            }),
+          })
+        ),
+    });
+    await screen.findByRole('button', { name: 'Change settings' });
+    expect(r.container.querySelector('[data-hc-refused]')?.textContent).toBe('The host refused the settings (seq 9): too_old.');
+    const row = r.container.querySelector('[data-hc-group="0123456789abcdef"]') as HTMLElement;
+    expect(row.textContent).toContain('gpu_error');
+    expect(row.textContent).toContain('on gpu0');
+  });
+
   it('no settings yet reads without a double colon', async () => {
     render({
       [`GET ${PATH}`]: () =>

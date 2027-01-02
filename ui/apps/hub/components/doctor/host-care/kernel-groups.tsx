@@ -41,7 +41,8 @@ export function KernelGroups({ groups, dropped }: { groups: KernelRow[]; dropped
               <Badge variant={g.tone} data-hc-badge="">
                 {g.severity}
               </Badge>
-              <span className="font-medium">{CATEGORY[g.category]}</span>
+              {/* §21.18: a category a newer hostcare adds shows as it came. */}
+              <span className="font-medium [overflow-wrap:anywhere]">{CATEGORY[g.category] ?? g.category}</span>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 on <Mono>{g.subject}</Mono>
                 {g.container ? (

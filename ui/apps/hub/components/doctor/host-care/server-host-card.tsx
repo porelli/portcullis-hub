@@ -311,7 +311,7 @@ function Body({
           {m.settingsRefused ? (
             <p data-hc-refused="" className="text-warn-text [overflow-wrap:anywhere]">
               The host refused the settings{m.settingsRefused.seq !== null ? ` (seq ${m.settingsRefused.seq})` : ''}:{' '}
-              {REFUSED[m.settingsRefused.why]}.
+              {REFUSED[m.settingsRefused.why] ?? m.settingsRefused.why}.
             </p>
           ) : null}
           {pendingSettingsLine}

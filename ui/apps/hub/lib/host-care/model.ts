@@ -266,7 +266,9 @@ function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string
 function requestText(r: Reboot): string | null {
   if (!r.request) return null;
   const { kind, state, text } = r.request;
-  const when = kind === 'reboot_now' ? 'now' : 'in the next window';
+  // §21.18: a kind a newer hostcare reports shows as it came, never as a
+  // window reboot.
+  const when = kind === 'reboot_now' ? 'now' : kind === 'reboot_window' ? 'in the next window' : kind;
   return `Requested reboot (${when}): ${state}${text ? `: ${text}` : ''}`;
 }
 
