@@ -111,10 +111,7 @@ func (c *Client) RunJob(ctx context.Context, s JobSpec, onLine func(string)) (*J
 			log.Printf("docker: removing job %s (%s): %v", shortID(id), s.Label, err)
 		}
 	}()
-	sctx, cancel := context.WithTimeout(ctx, requestTimeout)
-	_, err = c.api.ContainerStart(sctx, id, client.ContainerStartOptions{})
-	cancel()
-	if err != nil {
+	if err := c.startContainer(ctx, id, "job", s.Label); err != nil {
 		return nil, fmt.Errorf("start job: %w", err)
 	}
 	out := &tailBuffer{max: MaxRunStdout}

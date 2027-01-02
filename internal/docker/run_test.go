@@ -26,10 +26,13 @@ type fakeRun struct {
 	putBody  string
 	getPath  string
 	startErr bool
-	block    bool // wait blocks until the request is cancelled
-	exit     int
-	stdout   string
-	stderr   string
+	// startDelay: the start answers after it (or when the request is
+	// cancelled, with no answer).
+	startDelay time.Duration
+	block      bool // wait blocks until the request is cancelled
+	exit       int
+	stdout     string
+	stderr     string
 }
 
 func (f *fakeRun) record(s string) {
@@ -60,6 +63,13 @@ func (f *fakeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.putPath, f.putBody = r.URL.Query().Get("path"), string(b)
 	case r.Method == "POST" && r.URL.Path == "/containers/f1/start":
 		f.record("start")
+		if f.startDelay > 0 {
+			select {
+			case <-time.After(f.startDelay):
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if f.startErr {
 			http.Error(w, `{"message":"cannot start"}`, 500)
 			return
@@ -476,5 +486,44 @@ func TestInspectCopiesNamedFieldsOnly(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprintf("%+v", ci), "s3cret") {
 		t.Error("the inspect kept the environment")
+	}
+}
+
+// A start slower than requestTimeout is waited for (startTimeout: a start
+// is engine work, flaky-tests A); one past startTimeout fails, says so, and
+// the helper is still removed.
+func TestRunHelperSlowStart(t *testing.T) {
+	oldReq, oldStart := requestTimeout, startTimeout
+	t.Cleanup(func() { requestTimeout, startTimeout = oldReq, oldStart })
+	requestTimeout, startTimeout = 50*time.Millisecond, 2*time.Second
+	s := fixerSpec()
+	s.In, s.InPath, s.OutPath = nil, "", ""
+
+	f := &fakeRun{t: t, startDelay: 200 * time.Millisecond, stdout: "{}\n"}
+	res, err := newTestClient(t, f).RunHelper(context.Background(), s, nil)
+	if err != nil || res.ExitCode != 0 {
+		t.Fatalf("slow start: %+v, %v", res, err)
+	}
+	if want := []string{"create", "start", "wait not-running", "logs", "delete"}; !slices.Equal(f.Calls(), want) {
+		t.Errorf("calls = %v, want %v", f.Calls(), want)
+	}
+
+	startTimeout = 100 * time.Millisecond
+	f = &fakeRun{t: t, startDelay: time.Minute}
+	_, err = newTestClient(t, f).RunHelper(context.Background(), s, nil)
+	if err == nil || !strings.Contains(err.Error(), "start helper: the engine did not start it within 100ms") {
+		t.Errorf("start past startTimeout: err = %v", err)
+	}
+	if want := []string{"create", "start", "delete"}; !slices.Equal(f.Calls(), want) {
+		t.Errorf("calls = %v, want %v", f.Calls(), want)
+	}
+
+	// The caller's own cancel is not reported as the engine's stall.
+	f = &fakeRun{t: t, startDelay: time.Minute}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(30*time.Millisecond, cancel)
+	_, err = newTestClient(t, f).RunHelper(ctx, s, nil)
+	if err == nil || strings.Contains(err.Error(), "did not start it within") {
+		t.Errorf("cancelled start: err = %v", err)
 	}
 }
