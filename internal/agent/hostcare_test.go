@@ -451,8 +451,8 @@ func TestAgentStatusTooLargeRefused(t *testing.T) {
 		t.Errorf("at the cap: %d (%d bytes)", rec.Code, rec.Body.Len())
 	}
 	for name, b := range map[string][]byte{
-		"64 KiB + 1":  append(append([]byte{}, atCap...), ' '),
-		"invalid":     []byte(`{"v":1}`),
+		"64 KiB + 1":           append(append([]byte{}, atCap...), ' '),
+		"invalid":              []byte(`{"v":1}`),
 		"unknown critical key": bytes.Replace(hcStatusBytes(t, hcFullStatus), []byte(`{"v":1,`), []byte(`{"v":1,"crit":["x"],"x":1,`), 1),
 	} {
 		hcMust(t, os.WriteFile(p, b, 0o644))
