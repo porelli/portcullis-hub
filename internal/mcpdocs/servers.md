@@ -410,6 +410,27 @@ renders the apps again.
   the primary only. They carry no server label yet, so watch a worker's
   apps on the Usage tab.
 
+### Host care on worker servers
+
+[Host care](host-care.md) is optional, off by default and turned on per
+server. Portcullis runs the same with it off. For a worker, run
+`./portcullis host enable` **on the worker**: the primary's host care doesn't
+cover it. The worker's agent then carries the Hub's settings, reboot requests
+and the list of running operations to it, and its report back
+([Hub → Host care](hub.md#host-care)). A reboot of the worker takes no
+backup; its apps are down while it reboots.
+
+- An agent older than the Hub has no host-care routes: the Hub shows it and
+  sends nothing. Run `./portcullis worker upgrade` on the worker.
+- While the worker is offline, the Hub can't reach it. Host care keeps
+  checking and installing updates with the last settings it accepted, but
+  its list of running operations goes stale after 10 minutes, so reboots
+  wait until the Hub reaches the worker again.
+- The status lives in the agent's folder, so `host status` on the worker
+  reads it as root or with `sudo -n`.
+- [`worker leave`](cli.md#worker-leave) doesn't turn host care off: it warns,
+  and you run `./portcullis host disable` on the worker.
+
 ## Security
 
 The threat model, the agent's checks, the tunnel's rules and the per-service

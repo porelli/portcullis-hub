@@ -602,6 +602,20 @@ command loses its answer (the Hub's own pod was on that node, or `nodeadm`
 moved), it asks again: running `on` or `off` twice is safe, and never
 leaves a node half in maintenance.
 
+**Host care.** A reboot by [host care](host-care.md#host-care-on-kubernetes),
+which is optional, uses this same maintenance route with more limits.
+Portcullis runs the same with host care off. nodeadm grants a node a window
+for host care only inside its host-care window or for a pending reboot
+request from the Hub, at most once per node in 24 hours, and only while no
+operation runs and no other node is in maintenance or cordoned. It refuses
+while a database upgrade runs or the node is being removed. On a server node
+it also needs every other server Ready and an etcd member (otherwise
+`quorum_lost`); when that holds, host care's window confirms the quorum
+warning itself, and the audit names it as host care's. An admin's
+`./portcullis ha maintenance` works as before, and its `on` takes over a
+window host care opened. The windows host care opened
+are listed on the node's card in the Hub.
+
 ### Removing a node
 
 **Settings → Servers → Remove…** (typed id, fresh sign-in) or
